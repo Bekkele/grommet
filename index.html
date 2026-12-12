@@ -6,7 +6,8 @@
   <title>Grommet</title>
   <meta name="description" content="Track maintenance on your car, home and other things you own.">
   <link rel="stylesheet" href="styles.css">
-  <!-- "defer" runs app.js after the page has loaded -->
+  <!-- Supabase library (loads window.supabase). "defer" runs scripts in order after the page loads. -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
   <script src="app.js" defer></script>
 </head>
 <body>
@@ -18,9 +19,38 @@
   </header>
 
   <main id="main" tabindex="-1">
-    <section aria-labelledby="welcome-heading">
-      <h2 id="welcome-heading">Welcome</h2>
-      <p>Grommet is being built. Features will appear here one at a time.</p>
+    <!-- Shown while we check if someone is already signed in -->
+    <p id="loading">Loading…</p>
+
+    <!-- Sign-in screen -->
+    <section id="auth-screen" aria-labelledby="auth-heading" hidden>
+      <h2 id="auth-heading" tabindex="-1">Sign in</h2>
+      <form id="auth-form" novalidate>
+        <div class="field">
+          <label for="email">Email</label>
+          <input id="email" name="email" type="email" autocomplete="email" required>
+        </div>
+        <div class="field">
+          <label for="password">Password</label>
+          <input id="password" name="password" type="password" autocomplete="current-password"
+                 minlength="6" required aria-describedby="password-hint">
+          <p id="password-hint" class="hint">At least 6 characters.</p>
+        </div>
+        <div class="actions">
+          <button type="submit" id="sign-in-btn" class="btn btn-primary">Sign in</button>
+          <button type="button" id="sign-up-btn" class="btn btn-secondary">Create account</button>
+        </div>
+      </form>
+      <!-- role="status" makes screen readers announce messages here -->
+      <p id="auth-message" class="message" role="status" aria-live="polite"></p>
+    </section>
+
+    <!-- Home screen (after sign-in) -->
+    <section id="home-screen" aria-labelledby="home-heading" hidden>
+      <h2 id="home-heading" tabindex="-1">Home</h2>
+      <p>Signed in as <strong id="user-email"></strong></p>
+      <p class="empty-state">Nothing here yet.</p>
+      <button type="button" id="sign-out-btn" class="btn btn-secondary">Sign out</button>
     </section>
   </main>
 

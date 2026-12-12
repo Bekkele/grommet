@@ -98,6 +98,83 @@ main,
   font-size: 0.875rem;
 }
 
+/* ---------- Forms ---------- */
+.field {
+  margin-bottom: var(--space-2);
+}
+
+label {
+  display: block;
+  font-weight: 600;
+  margin-bottom: 0.25rem;
+}
+
+input {
+  width: 100%;
+  font: inherit;
+  padding: 0.75rem;              /* big enough to tap on a phone */
+  border: 1px solid #767676;     /* 4.5:1 contrast, so the box edge is visible */
+  border-radius: var(--radius);
+}
+
+.hint {
+  margin: 0.25rem 0 0;
+  font-size: 0.875rem;
+  color: var(--color-muted);
+}
+
+/* ---------- Buttons ---------- */
+.actions {
+  display: flex;
+  flex-direction: column;        /* stacked on phones */
+  gap: var(--space-1);
+}
+
+.btn {
+  font: inherit;
+  font-weight: 600;
+  min-height: 44px;              /* minimum touch target size */
+  padding: 0.6rem 1.25rem;
+  border-radius: var(--radius);
+  border: 2px solid var(--color-primary);
+  cursor: pointer;
+}
+
+.btn-primary {
+  background: var(--color-primary);
+  color: #ffffff;
+}
+
+.btn-secondary {
+  background: #ffffff;
+  color: var(--color-primary);
+}
+
+.btn:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+/* ---------- Messages ---------- */
+.message:empty {
+  display: none;
+}
+
+.message {
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius);
+  background: #eef4fb;
+}
+
+.message.error {
+  background: #fdecea;
+  color: #8a1c12;                /* about 7:1 contrast on the pink background */
+}
+
+.empty-state {
+  color: var(--color-muted);
+}
+
 /* ---------- Wider screens (tablets and up) ---------- */
 @media (min-width: 48rem) {
   .site-header,
@@ -108,6 +185,10 @@ main,
 
   .site-header h1 {
     font-size: 2.25rem;
+  }
+
+  .actions {
+    flex-direction: row;         /* side by side on wider screens */
   }
 }
 
