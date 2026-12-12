@@ -1,0 +1,120 @@
+/* ==========================================================
+   Grommet styles
+   Mobile-first: base styles are for phones. Wider screens
+   get extra rules inside the @media block at the bottom.
+   ========================================================== */
+
+/* ---------- Design tokens (reusable values) ---------- */
+:root {
+  --color-bg: #ffffff;
+  --color-text: #1a1a1a;       /* about 17:1 contrast on white */
+  --color-muted: #4a4a4a;      /* about 9:1 contrast on white */
+  --color-primary: #0b5cad;    /* about 6.5:1 contrast on white */
+  --color-border: #d0d0d0;
+  --color-focus: #ffbf47;
+
+  --font-body: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --space-1: 0.5rem;
+  --space-2: 1rem;
+  --space-3: 1.5rem;
+  --radius: 8px;
+  --max-width: 40rem;
+}
+
+/* ---------- Base ---------- */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: 1rem;
+  line-height: 1.5;
+  color: var(--color-text);
+  background: var(--color-bg);
+}
+
+h1,
+h2,
+h3 {
+  line-height: 1.2;
+}
+
+a {
+  color: var(--color-primary);
+}
+
+/* Clear, high-contrast focus ring for keyboard users */
+:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+/* ---------- Skip link (hidden until focused with Tab) ---------- */
+.skip-link {
+  position: absolute;
+  left: var(--space-1);
+  top: -3rem;
+  padding: var(--space-1) var(--space-2);
+  background: var(--color-text);
+  color: var(--color-bg);
+  border-radius: var(--radius);
+  z-index: 10;
+}
+
+.skip-link:focus {
+  top: var(--space-1);
+}
+
+/* ---------- Layout ---------- */
+.site-header,
+main,
+.site-footer {
+  padding: var(--space-2);
+  max-width: var(--max-width);
+  margin: 0 auto;
+}
+
+.site-header {
+  border-bottom: 1px solid var(--color-border);
+}
+
+.site-header h1 {
+  margin: 0;
+  font-size: 1.75rem;
+}
+
+.tagline {
+  margin: 0.25rem 0 0;
+  color: var(--color-muted);
+}
+
+.site-footer {
+  border-top: 1px solid var(--color-border);
+  color: var(--color-muted);
+  font-size: 0.875rem;
+}
+
+/* ---------- Wider screens (tablets and up) ---------- */
+@media (min-width: 48rem) {
+  .site-header,
+  main,
+  .site-footer {
+    padding: var(--space-3);
+  }
+
+  .site-header h1 {
+    font-size: 2.25rem;
+  }
+}
+
+/* ---------- Respect "reduce motion" system setting ---------- */
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
+}

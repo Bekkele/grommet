@@ -1,0 +1,24 @@
+# Secrets: never commit these (this repo is public)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Supabase CLI local files (we use the cloud project, but just in case)
+supabase/.temp/
+supabase/.branches/
+supabase/functions/.env
+
+# Node / tooling
+node_modules/
+npm-debug.log*
+
+# OS and editor junk
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Claude Code personal settings
+.claude/settings.local.json

@@ -1,0 +1,68 @@
+# Grommet: project brief
+
+## App
+Grommet is a household maintenance tracker for cars, homes and other assets. Users upload a receipt, AI fills in a draft record, and they confirm it. One receipt can be split across several assets.
+
+## Users
+Me and my wife first, later other Canadian households. Prices in CAD.
+
+## Stack
+- Plain HTML, CSS and JavaScript (no framework)
+- Supabase: auth, Postgres, storage
+- One Supabase Edge Function that calls Gemini Flash
+- Hosted on GitHub Pages
+
+## Rules
+- Keep it simple and readable for a beginner.
+- Mobile-first.
+- One feature at a time.
+- Explain changes in plain words.
+- Don't add features I didn't ask for. Suggest them instead.
+- Don't commit or push until I say so.
+
+## Security
+- Every table must have row-level security (RLS) so a household only sees its own data. Test this whenever you add a table.
+- Never put secret keys in front-end code.
+- The repo is public: keep a `.gitignore`, and never commit `.env` files or the Supabase `service_role` key.
+
+## Setup
+- This folder is already my GitHub repo `Bekkele/grommet` (cloned with GitHub Desktop). Don't create a new repo.
+- Work against my cloud Supabase project. No Docker, no local Supabase.
+
+## Standards
+- km, CAD and YYYY-MM-DD dates.
+- Semantic HTML, labelled form fields, good colour contrast, and everything usable by keyboard.
+
+## v1 shortcuts
+- Reminders: an in-app "due soon" list (no push notifications).
+- Export: a print-friendly page.
+- Asset: picked from a dropdown (no auto-matching).
+- No VIN decode, no billing, no landing page.
+
+## Response style
+- Be brief. No preamble, no recap of what you just did.
+- After a change, reply with: files changed, and what to test.
+- Don't print whole files back. Show only the changed lines.
+- Ask before reading files I didn't point you to.
+
+## Learning
+I'm a UX designer becoming a UX engineer. When you introduce a new technical concept, end your reply with "New concept:" plus a 1-2 sentence plain-language explanation for a designer, ending with why it matters for UX.
+
+## Notion upkeep
+My project documentation lives in Notion under the "Grommet (Maintenance Tracker App)" page: https://app.notion.com/p/434188e9e83d8100ae89dbabd714c60a
+
+Don't update Notion after every step. Do it all at once when I say "wrap up" (or before I clear or end the session). First add any decisions we made to the Decisions log below, then use the Notion tools to:
+
+1. **Backlog & Roadmap** (https://app.notion.com/p/434188e9e83d81409016d672a24a71eb): set the matching item to In progress or Done (Done only once its "Check it works" list passed), and add a dated note with the commit. Add new rows for unplanned work or open bugs.
+2. **Shortcuts**: if we skip or simplify a feature, add a backlog row with "Shortcut deferred" ticked, a Release and "Add when". Also add it to the shortcuts table on Back Burner Features (https://app.notion.com/p/434188e9e83d8152bbabf39a6f0df54c) and the roadmap table on Future Iteration & Test Plan (https://app.notion.com/p/434188e9e83d81de976de6d7648bd0db).
+3. **Tests**: record test results (accuracy %, SUS score, bugs found) in the matching Test item's Notes.
+4. **UX Engineer Learning Notes** (https://app.notion.com/p/434188e9e83d81c8b6ccce44d2580fee): add each "New concept" to the Learning log table (Date | Concept | What I learned | Where it came up). Skip concepts already on the page.
+5. **Project page**: when the GitHub repo exists, fill in the "GitHub repo:" line.
+6. When every item in a release is Done, mark that version shipped on the roadmap and move the next release's items to Up next.
+7. **Token Usage** (https://app.notion.com/p/434188e9e83d817db010ceab18e6f520): at the end of each session, run `npx ccusage@latest daily --json`, and add or update one row for today with Source "Claude Code (build)", Date, Input, Output and Cache tokens (use 0 if none), Est. cost (USD), Model, and the backlog items worked on. Never log more than one row per day; update today's row instead. If ccusage won't run, log what /cost or /usage shows.
+
+Only add or update. Never delete Notion content. Tell me in one line what you updated. If the Notion tools aren't connected, list the updates for me instead.
+
+## Decisions log
+- 2026-12-12: App named Grommet. Repo: https://github.com/Bekkele/grommet
+- 2026-12-12: Project skeleton is three files (`index.html`, `styles.css`, `app.js`) at the repo root so GitHub Pages can serve it directly.
