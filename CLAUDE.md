@@ -76,3 +76,10 @@ Only add or update. Never delete Notion content. Tell me in one line what you up
 - 2026-12-13: Records: cost is optional `numeric(10,2)` in CAD; mileage only on vehicle records (enforced by a trigger, and the form hides the field). A trigger raises a vehicle's mileage when a record has a higher number; it never lowers it.
 - 2026-12-13: If records fail to load, asset cards still show with "History couldn't load".
 - 2026-12-13: Asset pages use hash routing (`#asset/<id>`), so Back, refresh and bookmarks work. Asset cards show only the last record; the full timeline (with record Edit/Delete) is on the asset page. The household timeline on the home screen is read-only and links each entry to its asset.
+- 2026-12-13: Receipts go in a private `receipts` bucket at `<household id>/<uuid>.jpg|.pdf`. Images are resized in the browser to at most 1200 px wide and saved as JPEG; PDFs upload unchanged. Uploading needs at least one asset.
+- 2026-12-13: The `read-receipt` Edge Function calls Gemini (model from the `GEMINI_MODEL` secret, default `gemini-3.8-flash`). The key is the `GEMINI_API_KEY` Supabase secret, never in code. `verify_jwt = false` in `supabase/config.toml` because the function checks sign-in itself. Deploy: `npx supabase functions deploy read-receipt --remote=zwbnzadmjqpigpmuyxyk --use-api`.
+- 2026-12-13: Every Gemini call logs token counts and model to `usage_log` (insert and select only).
+- 2026-12-13: Nothing from a receipt saves until Save on the confirm screen. The asset is never preselected. Records store `receipt_path`, which must be in your own household's folder.
+- 2026-12-13: View receipt opens a 60-second signed link in a new tab.
+- 2026-12-13: Cancelling the confirm screen deletes the uploaded file. Storage only allows deleting files in your own folder that no record points to.
+- 2026-12-13: Line items are their own table, `record_line_items`, linked to a record (deleted with it). For now they're only editable on the receipt confirm screen. If saving the items fails, the new record is deleted again.
