@@ -257,6 +257,12 @@ const numberFormat = new Intl.NumberFormat("en-CA");
 // Don't allow a vehicle year more than one year in the future.
 document.getElementById("vehicle-year").max = new Date().getFullYear() + 1;
 
+// The main name of an asset, e.g. "2019 Honda Civic" or "Furnace".
+function assetTitle(asset) {
+  if (asset.type === "vehicle") return asset.year + " " + asset.make + " " + asset.model;
+  return asset.name;
+}
+
 // Build one asset card. We use textContent (not innerHTML) so
 // whatever people type is always shown as plain text, never run as code.
 function buildAssetCard(asset) {
@@ -268,17 +274,15 @@ function buildAssetCard(asset) {
   type.textContent = TYPE_LABELS[asset.type];
 
   const title = document.createElement("h4");
+  title.textContent = assetTitle(asset);
   const details = [];
 
   if (asset.type === "vehicle") {
-    title.textContent = asset.year + " " + asset.make + " " + asset.model;
     if (asset.mileage_km !== null) details.push(numberFormat.format(asset.mileage_km) + " km");
   } else if (asset.type === "home") {
-    title.textContent = asset.name;
     const parts = [asset.location, asset.brand, asset.model].filter(Boolean);
     if (parts.length) details.push(parts.join(" · "));
   } else {
-    title.textContent = asset.name;
     if (asset.notes) details.push(asset.notes);
   }
 
@@ -289,8 +293,36 @@ function buildAssetCard(asset) {
     p.textContent = text;
     li.append(p);
   }
+
+  // Edit and Delete buttons. aria-label names the asset, so a screen
+  // reader says "Edit 2019 Honda Civic" rather than just "Edit".
+  const actions = document.createElement("div");
+  actions.className = "card-actions";
+
+  const editBtn = document.createElement("button");
+  editBtn.type = "button";
+  editBtn.className = "btn btn-secondary btn-small";
+  editBtn.textContent = "Edit";
+  editBtn.dataset.editId = asset.id;
+  editBtn.setAttribute("aria-label", "Edit " + title.textContent);
+
+  const deleteBtn = document.createElement("button");
+  deleteBtn.type = "button";
+  deleteBtn.className = "btn btn-danger btn-small";
+  deleteBtn.textContent = "Delete";
+  deleteBtn.dataset.deleteId = asset.id;
+  deleteBtn.setAttribute("aria-label", "Delete " + title.textContent);
+
+  actions.append(editBtn, deleteBtn);
+  li.append(actions);
   return li;
 }
+
+// The assets currently on screen, looked up by id (used when editing).
+const assetsById = new Map();
+
+// Which asset the form is editing. null means we're adding a new one.
+let editingAssetId = null;
 
 // Get this household's assets and show them as cards.
 async function loadAssets() {
@@ -304,6 +336,9 @@ async function loadAssets() {
     assetsStatus.textContent = "Couldn't load assets: " + error.message;
     return;
   }
+
+  assetsById.clear();
+  for (const asset of assets) assetsById.set(asset.id, asset);
 
   assetList.replaceChildren(...assets.map(buildAssetCard));
   assetsEmpty.hidden = assets.length > 0;
@@ -323,21 +358,81 @@ assetForm.addEventListener("change", (event) => {
   if (event.target.name === "type") showFieldsForType(event.target.value);
 });
 
-// Open the form.
-addAssetBtn.addEventListener("click", () => {
+const assetDialogHeading = document.getElementById("asset-dialog-heading");
+
+// Open the form. Pass an asset to edit it, or nothing to add a new one.
+function openAssetForm(asset = null) {
+  editingAssetId = asset ? asset.id : null;
   assetForm.reset();
-  showFieldsForType("vehicle");
   assetFormError.textContent = "";
   assetsStatus.textContent = "";
+
+  assetDialogHeading.textContent = asset ? "Edit asset" : "Add asset";
+  saveAssetBtn.textContent = asset ? "Save changes" : "Save asset";
+
+  const type = asset ? asset.type : "vehicle";
+  assetForm.elements.type.value = type;
+  showFieldsForType(type);
+
+  // Fill in the saved values for this type's fields.
+  if (asset) {
+    const group = document.getElementById("fields-" + type);
+    for (const input of group.querySelectorAll("input, textarea")) {
+      const value = asset[input.name];
+      input.value = value === null ? "" : value;
+    }
+  }
+
   assetDialog.showModal(); // opens as a pop-up; Escape closes it
-});
+}
+
+addAssetBtn.addEventListener("click", () => openAssetForm());
 
 cancelAssetBtn.addEventListener("click", () => assetDialog.close());
 
+// Edit and Delete buttons on the cards. One listener on the list
+// handles every card, even ones added later.
+assetList.addEventListener("click", (event) => {
+  const button = event.target.closest("button");
+  if (!button) return;
+
+  if (button.dataset.editId) {
+    openAssetForm(assetsById.get(button.dataset.editId));
+  } else if (button.dataset.deleteId) {
+    deleteAsset(assetsById.get(button.dataset.deleteId));
+  }
+});
+
+// Delete an asset after asking first.
+async function deleteAsset(asset) {
+  const name = assetTitle(asset);
+  if (!confirm("Delete " + name + "? This can't be undone.")) return;
+
+  const { error } = await db.from("assets").delete().eq("id", asset.id);
+
+  if (error) {
+    assetsStatus.classList.add("error");
+    assetsStatus.textContent = "Couldn't delete: " + error.message;
+    return;
+  }
+
+  await loadAssets();
+  assetsStatus.classList.remove("error");
+  assetsStatus.textContent = name + " deleted.";
+  // The card (and its button) is gone, so move focus somewhere sensible.
+  document.getElementById("assets-heading").focus();
+}
+
+// Every asset column the form can fill in.
+const ASSET_FIELDS = ["name", "make", "model", "year", "mileage_km", "location", "brand", "notes"];
+
 // Turn the form's values into a row for the database.
 // Empty boxes become null, number boxes become whole numbers.
+// Fields for other types are set to null, so changing an asset's
+// type doesn't leave old values behind.
 function readAssetForm() {
   const row = {};
+  for (const field of ASSET_FIELDS) row[field] = null;
   for (const [key, value] of new FormData(assetForm)) {
     const text = value.trim();
     if (text === "") row[key] = null;
@@ -359,7 +454,10 @@ assetForm.addEventListener("submit", async (event) => {
   assetFormError.textContent = "";
 
   // household_id is filled in by the database, so we don't send it.
-  const { error } = await db.from("assets").insert(readAssetForm());
+  const row = readAssetForm();
+  const { error } = editingAssetId
+    ? await db.from("assets").update(row).eq("id", editingAssetId)
+    : await db.from("assets").insert(row);
 
   saveAssetBtn.disabled = false;
 
@@ -368,10 +466,17 @@ assetForm.addEventListener("submit", async (event) => {
     return;
   }
 
+  const editedId = editingAssetId;
   assetDialog.close();
+  await loadAssets();
   assetsStatus.classList.remove("error");
-  assetsStatus.textContent = "Asset added.";
-  loadAssets();
+  assetsStatus.textContent = editedId ? "Changes saved." : "Asset added.";
+
+  // The cards were rebuilt, so put focus back on the edited card's Edit button.
+  if (editedId) {
+    const editBtn = assetList.querySelector(`[data-edit-id="${editedId}"]`);
+    if (editBtn) editBtn.focus();
+  }
 });
 
 // Clear old household messages, e.g. after signing out.

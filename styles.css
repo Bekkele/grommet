@@ -237,6 +237,25 @@ input {
   color: var(--color-muted);
 }
 
+.card-actions {
+  display: flex;
+  gap: var(--space-1);
+  margin-top: var(--space-2);
+}
+
+.btn-small {
+  min-height: 44px;
+  padding: 0.4rem 1rem;
+  font-size: 0.9375rem;
+}
+
+/* Delete is red so it stands apart from Edit */
+.btn-danger {
+  background: #ffffff;
+  color: #b3261e;                /* about 6:1 contrast on white */
+  border-color: #b3261e;
+}
+
 /* ---------- Dialog (pop-up form) ---------- */
 dialog {
   width: min(100% - 2rem, 32rem);
