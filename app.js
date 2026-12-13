@@ -329,6 +329,28 @@ function buildRecordsSection(asset, records) {
       li.append(notes);
     }
 
+    // Edit and Delete buttons for this record.
+    const label = record.description + " on " + record.done_on;
+    const actions = document.createElement("div");
+    actions.className = "record-actions";
+
+    const editBtn = document.createElement("button");
+    editBtn.type = "button";
+    editBtn.className = "btn btn-secondary btn-small";
+    editBtn.textContent = "Edit";
+    editBtn.dataset.editRecordId = record.id;
+    editBtn.setAttribute("aria-label", "Edit record: " + label);
+
+    const deleteBtn = document.createElement("button");
+    deleteBtn.type = "button";
+    deleteBtn.className = "btn btn-danger btn-small";
+    deleteBtn.textContent = "Delete";
+    deleteBtn.dataset.deleteRecordId = record.id;
+    deleteBtn.setAttribute("aria-label", "Delete record: " + label);
+
+    actions.append(editBtn, deleteBtn);
+    li.append(actions);
+
     list.append(li);
   }
 
@@ -376,7 +398,7 @@ function buildAssetCard(asset, records = []) {
   recordBtn.type = "button";
   recordBtn.className = "btn btn-primary btn-small";
   recordBtn.textContent = "Add record";
-  recordBtn.dataset.recordId = asset.id;
+  recordBtn.dataset.addRecordFor = asset.id;
   recordBtn.setAttribute("aria-label", "Add record for " + title.textContent);
 
   const editBtn = document.createElement("button");
@@ -400,6 +422,9 @@ function buildAssetCard(asset, records = []) {
 
 // The assets currently on screen, looked up by id (used when editing).
 const assetsById = new Map();
+
+// The records currently on screen, looked up by id (used when editing).
+const recordsById = new Map();
 
 // Which asset the form is editing. null means we're adding a new one.
 let editingAssetId = null;
@@ -446,6 +471,9 @@ async function loadAssets() {
 
   assetsById.clear();
   for (const asset of assets) assetsById.set(asset.id, asset);
+
+  recordsById.clear();
+  for (const record of records || []) recordsById.set(record.id, record);
 
   assetList.replaceChildren(
     ...assets.map((asset) =>
@@ -507,12 +535,17 @@ assetList.addEventListener("click", (event) => {
   const button = event.target.closest("button");
   if (!button) return;
 
-  if (button.dataset.recordId) {
-    openRecordForm(assetsById.get(button.dataset.recordId));
+  if (button.dataset.addRecordFor) {
+    openRecordForm(assetsById.get(button.dataset.addRecordFor));
   } else if (button.dataset.editId) {
     openAssetForm(assetsById.get(button.dataset.editId));
   } else if (button.dataset.deleteId) {
     deleteAsset(assetsById.get(button.dataset.deleteId));
+  } else if (button.dataset.editRecordId) {
+    const record = recordsById.get(button.dataset.editRecordId);
+    openRecordForm(assetsById.get(record.asset_id), record);
+  } else if (button.dataset.deleteRecordId) {
+    deleteRecord(recordsById.get(button.dataset.deleteRecordId));
   }
 });
 
@@ -597,6 +630,9 @@ assetForm.addEventListener("submit", async (event) => {
 // Which asset the record form is for.
 let recordAssetId = null;
 
+// Which record the form is editing. null means we're adding a new one.
+let editingRecordId = null;
+
 // Today's date as YYYY-MM-DD in the person's own time zone.
 function todayISO() {
   const now = new Date();
@@ -605,14 +641,18 @@ function todayISO() {
   return now.getFullYear() + "-" + month + "-" + day;
 }
 
-// Open the "Add record" form for one asset.
-function openRecordForm(asset) {
+// Open the record form for one asset. Pass a record to edit it,
+// or leave it out to add a new one.
+function openRecordForm(asset, record = null) {
   recordAssetId = asset.id;
+  editingRecordId = record ? record.id : null;
   recordForm.reset();
   recordFormError.textContent = "";
   assetsStatus.textContent = "";
 
-  recordDialogHeading.textContent = "Add record for " + assetTitle(asset);
+  recordDialogHeading.textContent =
+    (record ? "Edit record for " : "Add record for ") + assetTitle(asset);
+  saveRecordBtn.textContent = record ? "Save changes" : "Save record";
 
   // Default to today, and don't allow dates in the future.
   const dateInput = document.getElementById("record-date");
@@ -624,14 +664,46 @@ function openRecordForm(asset) {
   recordMileageField.hidden = !isVehicle;
   recordMileageInput.disabled = !isVehicle;
 
+  // Fill in the saved values when editing.
+  if (record) {
+    for (const input of recordForm.querySelectorAll("input, textarea")) {
+      const value = record[input.name];
+      input.value = value === null || value === undefined ? "" : value;
+    }
+  }
+
   recordDialog.showModal();
+}
+
+// Delete a record after asking first.
+async function deleteRecord(record) {
+  const label = '"' + record.description + '" on ' + record.done_on;
+  if (!confirm("Delete the record " + label + "? This can't be undone.")) return;
+
+  const { error } = await db.from("maintenance_records").delete().eq("id", record.id);
+
+  if (error) {
+    assetsStatus.classList.add("error");
+    assetsStatus.textContent = "Couldn't delete: " + error.message;
+    return;
+  }
+
+  await loadAssets();
+  assetsStatus.classList.remove("error");
+  assetsStatus.textContent = "Record deleted.";
+
+  // The record's buttons are gone, so move focus to its asset's "Add record" button.
+  const btn = assetList.querySelector(`[data-add-record-for="${record.asset_id}"]`);
+  if (btn) btn.focus();
 }
 
 cancelRecordBtn.addEventListener("click", () => recordDialog.close());
 
 // Turn the record form into a row for the database.
+// mileage_km starts as null, so a non-vehicle record always saves
+// with no mileage (the hidden mileage box isn't sent).
 function readRecordForm() {
-  const row = { asset_id: recordAssetId };
+  const row = { asset_id: recordAssetId, mileage_km: null };
   for (const [key, value] of new FormData(recordForm)) {
     const text = value.trim();
     if (text === "") row[key] = null;
@@ -642,7 +714,7 @@ function readRecordForm() {
   return row;
 }
 
-// Save the new record.
+// Save the record (new or edited).
 recordForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   if (!recordForm.checkValidity()) {
@@ -654,7 +726,10 @@ recordForm.addEventListener("submit", async (event) => {
   recordFormError.textContent = "";
 
   // household_id is filled in by the database, so we don't send it.
-  const { error } = await db.from("maintenance_records").insert(readRecordForm());
+  const row = readRecordForm();
+  const { error } = editingRecordId
+    ? await db.from("maintenance_records").update(row).eq("id", editingRecordId)
+    : await db.from("maintenance_records").insert(row);
 
   saveRecordBtn.disabled = false;
 
@@ -664,13 +739,18 @@ recordForm.addEventListener("submit", async (event) => {
   }
 
   const assetId = recordAssetId;
+  const editedId = editingRecordId;
   recordDialog.close();
   await loadAssets();
   assetsStatus.classList.remove("error");
-  assetsStatus.textContent = "Record added.";
+  assetsStatus.textContent = editedId ? "Changes saved." : "Record added.";
 
-  // The cards were rebuilt, so put focus back on that asset's "Add record" button.
-  const btn = assetList.querySelector(`[data-record-id="${assetId}"]`);
+  // The cards were rebuilt, so put focus back where the person was:
+  // the record's Edit button, or the asset's "Add record" button.
+  const selector = editedId
+    ? `[data-edit-record-id="${editedId}"]`
+    : `[data-add-record-for="${assetId}"]`;
+  const btn = assetList.querySelector(selector);
   if (btn) btn.focus();
 });
 

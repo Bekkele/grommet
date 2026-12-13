@@ -274,6 +274,12 @@ input {
   color: var(--color-muted);
 }
 
+.record-actions {
+  display: flex;
+  gap: var(--space-1);
+  margin-top: var(--space-1);
+}
+
 .card-actions {
   flex-wrap: wrap;
   display: flex;
