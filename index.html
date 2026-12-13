@@ -233,6 +233,16 @@
             <label for="record-mileage">Mileage (km) <span class="optional">optional</span></label>
             <input id="record-mileage" name="mileage_km" type="number" inputmode="numeric" min="0" step="1">
           </div>
+          <!-- Only shown when confirming a receipt: one row per thing bought -->
+          <fieldset id="line-items-field" class="field" hidden disabled>
+            <legend>Line items <span class="optional">optional</span></legend>
+            <div class="line-item-headings" aria-hidden="true">
+              <span>Item</span><span>Cost (CAD)</span>
+            </div>
+            <ol id="line-items-list" class="line-item-rows"></ol>
+            <button type="button" id="add-line-item-btn" class="btn btn-secondary btn-small">Add item</button>
+          </fieldset>
+
           <div class="field">
             <label for="record-notes">Notes <span class="optional">optional</span></label>
             <textarea id="record-notes" name="notes" rows="4"></textarea>

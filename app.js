@@ -60,6 +60,9 @@ const cancelRecordBtn = document.getElementById("cancel-record-btn");
 const receiptConfirmHint = document.getElementById("receipt-confirm-hint");
 const recordAssetField = document.getElementById("record-asset-field");
 const recordAssetSelect = document.getElementById("record-asset");
+const lineItemsField = document.getElementById("line-items-field");
+const lineItemsList = document.getElementById("line-items-list");
+const addLineItemBtn = document.getElementById("add-line-item-btn");
 
 // Show the current year in the footer.
 document.getElementById("year").textContent = new Date().getFullYear();
@@ -371,6 +374,27 @@ function buildTimeline(records, showAsset) {
 
     const meta = recordMeta(record);
     if (meta) li.append(makeMeta(meta));
+    // Line items, e.g. "Oil filter … $9.65".
+    const items = record.record_line_items || [];
+    if (items.length > 0) {
+      const itemList = document.createElement("ul");
+      itemList.className = "record-line-items";
+      itemList.setAttribute("aria-label", "Line items");
+      for (const item of items) {
+        const itemLi = document.createElement("li");
+        const name = document.createElement("span");
+        name.textContent = item.description;
+        itemLi.append(name);
+        if (item.cost !== null) {
+          const cost = document.createElement("span");
+          cost.textContent = moneyFormat.format(item.cost);
+          itemLi.append(cost);
+        }
+        itemList.append(itemLi);
+      }
+      li.append(itemList);
+    }
+
     if (record.notes) li.append(makeMeta(record.notes));
 
     const label = record.description + " on " + record.done_on;
@@ -483,9 +507,10 @@ async function loadAssets() {
   // Get all of the household's records, newest first.
   const { data: records, error: recordsError } = await db
     .from("maintenance_records")
-    .select("*")
+    .select("*, record_line_items(*)") // each record with its line items
     .order("done_on", { ascending: false })
-    .order("created_at", { ascending: false });
+    .order("created_at", { ascending: false })
+    .order("position", { referencedTable: "record_line_items" });
 
   // If the records fail, we still show the assets, with a note
   // that their history couldn't load.
@@ -791,6 +816,87 @@ function setReceiptMode(on) {
   receiptConfirmHint.hidden = !on;
   recordAssetField.hidden = !on;
   recordAssetSelect.disabled = !on;
+  lineItemsField.hidden = !on;
+  lineItemsField.disabled = !on;
+  lineItemsList.replaceChildren();
+}
+
+// ---------- Line item rows (confirm screen only) ----------
+
+// Add one editable row: item description, cost and a Remove button.
+function addLineItemRow(description = "", cost = null) {
+  const row = document.createElement("li");
+  row.className = "line-item-row";
+
+  // Each box has its own label for screen readers ("Item 1", "Item 1 cost").
+  const descLabel = document.createElement("label");
+  descLabel.className = "visually-hidden";
+  const descInput = document.createElement("input");
+  descInput.type = "text";
+  descInput.required = true;
+  descInput.autocomplete = "off";
+  descInput.className = "line-item-description";
+  descInput.value = description;
+
+  const costLabel = document.createElement("label");
+  costLabel.className = "visually-hidden";
+  const costInput = document.createElement("input");
+  costInput.type = "number";
+  costInput.inputMode = "decimal";
+  costInput.min = "0";
+  costInput.step = "0.01";
+  costInput.className = "line-item-cost";
+  costInput.placeholder = "Cost (CAD)";
+  costInput.value = cost ?? "";
+
+  const removeBtn = document.createElement("button");
+  removeBtn.type = "button";
+  removeBtn.className = "btn btn-secondary btn-small";
+  removeBtn.textContent = "Remove";
+  removeBtn.addEventListener("click", () => {
+    // Move focus somewhere sensible before the row disappears.
+    const next = row.nextElementSibling || row.previousElementSibling;
+    row.remove();
+    numberLineItemRows();
+    if (next) next.querySelector("input").focus();
+    else addLineItemBtn.focus();
+  });
+
+  row.append(descLabel, descInput, costLabel, costInput, removeBtn);
+  lineItemsList.append(row);
+  numberLineItemRows();
+  return row;
+}
+
+// Give every row an id and a label with its number (after adds and removes).
+function numberLineItemRows() {
+  [...lineItemsList.children].forEach((row, index) => {
+    const n = index + 1;
+    const [descLabel, descInput, costLabel, costInput, removeBtn] = row.children;
+    descInput.id = "line-item-" + n;
+    descLabel.htmlFor = descInput.id;
+    descLabel.textContent = "Item " + n;
+    costInput.id = "line-item-cost-" + n;
+    costLabel.htmlFor = costInput.id;
+    costLabel.textContent = "Item " + n + " cost (CAD)";
+    removeBtn.setAttribute("aria-label", "Remove item " + n);
+  });
+}
+
+addLineItemBtn.addEventListener("click", () => {
+  addLineItemRow().querySelector("input").focus();
+});
+
+// Read the rows as data for the database, in order.
+function readLineItems() {
+  return [...lineItemsList.children].map((row, index) => {
+    const costText = row.querySelector(".line-item-cost").value.trim();
+    return {
+      description: row.querySelector(".line-item-description").value.trim(),
+      cost: costText === "" ? null : Number(costText),
+      position: index,
+    };
+  });
 }
 
 // Open the record form for one asset. Pass a record to edit it,
@@ -867,14 +973,10 @@ function openReceiptConfirm(path, receipt) {
   document.getElementById("record-shop").value = r.vendor ?? "";
   recordMileageInput.value = r.mileage_km ?? "";
 
-  // Notes: one line per item with its cost, so nothing from the receipt is lost.
-  document.getElementById("record-notes").value = items
-    .map((item) =>
-      typeof item.cost === "number"
-        ? item.description + ": " + moneyFormat.format(item.cost)
-        : item.description
-    )
-    .join("\n");
+  // One editable row per line item on the receipt.
+  for (const item of items) {
+    if (item.description) addLineItemRow(item.description, item.cost);
+  }
 
   recordDialog.showModal();
   recordAssetSelect.focus(); // the one field the AI can't fill in
@@ -962,9 +1064,29 @@ recordForm.addEventListener("submit", async (event) => {
 
   // household_id is filled in by the database, so we don't send it.
   const row = readRecordForm();
-  const { error } = editingRecordId
-    ? await db.from("maintenance_records").update(row).eq("id", editingRecordId)
-    : await db.from("maintenance_records").insert(row);
+  const lineItems = confirmingReceiptPath ? readLineItems() : [];
+
+  let error;
+  if (editingRecordId) {
+    ({ error } = await db.from("maintenance_records").update(row).eq("id", editingRecordId));
+  } else {
+    // .select() gives back the new record, so we know its id.
+    const result = await db.from("maintenance_records").insert(row).select("id").single();
+    error = result.error;
+
+    // Then save its line items, pointing at the new record.
+    if (!error && lineItems.length > 0) {
+      const recordId = result.data.id;
+      const itemsResult = await db
+        .from("record_line_items")
+        .insert(lineItems.map((item) => ({ ...item, record_id: recordId })));
+      if (itemsResult.error) {
+        // Don't keep half a save: remove the record again so it can be retried.
+        await db.from("maintenance_records").delete().eq("id", recordId);
+        error = itemsResult.error;
+      }
+    }
+  }
 
   saveRecordBtn.disabled = false;
 

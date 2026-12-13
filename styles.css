@@ -451,3 +451,76 @@ select {
 #receipt-confirm-hint {
   margin-bottom: var(--space-2);
 }
+
+/* Line items on the confirm screen.
+   Phones: item on its own line, then cost and Remove below it.
+   Wider screens: item, cost and Remove side by side. */
+.line-item-headings {
+  display: none;                 /* only shown on wider screens */
+}
+
+.line-item-rows {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 var(--space-1);
+}
+
+.line-item-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  grid-template-areas:
+    "desc desc"
+    "cost remove";
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.line-item-row + .line-item-row {
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid #dddddd;
+}
+
+.line-item-description { grid-area: desc; }
+.line-item-cost        { grid-area: cost; }
+.line-item-row .btn    { grid-area: remove; }
+
+@media (min-width: 30rem) {
+  .line-item-headings,
+  .line-item-row {
+    display: grid;
+    grid-template-columns: 1fr 7rem auto;
+    grid-template-areas: "desc cost remove";
+    gap: 0.5rem;
+  }
+
+  .line-item-headings {
+    font-size: 0.875rem;
+    color: var(--color-muted);
+    margin-bottom: 0.25rem;
+  }
+
+  /* line up the headings with the boxes below */
+  .line-item-headings span:first-child { grid-area: desc; }
+  .line-item-headings span:last-child  { grid-area: cost; }
+
+  .line-item-row + .line-item-row {
+    margin-top: 0.5rem;
+    padding-top: 0;
+    border-top: none;
+  }
+}
+
+/* Line items under a record on the timelines */
+.record-line-items {
+  list-style: none;
+  padding: 0;
+  margin: 0.25rem 0 0;
+  font-size: 0.9375rem;
+}
+
+.record-line-items li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-1);
+}
