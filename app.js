@@ -49,6 +49,14 @@ const assetForm = document.getElementById("asset-form");
 const assetFormError = document.getElementById("asset-form-error");
 const saveAssetBtn = document.getElementById("save-asset-btn");
 const cancelAssetBtn = document.getElementById("cancel-asset-btn");
+const recordDialog = document.getElementById("record-dialog");
+const recordDialogHeading = document.getElementById("record-dialog-heading");
+const recordForm = document.getElementById("record-form");
+const recordFormError = document.getElementById("record-form-error");
+const recordMileageField = document.getElementById("record-mileage-field");
+const recordMileageInput = document.getElementById("record-mileage");
+const saveRecordBtn = document.getElementById("save-record-btn");
+const cancelRecordBtn = document.getElementById("cancel-record-btn");
 
 // Show the current year in the footer.
 document.getElementById("year").textContent = new Date().getFullYear();
@@ -263,9 +271,74 @@ function assetTitle(asset) {
   return asset.name;
 }
 
+// Formats money the Canadian way, e.g. $89.99
+const moneyFormat = new Intl.NumberFormat("en-CA", { style: "currency", currency: "CAD" });
+
+// Build the "Maintenance history" part of a card.
+function buildRecordsSection(asset, records) {
+  const section = document.createElement("div");
+  section.className = "records";
+
+  const heading = document.createElement("h5");
+  heading.textContent = "Maintenance history";
+  section.append(heading);
+
+  // records is null when the history couldn't be loaded.
+  if (records === null) {
+    const failed = document.createElement("p");
+    failed.className = "record-meta";
+    failed.textContent = "History couldn't load. Try refreshing the page.";
+    section.append(failed);
+    return section;
+  }
+
+  if (records.length === 0) {
+    const empty = document.createElement("p");
+    empty.className = "record-meta";
+    empty.textContent = "No records yet.";
+    section.append(empty);
+    return section;
+  }
+
+  const list = document.createElement("ul");
+  list.className = "record-list";
+
+  for (const record of records) {
+    const li = document.createElement("li");
+
+    const title = document.createElement("p");
+    title.className = "record-title";
+    title.textContent = record.description;
+
+    // e.g. "2026-11-02 · $89.99 · Canadian Tire · 84,500 km"
+    const metaParts = [record.done_on];
+    if (record.cost !== null) metaParts.push(moneyFormat.format(record.cost));
+    if (record.shop) metaParts.push(record.shop);
+    if (record.mileage_km !== null) metaParts.push(numberFormat.format(record.mileage_km) + "\u00A0km");
+
+    const meta = document.createElement("p");
+    meta.className = "record-meta";
+    meta.textContent = metaParts.join(" · ");
+
+    li.append(title, meta);
+
+    if (record.notes) {
+      const notes = document.createElement("p");
+      notes.className = "record-meta";
+      notes.textContent = record.notes;
+      li.append(notes);
+    }
+
+    list.append(li);
+  }
+
+  section.append(list);
+  return section;
+}
+
 // Build one asset card. We use textContent (not innerHTML) so
 // whatever people type is always shown as plain text, never run as code.
-function buildAssetCard(asset) {
+function buildAssetCard(asset, records = []) {
   const li = document.createElement("li");
   li.className = "asset-card";
 
@@ -278,7 +351,7 @@ function buildAssetCard(asset) {
   const details = [];
 
   if (asset.type === "vehicle") {
-    if (asset.mileage_km !== null) details.push(numberFormat.format(asset.mileage_km) + " km");
+    if (asset.mileage_km !== null) details.push(numberFormat.format(asset.mileage_km) + "\u00A0km");
   } else if (asset.type === "home") {
     const parts = [asset.location, asset.brand, asset.model].filter(Boolean);
     if (parts.length) details.push(parts.join(" · "));
@@ -299,6 +372,13 @@ function buildAssetCard(asset) {
   const actions = document.createElement("div");
   actions.className = "card-actions";
 
+  const recordBtn = document.createElement("button");
+  recordBtn.type = "button";
+  recordBtn.className = "btn btn-primary btn-small";
+  recordBtn.textContent = "Add record";
+  recordBtn.dataset.recordId = asset.id;
+  recordBtn.setAttribute("aria-label", "Add record for " + title.textContent);
+
   const editBtn = document.createElement("button");
   editBtn.type = "button";
   editBtn.className = "btn btn-secondary btn-small";
@@ -313,8 +393,8 @@ function buildAssetCard(asset) {
   deleteBtn.dataset.deleteId = asset.id;
   deleteBtn.setAttribute("aria-label", "Delete " + title.textContent);
 
-  actions.append(editBtn, deleteBtn);
-  li.append(actions);
+  actions.append(recordBtn, editBtn, deleteBtn);
+  li.append(buildRecordsSection(asset, records), actions);
   return li;
 }
 
@@ -326,6 +406,12 @@ let editingAssetId = null;
 
 // Get this household's assets and show them as cards.
 async function loadAssets() {
+  // Clear any old loading error before trying again.
+  if (assetsStatus.classList.contains("error")) {
+    assetsStatus.classList.remove("error");
+    assetsStatus.textContent = "";
+  }
+
   const { data: assets, error } = await db
     .from("assets")
     .select("*")
@@ -337,10 +423,35 @@ async function loadAssets() {
     return;
   }
 
+  // Get all of the household's records, newest first.
+  const { data: records, error: recordsError } = await db
+    .from("maintenance_records")
+    .select("*")
+    .order("done_on", { ascending: false })
+    .order("created_at", { ascending: false });
+
+  // If the records fail, we still show the asset cards. Each card
+  // then says its history couldn't load.
+  if (recordsError) {
+    assetsStatus.classList.add("error");
+    assetsStatus.textContent = "Couldn't load maintenance records: " + recordsError.message;
+  }
+
+  // Group the records by which asset they belong to.
+  const recordsByAsset = new Map();
+  for (const record of records || []) {
+    if (!recordsByAsset.has(record.asset_id)) recordsByAsset.set(record.asset_id, []);
+    recordsByAsset.get(record.asset_id).push(record);
+  }
+
   assetsById.clear();
   for (const asset of assets) assetsById.set(asset.id, asset);
 
-  assetList.replaceChildren(...assets.map(buildAssetCard));
+  assetList.replaceChildren(
+    ...assets.map((asset) =>
+      buildAssetCard(asset, recordsError ? null : recordsByAsset.get(asset.id) || [])
+    )
+  );
   assetsEmpty.hidden = assets.length > 0;
 }
 
@@ -396,7 +507,9 @@ assetList.addEventListener("click", (event) => {
   const button = event.target.closest("button");
   if (!button) return;
 
-  if (button.dataset.editId) {
+  if (button.dataset.recordId) {
+    openRecordForm(assetsById.get(button.dataset.recordId));
+  } else if (button.dataset.editId) {
     openAssetForm(assetsById.get(button.dataset.editId));
   } else if (button.dataset.deleteId) {
     deleteAsset(assetsById.get(button.dataset.deleteId));
@@ -406,7 +519,7 @@ assetList.addEventListener("click", (event) => {
 // Delete an asset after asking first.
 async function deleteAsset(asset) {
   const name = assetTitle(asset);
-  if (!confirm("Delete " + name + "? This can't be undone.")) return;
+  if (!confirm("Delete " + name + " and all its maintenance records? This can't be undone.")) return;
 
   const { error } = await db.from("assets").delete().eq("id", asset.id);
 
@@ -477,6 +590,88 @@ assetForm.addEventListener("submit", async (event) => {
     const editBtn = assetList.querySelector(`[data-edit-id="${editedId}"]`);
     if (editBtn) editBtn.focus();
   }
+});
+
+// ---------- Maintenance records ----------
+
+// Which asset the record form is for.
+let recordAssetId = null;
+
+// Today's date as YYYY-MM-DD in the person's own time zone.
+function todayISO() {
+  const now = new Date();
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+  return now.getFullYear() + "-" + month + "-" + day;
+}
+
+// Open the "Add record" form for one asset.
+function openRecordForm(asset) {
+  recordAssetId = asset.id;
+  recordForm.reset();
+  recordFormError.textContent = "";
+  assetsStatus.textContent = "";
+
+  recordDialogHeading.textContent = "Add record for " + assetTitle(asset);
+
+  // Default to today, and don't allow dates in the future.
+  const dateInput = document.getElementById("record-date");
+  dateInput.value = todayISO();
+  dateInput.max = todayISO();
+
+  // Mileage only makes sense for vehicles. A disabled field is skipped.
+  const isVehicle = asset.type === "vehicle";
+  recordMileageField.hidden = !isVehicle;
+  recordMileageInput.disabled = !isVehicle;
+
+  recordDialog.showModal();
+}
+
+cancelRecordBtn.addEventListener("click", () => recordDialog.close());
+
+// Turn the record form into a row for the database.
+function readRecordForm() {
+  const row = { asset_id: recordAssetId };
+  for (const [key, value] of new FormData(recordForm)) {
+    const text = value.trim();
+    if (text === "") row[key] = null;
+    else if (key === "mileage_km") row[key] = parseInt(text, 10);
+    else if (key === "cost") row[key] = Number(text);
+    else row[key] = text;
+  }
+  return row;
+}
+
+// Save the new record.
+recordForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (!recordForm.checkValidity()) {
+    recordForm.reportValidity();
+    return;
+  }
+
+  saveRecordBtn.disabled = true;
+  recordFormError.textContent = "";
+
+  // household_id is filled in by the database, so we don't send it.
+  const { error } = await db.from("maintenance_records").insert(readRecordForm());
+
+  saveRecordBtn.disabled = false;
+
+  if (error) {
+    recordFormError.textContent = "Couldn't save: " + error.message;
+    return;
+  }
+
+  const assetId = recordAssetId;
+  recordDialog.close();
+  await loadAssets();
+  assetsStatus.classList.remove("error");
+  assetsStatus.textContent = "Record added.";
+
+  // The cards were rebuilt, so put focus back on that asset's "Add record" button.
+  const btn = assetList.querySelector(`[data-record-id="${assetId}"]`);
+  if (btn) btn.focus();
 });
 
 // Clear old household messages, e.g. after signing out.

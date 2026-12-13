@@ -137,6 +137,48 @@
         </form>
       </dialog>
 
+      <!-- Add maintenance record form (a pop-up dialog) -->
+      <dialog id="record-dialog" aria-labelledby="record-dialog-heading">
+        <form id="record-form" novalidate>
+          <h3 id="record-dialog-heading">Add record</h3>
+
+          <div class="field">
+            <label for="record-date">Date</label>
+            <input id="record-date" name="done_on" type="date" required>
+          </div>
+          <div class="field">
+            <label for="record-description">What was done</label>
+            <input id="record-description" name="description" type="text" required
+                   autocomplete="off" placeholder="e.g. Oil change">
+          </div>
+          <div class="field">
+            <label for="record-cost">Cost (CAD) <span class="optional">optional</span></label>
+            <input id="record-cost" name="cost" type="number" inputmode="decimal"
+                   min="0" step="0.01" placeholder="0.00">
+          </div>
+          <div class="field">
+            <label for="record-shop">Shop or person <span class="optional">optional</span></label>
+            <input id="record-shop" name="shop" type="text" autocomplete="off">
+          </div>
+          <!-- Only shown for vehicles -->
+          <div class="field" id="record-mileage-field">
+            <label for="record-mileage">Mileage (km) <span class="optional">optional</span></label>
+            <input id="record-mileage" name="mileage_km" type="number" inputmode="numeric" min="0" step="1">
+          </div>
+          <div class="field">
+            <label for="record-notes">Notes <span class="optional">optional</span></label>
+            <textarea id="record-notes" name="notes" rows="3"></textarea>
+          </div>
+
+          <p id="record-form-error" class="message error" role="alert"></p>
+
+          <div class="actions">
+            <button type="submit" id="save-record-btn" class="btn btn-primary">Save record</button>
+            <button type="button" id="cancel-record-btn" class="btn btn-secondary">Cancel</button>
+          </div>
+        </form>
+      </dialog>
+
       <!-- Household -->
       <section class="card" aria-labelledby="household-heading">
         <h3 id="household-heading">Your household</h3>
