@@ -1,0 +1,176 @@
+// ==========================================================
+// read-receipt: a Supabase Edge Function
+//
+// The app sends the path of an uploaded receipt, e.g.
+//   { "path": "<household id>/<random id>.jpg" }
+// This function:
+//   1. checks who is signed in,
+//   2. downloads the receipt AS THAT USER (so storage security
+//      rules still apply: you can only read your household's files),
+//   3. sends it to Gemini with the secret GEMINI_API_KEY,
+//   4. saves Gemini's token counts to the usage_log table,
+//   5. returns what Gemini read, as JSON:
+//      { vendor, date, total, mileage_km, line_items: [{ description, cost }] }
+//
+// The Gemini key is a Supabase secret. It never appears in this
+// file or in the browser.
+// ==========================================================
+
+import { createClient } from "jsr:@supabase/supabase-js@2";
+import { encodeBase64 } from "jsr:@std/encoding@1/base64";
+
+// Which Gemini model to use. Change it without touching code by
+// setting a GEMINI_MODEL secret.
+const MODEL = Deno.env.get("GEMINI_MODEL") ?? "gemini-3.8-flash";
+
+// Lets the browser call this function from another address
+// (localhost while testing, GitHub Pages later).
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+
+// Send a JSON answer back to the app.
+function reply(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { ...corsHeaders, "Content-Type": "application/json" },
+  });
+}
+
+// What we ask Gemini to read from the receipt.
+const PROMPT = `You are reading a receipt for a Canadian household's maintenance log.
+Return only what is printed on the receipt. If something isn't shown, use null.
+- vendor: the business name.
+- date: the purchase or service date as YYYY-MM-DD.
+- total: the final amount paid in dollars, including tax, as a number (e.g. 89.99).
+- mileage_km: the vehicle odometer reading if shown, as a whole number of kilometres.
+  If it is shown in miles, convert to kilometres. Otherwise null.
+- line_items: each item or service bought, with its cost as a number.
+  Don't include subtotal, tax, discount, total or payment lines.`;
+
+// The exact shape of the answer. Gemini must reply in this format.
+const RECEIPT_SCHEMA = {
+  type: "OBJECT",
+  properties: {
+    vendor: { type: "STRING", nullable: true },
+    date: { type: "STRING", nullable: true, description: "YYYY-MM-DD" },
+    total: { type: "NUMBER", nullable: true },
+    mileage_km: { type: "INTEGER", nullable: true },
+    line_items: {
+      type: "ARRAY",
+      items: {
+        type: "OBJECT",
+        properties: {
+          description: { type: "STRING" },
+          cost: { type: "NUMBER", nullable: true },
+        },
+        required: ["description", "cost"],
+      },
+    },
+  },
+  required: ["vendor", "date", "total", "mileage_km", "line_items"],
+};
+
+Deno.serve(async (req) => {
+  // The browser asks "may I call you?" first. Always say yes.
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  if (req.method !== "POST") return reply({ error: "Use POST." }, 405);
+
+  const apiKey = Deno.env.get("GEMINI_API_KEY");
+  if (!apiKey) return reply({ error: "The GEMINI_API_KEY secret isn't set." }, 500);
+
+  // ---------- 1. Who is signed in? ----------
+  const authHeader = req.headers.get("Authorization");
+  if (!authHeader) return reply({ error: "You need to be signed in." }, 401);
+
+  // This client acts as the signed-in user, so every database and
+  // storage request follows that user's security rules.
+  const supabase = createClient(
+    Deno.env.get("SUPABASE_URL")!,
+    Deno.env.get("SUPABASE_ANON_KEY")!,
+    { global: { headers: { Authorization: authHeader } } },
+  );
+
+  const token = authHeader.replace("Bearer ", "");
+  const { data: userData, error: userError } = await supabase.auth.getUser(token);
+  if (userError || !userData.user) return reply({ error: "You need to be signed in." }, 401);
+
+  // ---------- 2. Download the receipt ----------
+  let path: unknown;
+  try {
+    ({ path } = await req.json());
+  } catch {
+    // handled just below
+  }
+  if (typeof path !== "string" || path === "") {
+    return reply({ error: "Send the receipt's path, e.g. { \"path\": \"…/receipt.jpg\" }." }, 400);
+  }
+
+  const { data: file, error: downloadError } = await supabase.storage.from("receipts").download(path);
+  if (downloadError || !file) {
+    return reply({ error: "Receipt not found, or it isn't in your household." }, 404);
+  }
+
+  const mimeType = path.endsWith(".pdf") ? "application/pdf" : "image/jpeg";
+  const fileBase64 = encodeBase64(new Uint8Array(await file.arrayBuffer()));
+
+  // ---------- 3. Ask Gemini ----------
+  const geminiResponse = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+      body: JSON.stringify({
+        contents: [{
+          parts: [
+            { text: PROMPT },
+            { inline_data: { mime_type: mimeType, data: fileBase64 } },
+          ],
+        }],
+        generationConfig: {
+          temperature: 0, // same receipt → same answer
+          responseMimeType: "application/json",
+          responseSchema: RECEIPT_SCHEMA,
+        },
+      }),
+    },
+  );
+  const gemini = await geminiResponse.json().catch(() => null);
+
+  // ---------- 4. Log the token counts ----------
+  // Logged whenever Gemini reports usage, even if the answer turns
+  // out to be unusable, because the call still costs money.
+  const usage = gemini?.usageMetadata;
+  if (usage) {
+    const { error: logError } = await supabase.from("usage_log").insert({
+      function_name: "read-receipt",
+      model: gemini.modelVersion ?? MODEL,
+      prompt_tokens: usage.promptTokenCount ?? 0,
+      output_tokens: usage.candidatesTokenCount ?? 0,
+      thinking_tokens: usage.thoughtsTokenCount ?? 0,
+      total_tokens: usage.totalTokenCount ?? 0,
+      receipt_path: path,
+    });
+    if (logError) console.error("Couldn't save usage:", logError.message);
+  }
+
+  if (!geminiResponse.ok) {
+    console.error("Gemini error:", geminiResponse.status, JSON.stringify(gemini?.error ?? gemini));
+    return reply({ error: "The AI couldn't read this receipt. Try again in a moment." }, 502);
+  }
+
+  // ---------- 5. Send back what Gemini read ----------
+  const text = (gemini?.candidates?.[0]?.content?.parts ?? [])
+    .map((part: { text?: string }) => part.text ?? "")
+    .join("");
+
+  try {
+    const receipt = JSON.parse(text);
+    return reply({ receipt, model: gemini.modelVersion ?? MODEL });
+  } catch {
+    console.error("Gemini didn't return JSON:", text.slice(0, 500));
+    return reply({ error: "The AI's answer couldn't be read. Try again." }, 502);
+  }
+});

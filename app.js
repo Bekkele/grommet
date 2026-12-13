@@ -846,6 +846,7 @@ recordForm.addEventListener("submit", async (event) => {
 const receiptInput = document.getElementById("receipt-input");
 const uploadReceiptBtn = document.getElementById("upload-receipt-btn");
 const receiptStatus = document.getElementById("receipt-status");
+const receiptResult = document.getElementById("receipt-result");
 
 const MAX_RECEIPT_BYTES = 10 * 1024 * 1024; // 10 MB, same limit as the bucket
 const MAX_IMAGE_WIDTH = 1200;               // px
@@ -910,6 +911,7 @@ receiptInput.addEventListener("change", async () => {
   }
 
   uploadReceiptBtn.disabled = true;
+  receiptResult.replaceChildren();
 
   // Photos get resized; PDFs are uploaded as they are.
   let upload = file;
@@ -956,15 +958,50 @@ receiptInput.addEventListener("change", async () => {
     .from("receipts")
     .upload(path, upload, { contentType, upsert: false });
 
-  uploadReceiptBtn.disabled = false;
-
   if (error) {
+    uploadReceiptBtn.disabled = false;
     showReceiptStatus("Couldn't upload: " + error.message, true);
     return;
   }
 
-  showReceiptStatus("Receipt uploaded (" + sizeNote + ").");
+  // Now ask the read-receipt Edge Function what's on it.
+  showReceiptStatus("Receipt uploaded (" + sizeNote + "). Reading it… this can take a few seconds.");
+  await readReceipt(path, sizeNote);
+  uploadReceiptBtn.disabled = false;
 });
+
+// Call the read-receipt Edge Function and show its answer.
+// Temporary: shows the raw JSON so we can check accuracy. The
+// confirm-and-edit screen (step 2c) will replace this.
+async function readReceipt(path, sizeNote) {
+  // invoke() sends the signed-in user's token along automatically.
+  const { data, error } = await db.functions.invoke("read-receipt", { body: { path } });
+
+  if (error) {
+    // The function's own error message, if it sent one.
+    let message = error.message;
+    try {
+      const body = await error.context.json();
+      if (body && body.error) message = body.error;
+    } catch {
+      // keep the general message
+    }
+    showReceiptStatus("Uploaded (" + sizeNote + "), but couldn't read it: " + message, true);
+    return;
+  }
+
+  showReceiptStatus("Receipt uploaded (" + sizeNote + ") and read by " + data.model + ".");
+
+  const details = document.createElement("details");
+  details.className = "ai-result";
+  details.open = true;
+  const summary = document.createElement("summary");
+  summary.textContent = "What the AI read";
+  const pre = document.createElement("pre");
+  pre.textContent = JSON.stringify(data.receipt, null, 2);
+  details.append(summary, pre);
+  receiptResult.replaceChildren(details);
+}
 
 // Clear old household messages, e.g. after signing out.
 function resetHouseholdUI() {
@@ -973,6 +1010,7 @@ function resetHouseholdUI() {
   joinForm.reset();
   currentHouseholdId = null;
   showReceiptStatus("");
+  receiptResult.replaceChildren();
   assetsStatus.textContent = "";
   allAssets = [];
   allRecords = [];

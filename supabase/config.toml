@@ -1,0 +1,8 @@
+# Settings for the Supabase CLI (only used when deploying Edge Functions).
+project_id = "grommet"
+
+[functions.read-receipt]
+# The function checks who is signed in itself (supabase.auth.getUser),
+# so Supabase's built-in check is turned off. Supabase recommends this
+# for projects using the newer publishable/secret API keys.
+verify_jwt = false
