@@ -57,6 +57,9 @@ const recordMileageField = document.getElementById("record-mileage-field");
 const recordMileageInput = document.getElementById("record-mileage");
 const saveRecordBtn = document.getElementById("save-record-btn");
 const cancelRecordBtn = document.getElementById("cancel-record-btn");
+const receiptConfirmHint = document.getElementById("receipt-confirm-hint");
+const recordAssetField = document.getElementById("record-asset-field");
+const recordAssetSelect = document.getElementById("record-asset");
 
 // Show the current year in the footer.
 document.getElementById("year").textContent = new Date().getFullYear();
@@ -731,11 +734,31 @@ function todayISO() {
   return now.getFullYear() + "-" + month + "-" + day;
 }
 
+// When confirming a receipt: the receipt's path in storage.
+// null means the form is a normal add/edit form.
+let confirmingReceiptPath = null;
+
+// Show the mileage box only for vehicles. A disabled field is skipped when saving.
+function showMileageFor(asset) {
+  const isVehicle = Boolean(asset) && asset.type === "vehicle";
+  recordMileageField.hidden = !isVehicle;
+  recordMileageInput.disabled = !isVehicle;
+}
+
+// Switch the receipt-only parts of the form (hint + asset dropdown) on or off.
+function setReceiptMode(on) {
+  receiptConfirmHint.hidden = !on;
+  recordAssetField.hidden = !on;
+  recordAssetSelect.disabled = !on;
+}
+
 // Open the record form for one asset. Pass a record to edit it,
 // or leave it out to add a new one.
 function openRecordForm(asset, record = null) {
   recordAssetId = asset.id;
   editingRecordId = record ? record.id : null;
+  confirmingReceiptPath = null;
+  setReceiptMode(false);
   recordForm.reset();
   recordFormError.textContent = "";
   assetsStatus.textContent = "";
@@ -749,10 +772,8 @@ function openRecordForm(asset, record = null) {
   dateInput.value = todayISO();
   dateInput.max = todayISO();
 
-  // Mileage only makes sense for vehicles. A disabled field is skipped.
-  const isVehicle = asset.type === "vehicle";
-  recordMileageField.hidden = !isVehicle;
-  recordMileageInput.disabled = !isVehicle;
+  // Mileage only makes sense for vehicles.
+  showMileageFor(asset);
 
   // Fill in the saved values when editing.
   if (record) {
@@ -764,6 +785,74 @@ function openRecordForm(asset, record = null) {
 
   recordDialog.showModal();
 }
+
+// Open the form as a confirm screen for an uploaded receipt.
+// "receipt" is what the AI read (or null if it couldn't read it).
+// Nothing is saved until the person taps Save.
+function openReceiptConfirm(path, receipt) {
+  recordAssetId = null;
+  editingRecordId = null;
+  confirmingReceiptPath = path;
+  setReceiptMode(true);
+  recordForm.reset();
+  recordFormError.textContent = "";
+  assetsStatus.textContent = "";
+
+  recordDialogHeading.textContent = "Confirm receipt";
+  saveRecordBtn.textContent = "Save record";
+
+  // The asset dropdown: a "Choose" prompt, then every asset.
+  // Nothing is picked for you, so a record can't land on the wrong asset.
+  const prompt = new Option("Choose an asset", "");
+  recordAssetSelect.replaceChildren(prompt);
+  for (const asset of allAssets) {
+    recordAssetSelect.append(new Option(assetTitle(asset), asset.id));
+  }
+  showMileageFor(null);
+
+  const dateInput = document.getElementById("record-date");
+  dateInput.max = todayISO();
+
+  const r = receipt || {};
+  const items = Array.isArray(r.line_items) ? r.line_items : [];
+
+  // A date the date box can't show (not YYYY-MM-DD) falls back to today.
+  dateInput.value = /^\d{4}-\d{2}-\d{2}$/.test(r.date || "") ? r.date : todayISO();
+
+  // "What was done": the line items, e.g. "Oil change, Oil filter".
+  document.getElementById("record-description").value =
+    items.map((item) => item.description).filter(Boolean).join(", ");
+  document.getElementById("record-cost").value = r.total ?? "";
+  document.getElementById("record-shop").value = r.vendor ?? "";
+  recordMileageInput.value = r.mileage_km ?? "";
+
+  // Notes: one line per item with its cost, so nothing from the receipt is lost.
+  document.getElementById("record-notes").value = items
+    .map((item) =>
+      typeof item.cost === "number"
+        ? item.description + ": " + moneyFormat.format(item.cost)
+        : item.description
+    )
+    .join("\n");
+
+  recordDialog.showModal();
+  recordAssetSelect.focus(); // the one field the AI can't fill in
+}
+
+// Picking an asset shows or hides the mileage box.
+recordAssetSelect.addEventListener("change", () => {
+  showMileageFor(assetsById.get(recordAssetSelect.value));
+});
+
+// Leaving the confirm screen without saving (Cancel button or Escape key).
+function receiptNotSaved() {
+  if (!confirmingReceiptPath) return;
+  confirmingReceiptPath = null;
+  showReceiptStatus("Not saved. Upload the receipt again when you're ready.");
+  // Put focus back on the button that started it, once the form has closed.
+  setTimeout(() => uploadReceiptBtn.focus());
+}
+recordDialog.addEventListener("cancel", receiptNotSaved); // Escape key
 
 // Delete a record after asking first.
 async function deleteRecord(record) {
@@ -786,13 +875,18 @@ async function deleteRecord(record) {
   focusInView(`[data-add-record-for="${record.asset_id}"]`);
 }
 
-cancelRecordBtn.addEventListener("click", () => recordDialog.close());
+cancelRecordBtn.addEventListener("click", () => {
+  receiptNotSaved();
+  recordDialog.close();
+});
 
 // Turn the record form into a row for the database.
 // mileage_km starts as null, so a non-vehicle record always saves
 // with no mileage (the hidden mileage box isn't sent).
 function readRecordForm() {
   const row = { asset_id: recordAssetId, mileage_km: null };
+  // On the confirm screen, attach the receipt (asset_id comes from the dropdown below).
+  if (confirmingReceiptPath) row.receipt_path = confirmingReceiptPath;
   for (const [key, value] of new FormData(recordForm)) {
     const text = value.trim();
     if (text === "") row[key] = null;
@@ -827,12 +921,17 @@ recordForm.addEventListener("submit", async (event) => {
     return;
   }
 
-  const assetId = recordAssetId;
+  const assetId = row.asset_id;
   const editedId = editingRecordId;
+  const fromReceipt = Boolean(confirmingReceiptPath);
+  confirmingReceiptPath = null; // saved, so closing isn't a "Not saved"
   recordDialog.close();
   await loadAssets();
   assetsStatus.classList.remove("error");
   assetsStatus.textContent = editedId ? "Changes saved." : "Record added.";
+  if (fromReceipt) {
+    showReceiptStatus("Record added to " + assetTitle(assetsById.get(assetId)) + ", with the receipt attached.");
+  }
 
   // The page was redrawn, so put focus back where the person was:
   // the record's Edit button, or the asset's "Add record" button.
@@ -846,7 +945,6 @@ recordForm.addEventListener("submit", async (event) => {
 const receiptInput = document.getElementById("receipt-input");
 const uploadReceiptBtn = document.getElementById("upload-receipt-btn");
 const receiptStatus = document.getElementById("receipt-status");
-const receiptResult = document.getElementById("receipt-result");
 
 const MAX_RECEIPT_BYTES = 10 * 1024 * 1024; // 10 MB, same limit as the bucket
 const MAX_IMAGE_WIDTH = 1200;               // px
@@ -910,8 +1008,12 @@ receiptInput.addEventListener("change", async () => {
     return;
   }
 
+  if (allAssets.length === 0) {
+    showReceiptStatus("Add an asset first, so the receipt has somewhere to go.", true);
+    return;
+  }
+
   uploadReceiptBtn.disabled = true;
-  receiptResult.replaceChildren();
 
   // Photos get resized; PDFs are uploaded as they are.
   let upload = file;
@@ -970,9 +1072,8 @@ receiptInput.addEventListener("change", async () => {
   uploadReceiptBtn.disabled = false;
 });
 
-// Call the read-receipt Edge Function and show its answer.
-// Temporary: shows the raw JSON so we can check accuracy. The
-// confirm-and-edit screen (step 2c) will replace this.
+// Ask the read-receipt Edge Function what's on the receipt,
+// then open the confirm screen with its answer.
 async function readReceipt(path, sizeNote) {
   // invoke() sends the signed-in user's token along automatically.
   const { data, error } = await db.functions.invoke("read-receipt", { body: { path } });
@@ -986,21 +1087,14 @@ async function readReceipt(path, sizeNote) {
     } catch {
       // keep the general message
     }
-    showReceiptStatus("Uploaded (" + sizeNote + "), but couldn't read it: " + message, true);
+    // Still open the confirm screen, empty, so it can be typed in by hand.
+    showReceiptStatus("Uploaded (" + sizeNote + "), but couldn't read it: " + message + " Fill in the details yourself.", true);
+    openReceiptConfirm(path, null);
     return;
   }
 
-  showReceiptStatus("Receipt uploaded (" + sizeNote + ") and read by " + data.model + ".");
-
-  const details = document.createElement("details");
-  details.className = "ai-result";
-  details.open = true;
-  const summary = document.createElement("summary");
-  summary.textContent = "What the AI read";
-  const pre = document.createElement("pre");
-  pre.textContent = JSON.stringify(data.receipt, null, 2);
-  details.append(summary, pre);
-  receiptResult.replaceChildren(details);
+  showReceiptStatus("Receipt read. Check the details and tap Save.");
+  openReceiptConfirm(path, data.receipt);
 }
 
 // Clear old household messages, e.g. after signing out.
@@ -1010,7 +1104,6 @@ function resetHouseholdUI() {
   joinForm.reset();
   currentHouseholdId = null;
   showReceiptStatus("");
-  receiptResult.replaceChildren();
   assetsStatus.textContent = "";
   allAssets = [];
   allRecords = [];

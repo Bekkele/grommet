@@ -63,10 +63,7 @@
           <!-- The real file picker is hidden; the button below opens it. -->
           <input type="file" id="receipt-input" accept="image/*,application/pdf" hidden>
           <button type="button" id="upload-receipt-btn" class="btn btn-primary">Upload receipt</button>
-          <p id="receipt-status" class="message" role="status" aria-live="polite"></p>
-          <!-- Temporary: shows the AI's raw answer until the confirm screen (2c) is built -->
-          <div id="receipt-result"></div>
-        </section>
+          <p id="receipt-status" class="message" role="status" aria-live="polite"></p>        </section>
 
         <!-- Assets -->
         <section aria-labelledby="assets-heading">
@@ -204,6 +201,15 @@
         <form id="record-form" novalidate>
           <h3 id="record-dialog-heading">Add record</h3>
 
+          <!-- Only shown when confirming a receipt -->
+          <p id="receipt-confirm-hint" class="hint" hidden>
+            Filled in from your receipt. Check each field, then tap Save.
+          </p>
+          <div class="field" id="record-asset-field" hidden>
+            <label for="record-asset">Asset</label>
+            <select id="record-asset" name="asset_id" required disabled></select>
+          </div>
+
           <div class="field">
             <label for="record-date">Date</label>
             <input id="record-date" name="done_on" type="date" required>
@@ -229,7 +235,7 @@
           </div>
           <div class="field">
             <label for="record-notes">Notes <span class="optional">optional</span></label>
-            <textarea id="record-notes" name="notes" rows="3"></textarea>
+            <textarea id="record-notes" name="notes" rows="4"></textarea>
           </div>
 
           <p id="record-form-error" class="message error" role="alert"></p>

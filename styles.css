@@ -382,12 +382,15 @@ legend {
   margin: 0;
 }
 
-textarea {
+textarea,
+select {
   width: 100%;
   font: inherit;
   padding: 0.75rem;
   border: 1px solid #767676;
   border-radius: var(--radius);
+  background: #ffffff;
+  color: inherit;
 }
 
 .optional {
@@ -404,25 +407,6 @@ textarea {
   overflow: hidden;
   clip: rect(0 0 0 0);
   white-space: nowrap;
-}
-
-/* Temporary view of the AI's answer (until the confirm screen) */
-.ai-result summary {
-  cursor: pointer;
-  font-weight: 600;
-  min-height: 44px;
-  display: flex;
-  align-items: center;
-}
-
-.ai-result pre {
-  white-space: pre-wrap;         /* wrap long lines on phones */
-  word-break: break-word;
-  font-size: 0.875rem;
-  background: #f5f5f5;
-  padding: var(--space-1);
-  border-radius: var(--radius);
-  margin: 0;
 }
 
 /* Invite codes: big, spaced-out and easy to read aloud */
@@ -460,4 +444,9 @@ textarea {
     transition: none !important;
     animation: none !important;
   }
+}
+
+/* Space between the receipt hint and the first field */
+#receipt-confirm-hint {
+  margin-bottom: var(--space-2);
 }
