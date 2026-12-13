@@ -56,6 +56,16 @@
       <div id="home-view">
         <h2 id="home-heading" tabindex="-1">Home</h2>
 
+        <!-- Receipts -->
+        <section class="card" aria-labelledby="receipts-heading">
+          <h3 id="receipts-heading">Receipts</h3>
+          <p class="hint">Take a photo or choose a photo or PDF, up to 10 MB.</p>
+          <!-- The real file picker is hidden; the button below opens it. -->
+          <input type="file" id="receipt-input" accept="image/*,application/pdf" hidden>
+          <button type="button" id="upload-receipt-btn" class="btn btn-primary">Upload receipt</button>
+          <p id="receipt-status" class="message" role="status" aria-live="polite"></p>
+        </section>
+
         <!-- Assets -->
         <section aria-labelledby="assets-heading">
           <div class="section-header">

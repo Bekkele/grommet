@@ -169,15 +169,20 @@ signOutBtn.addEventListener("click", async () => {
 
 // Make sure the user has a household (creates one the first time),
 // then show its name and how many people are in it.
+// The signed-in user's household id (receipts are saved in a folder named after it).
+let currentHouseholdId = null;
+
 async function loadHousehold() {
   householdInfo.textContent = "Loading household…";
 
   // "rpc" calls a function we wrote in the database (see sql/001_households.sql).
-  const { error: ensureError } = await db.rpc("ensure_household");
+  // It returns the household's id.
+  const { data: householdId, error: ensureError } = await db.rpc("ensure_household");
   if (ensureError) {
     householdInfo.textContent = "Couldn't load your household: " + ensureError.message;
     return;
   }
+  currentHouseholdId = householdId;
 
   // Row-level security means these only return OUR household's rows.
   const { data: household, error: householdError } = await db
@@ -836,11 +841,138 @@ recordForm.addEventListener("submit", async (event) => {
   );
 });
 
+// ---------- Receipts ----------
+
+const receiptInput = document.getElementById("receipt-input");
+const uploadReceiptBtn = document.getElementById("upload-receipt-btn");
+const receiptStatus = document.getElementById("receipt-status");
+
+const MAX_RECEIPT_BYTES = 10 * 1024 * 1024; // 10 MB, same limit as the bucket
+const MAX_IMAGE_WIDTH = 1200;               // px
+
+// Show a receipt message. isError = true makes it red.
+function showReceiptStatus(text, isError = false) {
+  receiptStatus.textContent = text;
+  receiptStatus.classList.toggle("error", isError);
+}
+
+// e.g. 2,345,678 bytes → "2.2 MB"
+function formatBytes(bytes) {
+  if (bytes < 1024 * 1024) return Math.max(1, Math.round(bytes / 1024)) + " KB";
+  return (bytes / (1024 * 1024)).toFixed(1) + " MB";
+}
+
+// Shrink a photo to at most 1,200 px wide and save it as a JPG.
+// Redrawing the photo also drops hidden photo data (like GPS location).
+async function resizeImage(file) {
+  // createImageBitmap reads the photo and turns it the right way up.
+  const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
+
+  const scale = Math.min(1, MAX_IMAGE_WIDTH / bitmap.width); // never enlarge
+  const width = Math.round(bitmap.width * scale);
+  const height = Math.round(bitmap.height * scale);
+
+  // Draw it onto an invisible canvas at the new size.
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const context = canvas.getContext("2d");
+  context.fillStyle = "#ffffff"; // white behind any see-through parts
+  context.fillRect(0, 0, width, height);
+  context.drawImage(bitmap, 0, 0, width, height);
+  bitmap.close();
+
+  // Turn the canvas back into a file. 0.85 = good quality, small size.
+  const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.85));
+  if (!blob) throw new Error("Couldn't shrink the photo.");
+  return { blob, width, height };
+}
+
+// The button opens the hidden file picker.
+uploadReceiptBtn.addEventListener("click", () => receiptInput.click());
+
+// Runs when a file has been chosen.
+receiptInput.addEventListener("change", async () => {
+  const file = receiptInput.files[0];
+  receiptInput.value = ""; // so choosing the same file again still works
+  if (!file) return;
+
+  const isPdf = file.type === "application/pdf";
+  const isImage = file.type.startsWith("image/");
+
+  if (!isPdf && !isImage) {
+    showReceiptStatus("That file type isn't supported. Choose a photo or a PDF.", true);
+    return;
+  }
+  if (!currentHouseholdId) {
+    showReceiptStatus("Your household hasn't loaded yet. Try again in a moment.", true);
+    return;
+  }
+
+  uploadReceiptBtn.disabled = true;
+
+  // Photos get resized; PDFs are uploaded as they are.
+  let upload = file;
+  let contentType = file.type;
+  let extension = "pdf";
+  let sizeNote = formatBytes(file.size);
+
+  if (isImage) {
+    showReceiptStatus("Shrinking photo…");
+    try {
+      const resized = await resizeImage(file);
+      upload = resized.blob;
+      contentType = "image/jpeg";
+      extension = "jpg";
+      sizeNote =
+        formatBytes(file.size) + " → " + formatBytes(upload.size) +
+        ", " + resized.width + " px wide";
+
+      // Say so when the photo wasn't a JPG to begin with,
+      // e.g. "image/heic" → "HEIC converted to JPG, …"
+      if (file.type !== "image/jpeg") {
+        const format = file.type.replace("image/", "").split("+")[0].toUpperCase();
+        sizeNote = format + " converted to JPG, " + sizeNote;
+      }
+    } catch (error) {
+      uploadReceiptBtn.disabled = false;
+      showReceiptStatus("This photo couldn't be read. Try a JPG or PNG.", true);
+      return;
+    }
+  }
+
+  if (upload.size > MAX_RECEIPT_BYTES) {
+    uploadReceiptBtn.disabled = false;
+    showReceiptStatus("That file is over 10 MB. Try a smaller one.", true);
+    return;
+  }
+
+  // Save it as receipts/<household id>/<random id>.jpg (or .pdf).
+  // The security rules only allow your own household's folder.
+  const path = currentHouseholdId + "/" + crypto.randomUUID() + "." + extension;
+
+  showReceiptStatus("Uploading…");
+  const { error } = await db.storage
+    .from("receipts")
+    .upload(path, upload, { contentType, upsert: false });
+
+  uploadReceiptBtn.disabled = false;
+
+  if (error) {
+    showReceiptStatus("Couldn't upload: " + error.message, true);
+    return;
+  }
+
+  showReceiptStatus("Receipt uploaded (" + sizeNote + ").");
+});
+
 // Clear old household messages, e.g. after signing out.
 function resetHouseholdUI() {
   inviteResult.textContent = "";
   joinResult.textContent = "";
   joinForm.reset();
+  currentHouseholdId = null;
+  showReceiptStatus("");
   assetsStatus.textContent = "";
   allAssets = [];
   allRecords = [];
