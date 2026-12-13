@@ -67,3 +67,12 @@ Only add or update. Never delete Notion content. Tell me in one line what you up
 ## Decisions log
 - 2026-12-12: App named Grommet. Repo: https://github.com/Bekkele/grommet
 - 2026-12-12: Project skeleton is three files (`index.html`, `styles.css`, `app.js`) at the repo root so GitHub Pages can serve it directly.
+- 2026-12-12: Supabase project URL and publishable (`sb_publishable_…`) key live at the top of `app.js`. Safe because RLS decides access.
+- 2026-12-12: Local testing: `npx serve -l 3000 .` and open `http://localhost:3000`. `http://localhost:3000` is in Supabase's Redirect URLs.
+- 2026-12-13: Database changes live in numbered files `sql/NNN_name.sql`, run once by hand in the Supabase SQL Editor. Each table change has a matching `sql/NNN_name_test.sql` RLS test (pretend users, cleans up, every row must show `pass = true`). If the app says a table isn't in the "schema cache", run `notify pgrst, 'reload schema';`.
+- 2026-12-13: One household per user. Households are only changed through database functions (`ensure_household`, `create_invite`, `join_household`), never by direct writes. Invite codes are 8 characters, single-use, expire after 7 days. Joining moves you; your old household is deleted if you were alone in it, and joining is refused if someone else shares it.
+- 2026-12-13: `household_id` on assets and records defaults to `my_household_id()` in the database; the app never sends it.
+- 2026-12-13: Assets are one table with `type` = vehicle, home or other; check constraints require each type's key fields. Deleting an asset deletes its records (on delete cascade), and the confirm message says so.
+- 2026-12-13: Records: cost is optional `numeric(10,2)` in CAD; mileage only on vehicle records (enforced by a trigger, and the form hides the field). A trigger raises a vehicle's mileage when a record has a higher number; it never lowers it.
+- 2026-12-13: If records fail to load, asset cards still show with "History couldn't load".
+- 2026-12-13: Asset pages use hash routing (`#asset/<id>`), so Back, refresh and bookmarks work. Asset cards show only the last record; the full timeline (with record Edit/Delete) is on the asset page. The household timeline on the home screen is read-only and links each entry to its asset.
