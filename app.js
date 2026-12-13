@@ -33,6 +33,13 @@ const signUpBtn = document.getElementById("sign-up-btn");
 const signOutBtn = document.getElementById("sign-out-btn");
 const authMessage = document.getElementById("auth-message");
 const userEmail = document.getElementById("user-email");
+const householdInfo = document.getElementById("household-info");
+const inviteBtn = document.getElementById("invite-btn");
+const inviteResult = document.getElementById("invite-result");
+const joinForm = document.getElementById("join-form");
+const inviteCodeInput = document.getElementById("invite-code");
+const joinBtn = document.getElementById("join-btn");
+const joinResult = document.getElementById("join-result");
 
 // Show the current year in the footer.
 document.getElementById("year").textContent = new Date().getFullYear();
@@ -140,19 +147,120 @@ signOutBtn.addEventListener("click", async () => {
   if (error) alert("Couldn't sign out: " + error.message);
 });
 
+// ---------- Household ----------
+
+// Make sure the user has a household (creates one the first time),
+// then show its name and how many people are in it.
+async function loadHousehold() {
+  householdInfo.textContent = "Loading household…";
+
+  // "rpc" calls a function we wrote in the database (see sql/001_households.sql).
+  const { error: ensureError } = await db.rpc("ensure_household");
+  if (ensureError) {
+    householdInfo.textContent = "Couldn't load your household: " + ensureError.message;
+    return;
+  }
+
+  // Row-level security means these only return OUR household's rows.
+  const { data: household, error: householdError } = await db
+    .from("households")
+    .select("name")
+    .single();
+
+  const { count, error: countError } = await db
+    .from("household_members")
+    .select("*", { count: "exact", head: true });
+
+  if (householdError || countError) {
+    householdInfo.textContent = "Couldn't load your household.";
+    return;
+  }
+
+  const people = count === 1 ? "1 member" : count + " members";
+  householdInfo.textContent = household.name + " · " + people;
+}
+
+// Create an invite code and show it.
+inviteBtn.addEventListener("click", async () => {
+  inviteBtn.disabled = true;
+  inviteResult.classList.remove("error");
+  inviteResult.textContent = "Creating code…";
+
+  const { data: code, error } = await db.rpc("create_invite");
+
+  inviteBtn.disabled = false;
+
+  if (error) {
+    inviteResult.classList.add("error");
+    inviteResult.textContent = error.message;
+    return;
+  }
+
+  inviteResult.innerHTML = "";
+  inviteResult.append("Your code: ");
+  const codeEl = document.createElement("strong");
+  codeEl.className = "code";
+  codeEl.textContent = code;
+  inviteResult.append(codeEl);
+});
+
+// Join another household with a code.
+joinForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (!joinForm.checkValidity()) {
+    joinForm.reportValidity();
+    return;
+  }
+
+  joinBtn.disabled = true;
+  joinResult.classList.remove("error");
+  joinResult.textContent = "Joining…";
+
+  const { error } = await db.rpc("join_household", {
+    invite_code: inviteCodeInput.value.trim(),
+  });
+
+  joinBtn.disabled = false;
+
+  if (error) {
+    joinResult.classList.add("error");
+    joinResult.textContent = error.message;
+    return;
+  }
+
+  joinForm.reset();
+  joinResult.textContent = "You've joined the household.";
+  loadHousehold();
+});
+
+// Clear old household messages, e.g. after signing out.
+function resetHouseholdUI() {
+  inviteResult.textContent = "";
+  joinResult.textContent = "";
+  joinForm.reset();
+}
+
 // ---------- Start up ----------
-// Remembers whether someone was signed in, so we can tell when it changes.
-let wasSignedIn = null;
+// Remembers who was signed in, so we can tell when it changes.
+let currentUserId = undefined;
 
 // Runs once on page load, and again whenever the sign-in state changes.
 db.auth.onAuthStateChange((event, session) => {
-  const isSignedIn = Boolean(session);
+  const newUserId = session ? session.user.id : null;
+  const userChanged = newUserId !== currentUserId;
+  const isFirstLoad = currentUserId === undefined;
+  currentUserId = newUserId;
+
   showScreen(session);
+  if (!userChanged) return; // e.g. a background token refresh
 
   // Move focus only when someone actually signed in or out,
-  // not on first page load or when they come back to the tab.
-  if (wasSignedIn !== null && wasSignedIn !== isSignedIn) {
-    focusHeading(session);
-  }
-  wasSignedIn = isSignedIn;
+  // not on first page load.
+  if (!isFirstLoad) focusHeading(session);
+
+  resetHouseholdUI();
+
+  // Supabase asks us not to call it directly inside this listener,
+  // so we wait a moment first.
+  if (session) setTimeout(loadHousehold, 0);
 });

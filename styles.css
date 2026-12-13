@@ -175,6 +175,34 @@ input {
   color: var(--color-muted);
 }
 
+/* ---------- Cards ---------- */
+.card {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  padding: var(--space-2);
+  margin: var(--space-3) 0;
+}
+
+.card h3 {
+  margin-top: 0;
+}
+
+.card h4 {
+  margin: var(--space-3) 0 var(--space-1);
+}
+
+.card .message {
+  margin-top: var(--space-1);
+}
+
+/* Invite codes: big, spaced-out and easy to read aloud */
+.code {
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  font-size: 1.5rem;
+  letter-spacing: 0.15em;
+  user-select: all;              /* one tap selects the whole code */
+}
+
 /* ---------- Wider screens (tablets and up) ---------- */
 @media (min-width: 48rem) {
   .site-header,

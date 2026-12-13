@@ -50,6 +50,31 @@
       <h2 id="home-heading" tabindex="-1">Home</h2>
       <p>Signed in as <strong id="user-email"></strong></p>
       <p class="empty-state">Nothing here yet.</p>
+
+      <!-- Household -->
+      <section class="card" aria-labelledby="household-heading">
+        <h3 id="household-heading">Your household</h3>
+        <p id="household-info">Loading household…</p>
+
+        <h4>Invite someone</h4>
+        <p class="hint">Create a code and give it to the person you want to add. It works once and expires in 7 days.</p>
+        <button type="button" id="invite-btn" class="btn btn-secondary">Create invite code</button>
+        <p id="invite-result" class="message" role="status" aria-live="polite"></p>
+
+        <h4>Join a household</h4>
+        <form id="join-form" novalidate>
+          <div class="field">
+            <label for="invite-code">Invite code</label>
+            <input id="invite-code" name="invite-code" type="text" required
+                   autocomplete="off" autocapitalize="characters" spellcheck="false"
+                   minlength="8" maxlength="8" aria-describedby="invite-code-hint">
+            <p id="invite-code-hint" class="hint">8 letters and numbers. You'll leave your current household.</p>
+          </div>
+          <button type="submit" id="join-btn" class="btn btn-secondary">Join household</button>
+        </form>
+        <p id="join-result" class="message" role="status" aria-live="polite"></p>
+      </section>
+
       <button type="button" id="sign-out-btn" class="btn btn-secondary">Sign out</button>
     </section>
   </main>
