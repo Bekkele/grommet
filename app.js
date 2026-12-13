@@ -373,16 +373,27 @@ function buildTimeline(records, showAsset) {
     if (meta) li.append(makeMeta(meta));
     if (record.notes) li.append(makeMeta(record.notes));
 
+    const label = record.description + " on " + record.done_on;
+    const actions = document.createElement("div");
+    actions.className = "record-actions";
+
+    // Records saved from a receipt can show it (on both timelines).
+    if (record.receipt_path) {
+      actions.append(
+        makeButton("View receipt", "btn-secondary", { viewReceiptFor: record.id },
+          "View receipt: " + label + " (opens in a new tab)")
+      );
+    }
+
+    // Edit and Delete only on the asset page; the household timeline is read-only.
     if (!showAsset) {
-      const label = record.description + " on " + record.done_on;
-      const actions = document.createElement("div");
-      actions.className = "record-actions";
       actions.append(
         makeButton("Edit", "btn-secondary", { editRecordId: record.id }, "Edit record: " + label),
         makeButton("Delete", "btn-danger", { deleteRecordId: record.id }, "Delete record: " + label)
       );
-      li.append(actions);
     }
+
+    if (actions.children.length > 0) li.append(actions);
 
     list.append(li);
   }
@@ -639,8 +650,38 @@ homeScreen.addEventListener("click", (event) => {
     openRecordForm(assetsById.get(record.asset_id), record);
   } else if (button.dataset.deleteRecordId) {
     deleteRecord(recordsById.get(button.dataset.deleteRecordId));
+  } else if (button.dataset.viewReceiptFor) {
+    viewReceipt(recordsById.get(button.dataset.viewReceiptFor));
   }
 });
+
+// Open a record's receipt in a new tab.
+// The receipts bucket is private, so we ask Supabase for a "signed"
+// link that only works for 60 seconds. Storage security still checks
+// that the receipt is in your household's folder before giving one.
+async function viewReceipt(record) {
+  // Open the tab straight away: phones block tabs opened after a wait.
+  const tab = window.open("", "_blank");
+
+  const { data, error } = await db.storage
+    .from("receipts")
+    .createSignedUrl(record.receipt_path, 60);
+
+  if (error) {
+    if (tab) tab.close();
+    assetsStatus.classList.add("error");
+    assetsStatus.textContent = "Couldn't open the receipt: " + error.message;
+    return;
+  }
+
+  if (tab) {
+    tab.opener = null; // the new tab can't control this page
+    tab.location.href = data.signedUrl;
+  } else {
+    // The browser blocked the new tab, so open it here instead (Back returns).
+    window.location.assign(data.signedUrl);
+  }
+}
 
 // Delete an asset after asking first.
 async function deleteAsset(asset) {

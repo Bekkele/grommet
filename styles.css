@@ -316,6 +316,7 @@ input {
 
 .record-actions {
   display: flex;
+  flex-wrap: wrap;               /* three buttons can wrap on narrow phones */
   gap: var(--space-1);
   margin-top: var(--space-1);
 }
