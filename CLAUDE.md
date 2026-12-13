@@ -60,6 +60,7 @@ Don't update Notion after every step. Do it all at once when I say "wrap up" (or
 5. **Project page**: when the GitHub repo exists, fill in the "GitHub repo:" line.
 6. When every item in a release is Done, mark that version shipped on the roadmap and move the next release's items to Up next.
 7. **Token Usage** (https://app.notion.com/p/434188e9e83d817db010ceab18e6f520): at the end of each session, run `npx ccusage@latest daily --json`, and add or update one row for today with Source "Claude Code (build)", Date, Input, Output and Cache tokens (use 0 if none), Est. cost (USD), Model, and the backlog items worked on. Never log more than one row per day; update today's row instead. If ccusage won't run, log what /cost or /usage shows.
+8. **Vibe Coding Build Guide** (https://app.notion.com/p/434188e9e83d8197a1c9e0d0da44d7ad): in the Progress checklist, tick each step whose "Check it works" list passed and is committed.
 
 Only add or update. Never delete Notion content. Tell me in one line what you updated. If the Notion tools aren't connected, list the updates for me instead.
 
