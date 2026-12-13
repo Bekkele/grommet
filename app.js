@@ -886,12 +886,23 @@ recordAssetSelect.addEventListener("change", () => {
 });
 
 // Leaving the confirm screen without saving (Cancel button or Escape key).
-function receiptNotSaved() {
+// The receipt was already uploaded, so delete it again.
+async function receiptNotSaved() {
   if (!confirmingReceiptPath) return;
+  const path = confirmingReceiptPath;
   confirmingReceiptPath = null;
-  showReceiptStatus("Not saved. Upload the receipt again when you're ready.");
   // Put focus back on the button that started it, once the form has closed.
   setTimeout(() => uploadReceiptBtn.focus());
+
+  showReceiptStatus("Not saved. Removing the uploaded receipt…");
+  const { data, error } = await db.storage.from("receipts").remove([path]);
+
+  // If a security rule says no, remove() lists nothing instead of giving an error.
+  if (error || !data || data.length === 0) {
+    showReceiptStatus("Not saved, but the uploaded receipt couldn't be removed.", true);
+    return;
+  }
+  showReceiptStatus("Not saved. The uploaded receipt was removed.");
 }
 recordDialog.addEventListener("cancel", receiptNotSaved); // Escape key
 
