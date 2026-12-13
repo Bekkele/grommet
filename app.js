@@ -160,6 +160,7 @@ signUpBtn.addEventListener("click", async () => {
 
 // ---------- Sign out ----------
 signOutBtn.addEventListener("click", async () => {
+  clearRoute(); // next sign-in starts on the home view
   const { error } = await db.auth.signOut();
   if (error) alert("Couldn't sign out: " + error.message);
 });
@@ -274,93 +275,126 @@ function assetTitle(asset) {
 // Formats money the Canadian way, e.g. $89.99
 const moneyFormat = new Intl.NumberFormat("en-CA", { style: "currency", currency: "CAD" });
 
-// Build the "Maintenance history" part of a card.
-function buildRecordsSection(asset, records) {
-  const section = document.createElement("div");
-  section.className = "records";
+// Make one of the small Add/Edit/Delete buttons.
+// "data" becomes data-* attributes, e.g. { editId: "123" } → data-edit-id="123".
+// aria-label names the thing, so a screen reader says
+// "Edit 2019 Honda Civic" rather than just "Edit".
+function makeButton(text, style, data, ariaLabel) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "btn btn-small " + style;
+  button.textContent = text;
+  Object.assign(button.dataset, data);
+  button.setAttribute("aria-label", ariaLabel);
+  return button;
+}
 
-  const heading = document.createElement("h5");
-  heading.textContent = "Maintenance history";
-  section.append(heading);
+// A short paragraph of grey text.
+function makeMeta(text, className = "record-meta") {
+  const p = document.createElement("p");
+  p.className = className;
+  p.textContent = text;
+  return p;
+}
 
-  // records is null when the history couldn't be loaded.
-  if (records === null) {
-    const failed = document.createElement("p");
-    failed.className = "record-meta";
-    failed.textContent = "History couldn't load. Try refreshing the page.";
-    section.append(failed);
-    return section;
+// A link to an asset's page, e.g. <a href="#asset/123">2019 Honda Civic</a>
+function makeAssetLink(asset) {
+  const link = document.createElement("a");
+  link.href = "#asset/" + asset.id;
+  link.textContent = assetTitle(asset);
+  return link;
+}
+
+// The detail lines shown under an asset's name.
+function assetDetails(asset) {
+  if (asset.type === "vehicle") {
+    return asset.mileage_km !== null ? [numberFormat.format(asset.mileage_km) + " km"] : [];
   }
-
-  if (records.length === 0) {
-    const empty = document.createElement("p");
-    empty.className = "record-meta";
-    empty.textContent = "No records yet.";
-    section.append(empty);
-    return section;
+  if (asset.type === "home") {
+    const parts = [asset.location, asset.brand, asset.model].filter(Boolean);
+    return parts.length ? [parts.join(" · ")] : [];
   }
+  return asset.notes ? [asset.notes] : [];
+}
 
-  const list = document.createElement("ul");
-  list.className = "record-list";
+// e.g. "$89.99 · Canadian Tire · 84,500 km" (the date is shown separately)
+function recordMeta(record) {
+  const parts = [];
+  if (record.cost !== null) parts.push(moneyFormat.format(record.cost));
+  if (record.shop) parts.push(record.shop);
+  if (record.mileage_km !== null) parts.push(numberFormat.format(record.mileage_km) + " km");
+  return parts.join(" · ");
+}
+
+// Build a timeline: a list of records, newest first.
+//   records: the records to show, or null if they couldn't load
+//   showAsset: true on the household timeline (each entry names its asset);
+//              false on an asset page (each entry gets Edit and Delete)
+function buildTimeline(records, showAsset) {
+  if (records === null) return makeMeta("History couldn't load. Try refreshing the page.");
+  if (records.length === 0) return makeMeta("No records yet.");
+
+  const list = document.createElement("ol");
+  list.className = "timeline";
 
   for (const record of records) {
     const li = document.createElement("li");
+    li.className = "timeline-entry";
+
+    // <time> tells browsers and screen readers this is a date.
+    const date = document.createElement("time");
+    date.className = "timeline-date";
+    date.dateTime = record.done_on;
+    date.textContent = record.done_on;
 
     const title = document.createElement("p");
     title.className = "record-title";
     title.textContent = record.description;
 
-    // e.g. "2026-11-02 · $89.99 · Canadian Tire · 84,500 km"
-    const metaParts = [record.done_on];
-    if (record.cost !== null) metaParts.push(moneyFormat.format(record.cost));
-    if (record.shop) metaParts.push(record.shop);
-    if (record.mileage_km !== null) metaParts.push(numberFormat.format(record.mileage_km) + "\u00A0km");
+    li.append(date, title);
 
-    const meta = document.createElement("p");
-    meta.className = "record-meta";
-    meta.textContent = metaParts.join(" · ");
-
-    li.append(title, meta);
-
-    if (record.notes) {
-      const notes = document.createElement("p");
-      notes.className = "record-meta";
-      notes.textContent = record.notes;
-      li.append(notes);
+    if (showAsset) {
+      const asset = assetsById.get(record.asset_id);
+      const assetLine = document.createElement("p");
+      assetLine.className = "timeline-asset";
+      assetLine.append(makeAssetLink(asset));
+      li.append(assetLine);
     }
 
-    // Edit and Delete buttons for this record.
-    const label = record.description + " on " + record.done_on;
-    const actions = document.createElement("div");
-    actions.className = "record-actions";
+    const meta = recordMeta(record);
+    if (meta) li.append(makeMeta(meta));
+    if (record.notes) li.append(makeMeta(record.notes));
 
-    const editBtn = document.createElement("button");
-    editBtn.type = "button";
-    editBtn.className = "btn btn-secondary btn-small";
-    editBtn.textContent = "Edit";
-    editBtn.dataset.editRecordId = record.id;
-    editBtn.setAttribute("aria-label", "Edit record: " + label);
-
-    const deleteBtn = document.createElement("button");
-    deleteBtn.type = "button";
-    deleteBtn.className = "btn btn-danger btn-small";
-    deleteBtn.textContent = "Delete";
-    deleteBtn.dataset.deleteRecordId = record.id;
-    deleteBtn.setAttribute("aria-label", "Delete record: " + label);
-
-    actions.append(editBtn, deleteBtn);
-    li.append(actions);
+    if (!showAsset) {
+      const label = record.description + " on " + record.done_on;
+      const actions = document.createElement("div");
+      actions.className = "record-actions";
+      actions.append(
+        makeButton("Edit", "btn-secondary", { editRecordId: record.id }, "Edit record: " + label),
+        makeButton("Delete", "btn-danger", { deleteRecordId: record.id }, "Delete record: " + label)
+      );
+      li.append(actions);
+    }
 
     list.append(li);
   }
-
-  section.append(list);
-  return section;
+  return list;
 }
 
-// Build one asset card. We use textContent (not innerHTML) so
-// whatever people type is always shown as plain text, never run as code.
-function buildAssetCard(asset, records = []) {
+// The Add record / Edit / Delete buttons for an asset.
+function assetActionButtons(asset) {
+  const name = assetTitle(asset);
+  return [
+    makeButton("Add record", "btn-primary", { addRecordFor: asset.id }, "Add record for " + name),
+    makeButton("Edit", "btn-secondary", { editId: asset.id }, "Edit " + name),
+    makeButton("Delete", "btn-danger", { deleteId: asset.id }, "Delete " + name),
+  ];
+}
+
+// Build one asset card for the home screen. We use textContent (not
+// innerHTML) so whatever people type is shown as plain text, never run as code.
+//   records: this asset's records (newest first), or null if they couldn't load
+function buildAssetCard(asset, records) {
   const li = document.createElement("li");
   li.className = "asset-card";
 
@@ -368,68 +402,47 @@ function buildAssetCard(asset, records = []) {
   type.className = "asset-type";
   type.textContent = TYPE_LABELS[asset.type];
 
+  // The name links to the asset's page.
   const title = document.createElement("h4");
-  title.textContent = assetTitle(asset);
-  const details = [];
-
-  if (asset.type === "vehicle") {
-    if (asset.mileage_km !== null) details.push(numberFormat.format(asset.mileage_km) + "\u00A0km");
-  } else if (asset.type === "home") {
-    const parts = [asset.location, asset.brand, asset.model].filter(Boolean);
-    if (parts.length) details.push(parts.join(" · "));
-  } else {
-    if (asset.notes) details.push(asset.notes);
-  }
+  title.append(makeAssetLink(asset));
 
   li.append(type, title);
-  for (const text of details) {
-    const p = document.createElement("p");
-    p.className = "asset-detail";
-    p.textContent = text;
-    li.append(p);
-  }
+  for (const text of assetDetails(asset)) li.append(makeMeta(text, "asset-detail"));
 
-  // Edit and Delete buttons. aria-label names the asset, so a screen
-  // reader says "Edit 2019 Honda Civic" rather than just "Edit".
+  // Just the latest record here. The full timeline is on the asset page.
+  let latest;
+  if (records === null) latest = "History couldn't load.";
+  else if (records.length === 0) latest = "No records yet.";
+  else latest = "Last record: " + records[0].description + " · " + records[0].done_on;
+  li.append(makeMeta(latest, "record-meta latest-record"));
+
   const actions = document.createElement("div");
   actions.className = "card-actions";
-
-  const recordBtn = document.createElement("button");
-  recordBtn.type = "button";
-  recordBtn.className = "btn btn-primary btn-small";
-  recordBtn.textContent = "Add record";
-  recordBtn.dataset.addRecordFor = asset.id;
-  recordBtn.setAttribute("aria-label", "Add record for " + title.textContent);
-
-  const editBtn = document.createElement("button");
-  editBtn.type = "button";
-  editBtn.className = "btn btn-secondary btn-small";
-  editBtn.textContent = "Edit";
-  editBtn.dataset.editId = asset.id;
-  editBtn.setAttribute("aria-label", "Edit " + title.textContent);
-
-  const deleteBtn = document.createElement("button");
-  deleteBtn.type = "button";
-  deleteBtn.className = "btn btn-danger btn-small";
-  deleteBtn.textContent = "Delete";
-  deleteBtn.dataset.deleteId = asset.id;
-  deleteBtn.setAttribute("aria-label", "Delete " + title.textContent);
-
-  actions.append(recordBtn, editBtn, deleteBtn);
-  li.append(buildRecordsSection(asset, records), actions);
+  actions.append(...assetActionButtons(asset));
+  li.append(actions);
   return li;
 }
 
-// The assets currently on screen, looked up by id (used when editing).
-const assetsById = new Map();
+// ---------- Data ----------
+// What we last loaded from Supabase. Both views are drawn from this.
+let allAssets = [];
+let allRecords = [];        // newest first
+let recordsFailed = false;  // true if the records couldn't load
 
-// The records currently on screen, looked up by id (used when editing).
+// Look things up by id (used by the Edit and Delete buttons).
+const assetsById = new Map();
 const recordsById = new Map();
+
+// One asset's records (newest first), or null if they couldn't load.
+function recordsFor(assetId) {
+  if (recordsFailed) return null;
+  return allRecords.filter((record) => record.asset_id === assetId);
+}
 
 // Which asset the form is editing. null means we're adding a new one.
 let editingAssetId = null;
 
-// Get this household's assets and show them as cards.
+// Get this household's assets and records, then redraw the page.
 async function loadAssets() {
   // Clear any old loading error before trying again.
   if (assetsStatus.classList.contains("error")) {
@@ -455,32 +468,103 @@ async function loadAssets() {
     .order("done_on", { ascending: false })
     .order("created_at", { ascending: false });
 
-  // If the records fail, we still show the asset cards. Each card
-  // then says its history couldn't load.
+  // If the records fail, we still show the assets, with a note
+  // that their history couldn't load.
   if (recordsError) {
     assetsStatus.classList.add("error");
     assetsStatus.textContent = "Couldn't load maintenance records: " + recordsError.message;
   }
 
-  // Group the records by which asset they belong to.
-  const recordsByAsset = new Map();
-  for (const record of records || []) {
-    if (!recordsByAsset.has(record.asset_id)) recordsByAsset.set(record.asset_id, []);
-    recordsByAsset.get(record.asset_id).push(record);
-  }
+  allAssets = assets;
+  allRecords = records || [];
+  recordsFailed = Boolean(recordsError);
 
   assetsById.clear();
-  for (const asset of assets) assetsById.set(asset.id, asset);
-
+  for (const asset of allAssets) assetsById.set(asset.id, asset);
   recordsById.clear();
-  for (const record of records || []) recordsById.set(record.id, record);
+  for (const record of allRecords) recordsById.set(record.id, record);
 
-  assetList.replaceChildren(
-    ...assets.map((asset) =>
-      buildAssetCard(asset, recordsError ? null : recordsByAsset.get(asset.id) || [])
-    )
-  );
-  assetsEmpty.hidden = assets.length > 0;
+  renderView(false);
+}
+
+// ---------- Views: home and asset page ----------
+// The address decides which view shows:
+//   index.html              → home
+//   index.html#asset/<id>   → that asset's page
+// Using the address means the browser's Back button works, and an
+// asset page can be bookmarked or refreshed.
+
+const homeView = document.getElementById("home-view");
+const assetView = document.getElementById("asset-view");
+const assetPageType = document.getElementById("asset-page-type");
+const assetPageTitle = document.getElementById("asset-page-title");
+const assetPageDetails = document.getElementById("asset-page-details");
+const assetPageActions = document.getElementById("asset-page-actions");
+const assetTimeline = document.getElementById("asset-timeline");
+const householdTimeline = document.getElementById("household-timeline");
+
+// The asset id in the address, or null on the home view.
+function routeAssetId() {
+  const match = location.hash.match(/^#asset\/(.+)$/);
+  return match ? match[1] : null;
+}
+
+// Go back to the home view without adding a Back-button step.
+function clearRoute() {
+  history.replaceState(null, "", location.pathname + location.search);
+}
+
+// Draw the home view: asset cards and the household timeline.
+function renderHome() {
+  assetList.replaceChildren(...allAssets.map((asset) => buildAssetCard(asset, recordsFor(asset.id))));
+  assetsEmpty.hidden = allAssets.length > 0;
+
+  // Only show records whose asset we know about.
+  const records = recordsFailed ? null : allRecords.filter((r) => assetsById.has(r.asset_id));
+  householdTimeline.replaceChildren(buildTimeline(records, true));
+}
+
+// Draw one asset's page.
+function renderAssetPage(asset) {
+  assetPageType.textContent = TYPE_LABELS[asset.type];
+  assetPageTitle.textContent = assetTitle(asset);
+  assetPageDetails.replaceChildren(...assetDetails(asset).map((text) => makeMeta(text, "asset-detail")));
+  assetPageActions.replaceChildren(...assetActionButtons(asset));
+  assetTimeline.replaceChildren(buildTimeline(recordsFor(asset.id), false));
+}
+
+// Show the view the address asks for.
+// moveFocus: true when the person just navigated, so keyboard and
+// screen reader users land on the new page's heading.
+function renderView(moveFocus) {
+  const asset = assetsById.get(routeAssetId());
+
+  homeView.hidden = Boolean(asset);
+  assetView.hidden = !asset;
+
+  if (asset) renderAssetPage(asset);
+  else renderHome();
+
+  document.title = asset ? assetTitle(asset) + " · Grommet" : "Grommet";
+
+  if (moveFocus) {
+    window.scrollTo(0, 0);
+    (asset ? assetPageTitle : document.getElementById("home-heading")).focus();
+  }
+}
+
+// Runs when the address changes: a link click or the Back button.
+window.addEventListener("hashchange", () => {
+  assetsStatus.classList.remove("error");
+  assetsStatus.textContent = "";
+  renderView(true);
+});
+
+// Move focus to a button in whichever view is showing.
+function focusInView(selector) {
+  const view = assetView.hidden ? homeView : assetView;
+  const element = view.querySelector(selector);
+  if (element) element.focus();
 }
 
 // Show only the fields for the chosen type. "disabled" fields are
@@ -529,9 +613,10 @@ addAssetBtn.addEventListener("click", () => openAssetForm());
 
 cancelAssetBtn.addEventListener("click", () => assetDialog.close());
 
-// Edit and Delete buttons on the cards. One listener on the list
-// handles every card, even ones added later.
-assetList.addEventListener("click", (event) => {
+// Add record, Edit and Delete buttons, on cards, the asset page and
+// timelines. One listener on the whole screen handles them all,
+// even ones drawn later.
+homeScreen.addEventListener("click", (event) => {
   const button = event.target.closest("button");
   if (!button) return;
 
@@ -561,6 +646,9 @@ async function deleteAsset(asset) {
     assetsStatus.textContent = "Couldn't delete: " + error.message;
     return;
   }
+
+  // If we were on this asset's page, go back to the home view.
+  if (routeAssetId() === asset.id) clearRoute();
 
   await loadAssets();
   assetsStatus.classList.remove("error");
@@ -618,11 +706,8 @@ assetForm.addEventListener("submit", async (event) => {
   assetsStatus.classList.remove("error");
   assetsStatus.textContent = editedId ? "Changes saved." : "Asset added.";
 
-  // The cards were rebuilt, so put focus back on the edited card's Edit button.
-  if (editedId) {
-    const editBtn = assetList.querySelector(`[data-edit-id="${editedId}"]`);
-    if (editBtn) editBtn.focus();
-  }
+  // The page was redrawn, so put focus back on the asset's Edit button.
+  if (editedId) focusInView(`[data-edit-id="${editedId}"]`);
 });
 
 // ---------- Maintenance records ----------
@@ -693,8 +778,7 @@ async function deleteRecord(record) {
   assetsStatus.textContent = "Record deleted.";
 
   // The record's buttons are gone, so move focus to its asset's "Add record" button.
-  const btn = assetList.querySelector(`[data-add-record-for="${record.asset_id}"]`);
-  if (btn) btn.focus();
+  focusInView(`[data-add-record-for="${record.asset_id}"]`);
 }
 
 cancelRecordBtn.addEventListener("click", () => recordDialog.close());
@@ -745,13 +829,11 @@ recordForm.addEventListener("submit", async (event) => {
   assetsStatus.classList.remove("error");
   assetsStatus.textContent = editedId ? "Changes saved." : "Record added.";
 
-  // The cards were rebuilt, so put focus back where the person was:
+  // The page was redrawn, so put focus back where the person was:
   // the record's Edit button, or the asset's "Add record" button.
-  const selector = editedId
-    ? `[data-edit-record-id="${editedId}"]`
-    : `[data-add-record-for="${assetId}"]`;
-  const btn = assetList.querySelector(selector);
-  if (btn) btn.focus();
+  focusInView(
+    editedId ? `[data-edit-record-id="${editedId}"]` : `[data-add-record-for="${assetId}"]`
+  );
 });
 
 // Clear old household messages, e.g. after signing out.
@@ -760,8 +842,16 @@ function resetHouseholdUI() {
   joinResult.textContent = "";
   joinForm.reset();
   assetsStatus.textContent = "";
+  allAssets = [];
+  allRecords = [];
+  recordsFailed = false;
+  assetsById.clear();
+  recordsById.clear();
   assetList.replaceChildren();
+  householdTimeline.replaceChildren();
   assetsEmpty.hidden = true;
+  homeView.hidden = false;
+  assetView.hidden = true;
 }
 
 // ---------- Start up ----------

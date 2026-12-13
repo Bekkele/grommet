@@ -237,30 +237,70 @@ input {
   color: var(--color-muted);
 }
 
-/* Maintenance history inside each asset card */
-.records {
-  margin-top: var(--space-2);
-  padding-top: var(--space-1);
-  border-top: 1px solid var(--color-border);
+/* "Last record: …" line on each card */
+.latest-record {
+  margin-top: var(--space-1);
 }
 
-.records h5 {
-  margin: var(--space-1) 0;
-  font-size: 0.875rem;
-}
-
-.record-list {
+/* ---------- Timelines ---------- */
+/* A vertical line down the left with a dot for each record. */
+.timeline {
   list-style: none;
-  padding: 0;
   margin: 0;
+  padding: 0 0 0 var(--space-3);
+  border-left: 2px solid var(--color-border);
 }
 
-.record-list li {
-  padding: var(--space-1) 0;
+.timeline-entry {
+  position: relative;
+  padding-bottom: var(--space-3);
 }
 
-.record-list li + li {
-  border-top: 1px solid #eeeeee;
+.timeline-entry::before {
+  content: "";
+  position: absolute;
+  left: calc(-1 * var(--space-3) - 7px);   /* centre the dot on the line */
+  top: 0.35rem;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--color-primary);
+  border: 2px solid var(--color-bg);
+}
+
+.timeline-date {
+  display: block;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--color-muted);
+}
+
+.timeline-asset {
+  margin: 0;
+  font-size: 0.9375rem;
+}
+
+/* ---------- Asset page ---------- */
+.back-link {
+  display: inline-block;
+  padding: 0.5rem 0;              /* bigger tap area */
+}
+
+#asset-page-title {
+  margin: 0.25rem 0;
+}
+
+#asset-view section {
+  margin-top: var(--space-3);
+}
+
+#sign-out-btn {
+  margin-top: var(--space-3);
+}
+
+.signed-in {
+  color: var(--color-muted);
+  font-size: 0.875rem;
 }
 
 .record-title {

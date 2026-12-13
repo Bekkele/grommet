@@ -47,19 +47,69 @@
 
     <!-- Home screen (after sign-in) -->
     <section id="home-screen" aria-labelledby="home-heading" hidden>
-      <h2 id="home-heading" tabindex="-1">Home</h2>
-      <p>Signed in as <strong id="user-email"></strong></p>
+      <p class="signed-in">Signed in as <strong id="user-email"></strong></p>
 
-      <!-- Assets -->
-      <section aria-labelledby="assets-heading">
-        <div class="section-header">
-          <h3 id="assets-heading" tabindex="-1">Assets</h3>
-          <button type="button" id="add-asset-btn" class="btn btn-primary">Add asset</button>
-        </div>
-        <p id="assets-status" class="message" role="status" aria-live="polite"></p>
-        <p id="assets-empty" class="empty-state" hidden>No assets yet. Add your car, furnace or anything else you look after.</p>
-        <ul id="asset-list" class="asset-list"></ul>
-      </section>
+      <!-- Messages like "Record added." (shared by both views below) -->
+      <p id="assets-status" class="message" role="status" aria-live="polite"></p>
+
+      <!-- ===== Home view ===== -->
+      <div id="home-view">
+        <h2 id="home-heading" tabindex="-1">Home</h2>
+
+        <!-- Assets -->
+        <section aria-labelledby="assets-heading">
+          <div class="section-header">
+            <h3 id="assets-heading" tabindex="-1">Assets</h3>
+            <button type="button" id="add-asset-btn" class="btn btn-primary">Add asset</button>
+          </div>
+          <p id="assets-empty" class="empty-state" hidden>No assets yet. Add your car, furnace or anything else you look after.</p>
+          <ul id="asset-list" class="asset-list"></ul>
+        </section>
+
+        <!-- Household timeline: every record across all assets -->
+        <section aria-labelledby="household-timeline-heading">
+          <h3 id="household-timeline-heading">Household timeline</h3>
+          <div id="household-timeline"></div>
+        </section>
+
+        <!-- Household -->
+        <section class="card" aria-labelledby="household-heading">
+          <h3 id="household-heading">Your household</h3>
+          <p id="household-info">Loading household…</p>
+
+          <h4>Invite someone</h4>
+          <p class="hint">Create a code and give it to the person you want to add. It works once and expires in 7 days.</p>
+          <button type="button" id="invite-btn" class="btn btn-secondary">Create invite code</button>
+          <p id="invite-result" class="message" role="status" aria-live="polite"></p>
+
+          <h4>Join a household</h4>
+          <form id="join-form" novalidate>
+            <div class="field">
+              <label for="invite-code">Invite code</label>
+              <input id="invite-code" name="invite-code" type="text" required
+                     autocomplete="off" autocapitalize="characters" spellcheck="false"
+                     minlength="8" maxlength="8" aria-describedby="invite-code-hint">
+              <p id="invite-code-hint" class="hint">8 letters and numbers. You'll leave your current household.</p>
+            </div>
+            <button type="submit" id="join-btn" class="btn btn-secondary">Join household</button>
+          </form>
+          <p id="join-result" class="message" role="status" aria-live="polite"></p>
+        </section>
+      </div>
+
+      <!-- ===== Asset page (shown when the address ends in #asset/<id>) ===== -->
+      <div id="asset-view" hidden>
+        <p><a href="#" class="back-link">← All assets</a></p>
+        <span id="asset-page-type" class="asset-type"></span>
+        <h2 id="asset-page-title" tabindex="-1"></h2>
+        <div id="asset-page-details"></div>
+        <div id="asset-page-actions" class="card-actions"></div>
+
+        <section aria-labelledby="asset-timeline-heading">
+          <h3 id="asset-timeline-heading">Timeline</h3>
+          <div id="asset-timeline"></div>
+        </section>
+      </div>
 
       <!-- Add asset form (a pop-up dialog) -->
       <dialog id="asset-dialog" aria-labelledby="asset-dialog-heading">
@@ -178,30 +228,6 @@
           </div>
         </form>
       </dialog>
-
-      <!-- Household -->
-      <section class="card" aria-labelledby="household-heading">
-        <h3 id="household-heading">Your household</h3>
-        <p id="household-info">Loading household…</p>
-
-        <h4>Invite someone</h4>
-        <p class="hint">Create a code and give it to the person you want to add. It works once and expires in 7 days.</p>
-        <button type="button" id="invite-btn" class="btn btn-secondary">Create invite code</button>
-        <p id="invite-result" class="message" role="status" aria-live="polite"></p>
-
-        <h4>Join a household</h4>
-        <form id="join-form" novalidate>
-          <div class="field">
-            <label for="invite-code">Invite code</label>
-            <input id="invite-code" name="invite-code" type="text" required
-                   autocomplete="off" autocapitalize="characters" spellcheck="false"
-                   minlength="8" maxlength="8" aria-describedby="invite-code-hint">
-            <p id="invite-code-hint" class="hint">8 letters and numbers. You'll leave your current household.</p>
-          </div>
-          <button type="submit" id="join-btn" class="btn btn-secondary">Join household</button>
-        </form>
-        <p id="join-result" class="message" role="status" aria-live="polite"></p>
-      </section>
 
       <button type="button" id="sign-out-btn" class="btn btn-secondary">Sign out</button>
     </section>
