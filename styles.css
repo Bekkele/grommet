@@ -195,6 +195,114 @@ input {
   margin-top: var(--space-1);
 }
 
+/* ---------- Assets ---------- */
+.section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.asset-list {
+  list-style: none;
+  padding: 0;
+  margin: var(--space-2) 0;
+  display: grid;
+  gap: var(--space-2);
+  grid-template-columns: 1fr;    /* one column on phones */
+}
+
+.asset-card {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  padding: var(--space-2);
+}
+
+.asset-card h4 {
+  margin: 0.25rem 0;
+  font-size: 1.125rem;
+}
+
+.asset-type {
+  display: inline-block;
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--color-muted);
+}
+
+.asset-detail {
+  margin: 0;
+  color: var(--color-muted);
+}
+
+/* ---------- Dialog (pop-up form) ---------- */
+dialog {
+  width: min(100% - 2rem, 32rem);
+  max-height: calc(100% - 2rem);
+  border: none;
+  border-radius: var(--radius);
+  padding: var(--space-2);
+}
+
+dialog::backdrop {
+  background: rgba(0, 0, 0, 0.5);
+}
+
+dialog h3 {
+  margin-top: 0;
+}
+
+fieldset {
+  border: none;
+  padding: 0;
+  margin: 0;
+}
+
+legend {
+  font-weight: 600;
+  margin-bottom: 0.25rem;
+}
+
+.radio {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-weight: normal;
+  min-height: 44px;              /* easy to tap */
+}
+
+.radio input {
+  width: 1.25rem;
+  height: 1.25rem;
+  margin: 0;
+}
+
+textarea {
+  width: 100%;
+  font: inherit;
+  padding: 0.75rem;
+  border: 1px solid #767676;
+  border-radius: var(--radius);
+}
+
+.optional {
+  font-weight: normal;
+  color: var(--color-muted);
+  font-size: 0.875rem;
+}
+
+/* Hidden visually but still read by screen readers */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
 /* Invite codes: big, spaced-out and easy to read aloud */
 .code {
   font-family: ui-monospace, "SF Mono", Menlo, monospace;
@@ -217,6 +325,10 @@ input {
 
   .actions {
     flex-direction: row;         /* side by side on wider screens */
+  }
+
+  .asset-list {
+    grid-template-columns: 1fr 1fr;  /* two columns of cards */
   }
 }
 

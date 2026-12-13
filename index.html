@@ -49,7 +49,93 @@
     <section id="home-screen" aria-labelledby="home-heading" hidden>
       <h2 id="home-heading" tabindex="-1">Home</h2>
       <p>Signed in as <strong id="user-email"></strong></p>
-      <p class="empty-state">Nothing here yet.</p>
+
+      <!-- Assets -->
+      <section aria-labelledby="assets-heading">
+        <div class="section-header">
+          <h3 id="assets-heading">Assets</h3>
+          <button type="button" id="add-asset-btn" class="btn btn-primary">Add asset</button>
+        </div>
+        <p id="assets-status" class="message" role="status" aria-live="polite"></p>
+        <p id="assets-empty" class="empty-state" hidden>No assets yet. Add your car, furnace or anything else you look after.</p>
+        <ul id="asset-list" class="asset-list"></ul>
+      </section>
+
+      <!-- Add asset form (a pop-up dialog) -->
+      <dialog id="asset-dialog" aria-labelledby="asset-dialog-heading">
+        <form id="asset-form" novalidate>
+          <h3 id="asset-dialog-heading">Add asset</h3>
+
+          <fieldset class="field">
+            <legend>Type</legend>
+            <label class="radio"><input type="radio" name="type" value="vehicle" checked> Vehicle</label>
+            <label class="radio"><input type="radio" name="type" value="home"> Home system or appliance</label>
+            <label class="radio"><input type="radio" name="type" value="other"> Other</label>
+          </fieldset>
+
+          <!-- Vehicle fields -->
+          <fieldset id="fields-vehicle" class="type-fields">
+            <legend class="visually-hidden">Vehicle details</legend>
+            <div class="field">
+              <label for="vehicle-make">Make</label>
+              <input id="vehicle-make" name="make" type="text" required autocomplete="off" placeholder="e.g. Honda">
+            </div>
+            <div class="field">
+              <label for="vehicle-model">Model</label>
+              <input id="vehicle-model" name="model" type="text" required autocomplete="off" placeholder="e.g. Civic">
+            </div>
+            <div class="field">
+              <label for="vehicle-year">Year</label>
+              <input id="vehicle-year" name="year" type="number" inputmode="numeric" required min="1900" step="1">
+            </div>
+            <div class="field">
+              <label for="vehicle-mileage">Current mileage (km) <span class="optional">optional</span></label>
+              <input id="vehicle-mileage" name="mileage_km" type="number" inputmode="numeric" min="0" step="1">
+            </div>
+          </fieldset>
+
+          <!-- Home system or appliance fields -->
+          <fieldset id="fields-home" class="type-fields" hidden disabled>
+            <legend class="visually-hidden">Home system or appliance details</legend>
+            <div class="field">
+              <label for="home-name">Name</label>
+              <input id="home-name" name="name" type="text" required autocomplete="off" placeholder="e.g. Furnace">
+            </div>
+            <div class="field">
+              <label for="home-location">Location <span class="optional">optional</span></label>
+              <input id="home-location" name="location" type="text" autocomplete="off" placeholder="e.g. Basement">
+            </div>
+            <div class="field">
+              <label for="home-brand">Brand <span class="optional">optional</span></label>
+              <input id="home-brand" name="brand" type="text" autocomplete="off">
+            </div>
+            <div class="field">
+              <label for="home-model">Model <span class="optional">optional</span></label>
+              <input id="home-model" name="model" type="text" autocomplete="off">
+            </div>
+          </fieldset>
+
+          <!-- Other fields -->
+          <fieldset id="fields-other" class="type-fields" hidden disabled>
+            <legend class="visually-hidden">Other asset details</legend>
+            <div class="field">
+              <label for="other-name">Name</label>
+              <input id="other-name" name="name" type="text" required autocomplete="off" placeholder="e.g. Lawn mower">
+            </div>
+            <div class="field">
+              <label for="other-notes">Notes <span class="optional">optional</span></label>
+              <textarea id="other-notes" name="notes" rows="3"></textarea>
+            </div>
+          </fieldset>
+
+          <p id="asset-form-error" class="message error" role="alert"></p>
+
+          <div class="actions">
+            <button type="submit" id="save-asset-btn" class="btn btn-primary">Save asset</button>
+            <button type="button" id="cancel-asset-btn" class="btn btn-secondary">Cancel</button>
+          </div>
+        </form>
+      </dialog>
 
       <!-- Household -->
       <section class="card" aria-labelledby="household-heading">

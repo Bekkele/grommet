@@ -40,6 +40,15 @@ const joinForm = document.getElementById("join-form");
 const inviteCodeInput = document.getElementById("invite-code");
 const joinBtn = document.getElementById("join-btn");
 const joinResult = document.getElementById("join-result");
+const addAssetBtn = document.getElementById("add-asset-btn");
+const assetsStatus = document.getElementById("assets-status");
+const assetsEmpty = document.getElementById("assets-empty");
+const assetList = document.getElementById("asset-list");
+const assetDialog = document.getElementById("asset-dialog");
+const assetForm = document.getElementById("asset-form");
+const assetFormError = document.getElementById("asset-form-error");
+const saveAssetBtn = document.getElementById("save-asset-btn");
+const cancelAssetBtn = document.getElementById("cancel-asset-btn");
 
 // Show the current year in the footer.
 document.getElementById("year").textContent = new Date().getFullYear();
@@ -230,7 +239,139 @@ joinForm.addEventListener("submit", async (event) => {
 
   joinForm.reset();
   joinResult.textContent = "You've joined the household.";
-  loadHousehold();
+  await loadHousehold();
+  loadAssets();
+});
+
+// ---------- Assets ----------
+
+const TYPE_LABELS = {
+  vehicle: "Vehicle",
+  home: "Home system or appliance",
+  other: "Other",
+};
+
+// Formats numbers the Canadian way, e.g. 84,500
+const numberFormat = new Intl.NumberFormat("en-CA");
+
+// Don't allow a vehicle year more than one year in the future.
+document.getElementById("vehicle-year").max = new Date().getFullYear() + 1;
+
+// Build one asset card. We use textContent (not innerHTML) so
+// whatever people type is always shown as plain text, never run as code.
+function buildAssetCard(asset) {
+  const li = document.createElement("li");
+  li.className = "asset-card";
+
+  const type = document.createElement("span");
+  type.className = "asset-type";
+  type.textContent = TYPE_LABELS[asset.type];
+
+  const title = document.createElement("h4");
+  const details = [];
+
+  if (asset.type === "vehicle") {
+    title.textContent = asset.year + " " + asset.make + " " + asset.model;
+    if (asset.mileage_km !== null) details.push(numberFormat.format(asset.mileage_km) + " km");
+  } else if (asset.type === "home") {
+    title.textContent = asset.name;
+    const parts = [asset.location, asset.brand, asset.model].filter(Boolean);
+    if (parts.length) details.push(parts.join(" · "));
+  } else {
+    title.textContent = asset.name;
+    if (asset.notes) details.push(asset.notes);
+  }
+
+  li.append(type, title);
+  for (const text of details) {
+    const p = document.createElement("p");
+    p.className = "asset-detail";
+    p.textContent = text;
+    li.append(p);
+  }
+  return li;
+}
+
+// Get this household's assets and show them as cards.
+async function loadAssets() {
+  const { data: assets, error } = await db
+    .from("assets")
+    .select("*")
+    .order("created_at");
+
+  if (error) {
+    assetsStatus.classList.add("error");
+    assetsStatus.textContent = "Couldn't load assets: " + error.message;
+    return;
+  }
+
+  assetList.replaceChildren(...assets.map(buildAssetCard));
+  assetsEmpty.hidden = assets.length > 0;
+}
+
+// Show only the fields for the chosen type. "disabled" fields are
+// skipped by form checks and not sent, so hidden fields don't get in the way.
+function showFieldsForType(type) {
+  for (const t of ["vehicle", "home", "other"]) {
+    const group = document.getElementById("fields-" + t);
+    group.hidden = t !== type;
+    group.disabled = t !== type;
+  }
+}
+
+assetForm.addEventListener("change", (event) => {
+  if (event.target.name === "type") showFieldsForType(event.target.value);
+});
+
+// Open the form.
+addAssetBtn.addEventListener("click", () => {
+  assetForm.reset();
+  showFieldsForType("vehicle");
+  assetFormError.textContent = "";
+  assetsStatus.textContent = "";
+  assetDialog.showModal(); // opens as a pop-up; Escape closes it
+});
+
+cancelAssetBtn.addEventListener("click", () => assetDialog.close());
+
+// Turn the form's values into a row for the database.
+// Empty boxes become null, number boxes become whole numbers.
+function readAssetForm() {
+  const row = {};
+  for (const [key, value] of new FormData(assetForm)) {
+    const text = value.trim();
+    if (text === "") row[key] = null;
+    else if (key === "year" || key === "mileage_km") row[key] = parseInt(text, 10);
+    else row[key] = text;
+  }
+  return row;
+}
+
+// Save the new asset.
+assetForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (!assetForm.checkValidity()) {
+    assetForm.reportValidity();
+    return;
+  }
+
+  saveAssetBtn.disabled = true;
+  assetFormError.textContent = "";
+
+  // household_id is filled in by the database, so we don't send it.
+  const { error } = await db.from("assets").insert(readAssetForm());
+
+  saveAssetBtn.disabled = false;
+
+  if (error) {
+    assetFormError.textContent = "Couldn't save: " + error.message;
+    return;
+  }
+
+  assetDialog.close();
+  assetsStatus.classList.remove("error");
+  assetsStatus.textContent = "Asset added.";
+  loadAssets();
 });
 
 // Clear old household messages, e.g. after signing out.
@@ -238,6 +379,9 @@ function resetHouseholdUI() {
   inviteResult.textContent = "";
   joinResult.textContent = "";
   joinForm.reset();
+  assetsStatus.textContent = "";
+  assetList.replaceChildren();
+  assetsEmpty.hidden = true;
 }
 
 // ---------- Start up ----------
@@ -262,5 +406,12 @@ db.auth.onAuthStateChange((event, session) => {
 
   // Supabase asks us not to call it directly inside this listener,
   // so we wait a moment first.
-  if (session) setTimeout(loadHousehold, 0);
+  // Assets load after the household, because a brand-new user
+  // needs their household created first.
+  if (session) {
+    setTimeout(async () => {
+      await loadHousehold();
+      loadAssets();
+    }, 0);
+  }
 });
