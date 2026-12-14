@@ -437,7 +437,19 @@ function assetActionButtons(asset) {
     makeButton("Add record", "btn-primary", { addRecordFor: asset.id }, "Add record for " + name),
     makeButton("Edit", "btn-secondary", { editId: asset.id }, "Edit " + name),
     makeButton("Delete", "btn-danger", { deleteId: asset.id }, "Delete " + name),
+    makeExportLink(asset),
   ];
+}
+
+// "Export" goes to a new page (the print-friendly history), so it's a
+// link styled like a button rather than a real button.
+function makeExportLink(asset) {
+  const link = document.createElement("a");
+  link.className = "btn btn-small btn-secondary";
+  link.href = "#export/" + asset.id;
+  link.textContent = "Export";
+  link.setAttribute("aria-label", "Export history of " + assetTitle(asset));
+  return link;
 }
 
 // Build one asset card for the home screen. We use textContent (not
@@ -577,6 +589,12 @@ function routeAssetId() {
   return match ? match[1] : null;
 }
 
+// The asset id in an export address (#export/<id>), or null.
+function routeExportId() {
+  const match = location.hash.match(/^#export\/(.+)$/);
+  return match ? match[1] : null;
+}
+
 // Go back to the home view without adding a Back-button step.
 function clearRoute() {
   history.replaceState(null, "", location.pathname + location.search);
@@ -609,18 +627,26 @@ function renderAssetPage(asset) {
 // screen reader users land on the new page's heading.
 function renderView(moveFocus) {
   const asset = assetsById.get(routeAssetId());
+  const exportAsset = assetsById.get(routeExportId());
 
-  homeView.hidden = Boolean(asset);
+  homeView.hidden = Boolean(asset || exportAsset);
   assetView.hidden = !asset;
+  exportView.hidden = !exportAsset;
+  // Hides the "Signed in as" line and Sign out button on the export page.
+  document.body.classList.toggle("exporting", Boolean(exportAsset));
 
-  if (asset) renderAssetPage(asset);
+  if (exportAsset) renderExport(exportAsset);
+  else if (asset) renderAssetPage(asset);
   else renderHome();
 
-  document.title = asset ? assetTitle(asset) + " · Grommet" : "Grommet";
+  // The title is also the file name the browser suggests when saving as PDF.
+  if (exportAsset) document.title = assetTitle(exportAsset) + " maintenance history";
+  else document.title = asset ? assetTitle(asset) + " · Grommet" : "Grommet";
 
   if (moveFocus) {
     window.scrollTo(0, 0);
-    (asset ? assetPageTitle : document.getElementById("home-heading")).focus();
+    if (exportAsset) exportTitle.focus();
+    else (asset ? assetPageTitle : document.getElementById("home-heading")).focus();
   }
 }
 
@@ -704,6 +730,8 @@ homeScreen.addEventListener("click", (event) => {
     deleteRecord(recordsById.get(button.dataset.deleteRecordId));
   } else if (button.dataset.viewReceiptFor) {
     viewReceipt(recordsById.get(button.dataset.viewReceiptFor));
+  } else if (button.dataset.doneReminderId) {
+    markReminderDone(remindersById.get(button.dataset.doneReminderId));
   } else if (button.dataset.deleteReminderId) {
     deleteReminder(remindersById.get(button.dataset.deleteReminderId));
   }
@@ -1281,6 +1309,113 @@ async function undoNewRecords(ids, error) {
   return error;
 }
 
+// ---------- Export: print-friendly history ----------
+// A plain page with one asset's full history, newest first, that
+// prints cleanly or saves as a PDF. No buttons or menus are printed.
+
+const exportView = document.getElementById("export-view");
+const exportTitle = document.getElementById("export-title");
+
+document.getElementById("print-btn").addEventListener("click", () => window.print());
+
+function renderExport(asset) {
+  document.getElementById("export-type").textContent = TYPE_LABELS[asset.type];
+  exportTitle.textContent = assetTitle(asset);
+  document.getElementById("export-details").replaceChildren(
+    ...assetDetails(asset).map((text) => makeMeta(text, "asset-detail"))
+  );
+  document.getElementById("export-back").href = "#asset/" + asset.id;
+
+  const records = recordsFor(asset.id);
+  const summary = document.getElementById("export-summary");
+  const history = document.getElementById("export-history");
+
+  if (records === null) {
+    summary.textContent = "";
+    history.replaceChildren(makeMeta("History couldn't load. Try refreshing the page."));
+    return;
+  }
+
+  // e.g. "3 records from 2025-04-02 to 2026-12-10 · $412.50 in total · Exported 2026-12-14 from Grommet"
+  const parts = [plural(records.length, "record")];
+  if (records.length > 0) {
+    parts[0] += " from " + records.at(-1).done_on + " to " + records[0].done_on;
+    const total = subtotal(records);
+    if (total !== null) parts.push(moneyFormat.format(total) + " in total");
+  }
+  parts.push("Exported " + todayISO() + " from Grommet");
+  summary.textContent = parts.join(" · ");
+
+  history.replaceChildren(
+    records.length === 0 ? makeMeta("No records yet.") : buildExportTable(asset, records)
+  );
+}
+
+// One table row per record, newest first.
+// Columns: Date, Work done (with items and notes), Shop, Mileage (vehicles), Cost.
+function buildExportTable(asset, records) {
+  const isVehicle = asset.type === "vehicle";
+  const table = document.createElement("table");
+  table.className = "export-table";
+
+  const caption = document.createElement("caption");
+  caption.textContent = "Maintenance history, newest first";
+  table.append(caption);
+
+  const headings = ["Date", "Work done", "Shop"];
+  if (isVehicle) headings.push("Mileage");
+  headings.push("Cost");
+  const headRow = document.createElement("tr");
+  for (const text of headings) {
+    const th = document.createElement("th");
+    th.scope = "col";
+    th.textContent = text;
+    if (text === "Mileage" || text === "Cost") th.className = "number";
+    headRow.append(th);
+  }
+  table.createTHead().append(headRow);
+
+  const body = table.createTBody();
+  for (const record of records) {
+    const row = body.insertRow();
+    const cell = (text, className) => {
+      const td = row.insertCell();
+      td.textContent = text;
+      if (className) td.className = className;
+      return td;
+    };
+
+    cell(record.done_on, "nowrap");
+
+    // Work done: the description, then items, notes and a receipt note.
+    const work = cell("");
+    const title = document.createElement("strong");
+    title.textContent = record.description;
+    work.append(title);
+    const items = record.record_line_items || [];
+    if (items.length > 0) {
+      const list = document.createElement("ul");
+      list.className = "export-items";
+      for (const item of items) {
+        const li = document.createElement("li");
+        li.textContent = item.description +
+          (item.cost !== null ? " (" + moneyFormat.format(item.cost) + ")" : "");
+        list.append(li);
+      }
+      work.append(list);
+    }
+    if (record.notes) work.append(makeMeta(record.notes, "export-note"));
+    if (record.receipt_path) work.append(makeMeta("Receipt on file", "export-note"));
+
+    cell(record.shop || "");
+    if (isVehicle) {
+      cell(record.mileage_km !== null ? numberFormat.format(record.mileage_km) + " km" : "", "number nowrap");
+    }
+    cell(record.cost !== null ? moneyFormat.format(record.cost) : "", "number nowrap");
+  }
+  return table;
+}
+
 // ---------- Reminders ----------
 // A reminder repeats every X months, every X km (vehicles), or both.
 // We store when it's next due (a date and/or a mileage), and it shows in
@@ -1414,16 +1549,22 @@ function buildReminderItem(reminder, showAsset) {
   }
 
   li.append(makeMeta(reminderDueText(reminder)));
+  if (!showAsset) li.append(makeMeta(reminderRepeatText(reminder)));
+
+  // Mark done on both lists; Delete only on the asset page.
+  const actions = document.createElement("div");
+  actions.className = "record-actions";
+  actions.append(
+    makeButton("Mark done", "btn-secondary", { doneReminderId: reminder.id },
+      "Mark done: " + reminder.title)
+  );
   if (!showAsset) {
-    li.append(makeMeta(reminderRepeatText(reminder)));
-    const actions = document.createElement("div");
-    actions.className = "record-actions";
     actions.append(
       makeButton("Delete", "btn-danger", { deleteReminderId: reminder.id },
         "Delete reminder: " + reminder.title)
     );
-    li.append(actions);
   }
+  li.append(actions);
   return li;
 }
 
@@ -1563,6 +1704,41 @@ reminderForm.addEventListener("submit", async (event) => {
   assetsStatus.textContent = "Reminder added.";
   addReminderBtn.focus();
 });
+
+// Mark a reminder done today: it moves on to its next due date and mileage.
+//   by time: today + every X months
+//   by km:   the vehicle's current mileage + every X km
+//            (or, if we don't know its mileage, the old due mileage + X km)
+async function markReminderDone(reminder) {
+  const asset = assetsById.get(reminder.asset_id);
+  const changes = {};
+  if (reminder.every_months) {
+    changes.next_due_on = addMonths(todayISO(), reminder.every_months);
+  }
+  if (reminder.every_km) {
+    const from = asset.mileage_km !== null ? asset.mileage_km : reminder.next_due_km;
+    changes.next_due_km = from + reminder.every_km;
+  }
+
+  const { error } = await db.from("reminders").update(changes).eq("id", reminder.id);
+  if (error) {
+    assetsStatus.classList.add("error");
+    assetsStatus.textContent = "Couldn't mark it done: " + error.message;
+    return;
+  }
+
+  await loadAssets();
+  assetsStatus.classList.remove("error");
+  const updated = remindersById.get(reminder.id);
+  assetsStatus.textContent =
+    "Marked done: " + reminder.title + ". " + (updated ? reminderDueText(updated) + "." : "");
+
+  // On an asset page the reminder is still listed, so stay on its button.
+  // On Due soon it has usually left the list, so go to the list's heading.
+  const sameButton = `[data-done-reminder-id="${reminder.id}"]`;
+  if (!assetView.hidden || homeView.querySelector(sameButton)) focusInView(sameButton);
+  else document.getElementById("due-soon-heading").focus();
+}
 
 // Delete a reminder after asking first.
 async function deleteReminder(reminder) {

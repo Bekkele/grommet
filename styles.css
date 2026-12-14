@@ -609,3 +609,125 @@ select {
 .starter-task select {
   width: 100%;
 }
+
+/* ---------- Export: print-friendly history ---------- */
+/* On the export page, hide the signed-in line and Sign out button. */
+body.exporting .signed-in,
+body.exporting #sign-out-btn {
+  display: none;
+}
+
+.export-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.export-header {
+  margin: var(--space-3) 0 var(--space-2);
+}
+
+.export-header h2 {
+  margin: 0.25rem 0;
+}
+
+.export-summary {
+  color: var(--color-muted);
+}
+
+/* Wide tables scroll sideways on small phones instead of squashing. */
+#export-history {
+  overflow-x: auto;
+}
+
+.export-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9375rem;
+}
+
+.export-table caption {
+  text-align: left;
+  font-weight: 600;
+  padding-bottom: var(--space-1);
+}
+
+.export-table th,
+.export-table td {
+  text-align: left;
+  vertical-align: top;
+  padding: 0.5rem;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.export-table th {
+  border-bottom: 2px solid var(--color-text);
+}
+
+.export-table .number {
+  text-align: right;
+}
+
+.export-table .nowrap {
+  white-space: nowrap;
+}
+
+.export-items {
+  margin: 0.25rem 0 0;
+  padding-left: 1.25rem;
+}
+
+.export-note {
+  margin: 0.25rem 0 0;
+  color: var(--color-muted);
+}
+
+/* ---------- Printing ---------- */
+@media print {
+  /* Only the history itself: no header, footer, buttons or messages. */
+  .site-header,
+  .site-footer,
+  .skip-link,
+  .no-print,
+  .signed-in,
+  #assets-status,
+  #sign-out-btn {
+    display: none !important;
+  }
+
+  body {
+    font-size: 11pt;
+    color: #000;
+    background: #fff;
+  }
+
+  main {
+    padding: 0;
+  }
+
+  .export-header {
+    margin-top: 0;
+  }
+
+  .export-summary,
+  .export-note,
+  .asset-detail,
+  .asset-type {
+    color: #333;
+  }
+
+  #export-history {
+    overflow: visible;
+  }
+
+  /* Repeat the column headings on each page, and don't split a record across pages. */
+  .export-table thead {
+    display: table-header-group;
+  }
+
+  .export-table tr {
+    break-inside: avoid;
+  }
+}
