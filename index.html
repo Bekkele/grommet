@@ -56,6 +56,14 @@
       <div id="home-view">
         <h2 id="home-heading" tabindex="-1">Home</h2>
 
+        <!-- Due soon: reminders due in the next 30 days or 1,000 km -->
+        <section class="card" aria-labelledby="due-soon-heading">
+          <h3 id="due-soon-heading">Due soon</h3>
+          <p class="hint">Anything due in the next 30 days or 1,000 km.</p>
+          <div id="due-soon"></div>
+          <button type="button" id="starter-tasks-btn" class="btn btn-secondary">Add seasonal starter tasks</button>
+        </section>
+
         <!-- Receipts -->
         <section class="card" aria-labelledby="receipts-heading">
           <h3 id="receipts-heading">Receipts</h3>
@@ -113,6 +121,14 @@
         <h2 id="asset-page-title" tabindex="-1"></h2>
         <div id="asset-page-details"></div>
         <div id="asset-page-actions" class="card-actions"></div>
+
+        <section aria-labelledby="asset-reminders-heading">
+          <div class="section-header">
+            <h3 id="asset-reminders-heading">Reminders</h3>
+            <button type="button" id="add-reminder-btn" class="btn btn-secondary">Add reminder</button>
+          </div>
+          <div id="asset-reminders"></div>
+        </section>
 
         <section aria-labelledby="asset-timeline-heading">
           <h3 id="asset-timeline-heading">Timeline</h3>
@@ -263,6 +279,68 @@
           <div class="actions">
             <button type="submit" id="save-record-btn" class="btn btn-primary">Save record</button>
             <button type="button" id="cancel-record-btn" class="btn btn-secondary">Cancel</button>
+          </div>
+        </form>
+      </dialog>
+
+      <!-- Add reminder form (a pop-up dialog) -->
+      <dialog id="reminder-dialog" aria-labelledby="reminder-dialog-heading">
+        <form id="reminder-form" novalidate>
+          <h3 id="reminder-dialog-heading">Add reminder</h3>
+
+          <div class="field">
+            <label for="reminder-title">What needs doing</label>
+            <input id="reminder-title" name="title" type="text" required
+                   autocomplete="off" placeholder="e.g. Oil change">
+          </div>
+
+          <fieldset class="field">
+            <legend>Repeat every</legend>
+            <p class="hint" id="reminder-repeat-hint">Fill in months, km or both. It's due at whichever comes first.</p>
+            <div class="field">
+              <label for="reminder-months">Months</label>
+              <input id="reminder-months" name="every_months" type="number" inputmode="numeric"
+                     min="1" max="120" step="1" aria-describedby="reminder-repeat-hint">
+            </div>
+            <!-- Only shown for vehicles -->
+            <div class="field" id="reminder-km-field">
+              <label for="reminder-km">Kilometres</label>
+              <input id="reminder-km" name="every_km" type="number" inputmode="numeric"
+                     min="1" step="1" aria-describedby="reminder-repeat-hint">
+            </div>
+          </fieldset>
+
+          <div class="field">
+            <label for="reminder-last-done">Last done</label>
+            <input id="reminder-last-done" name="last_done_on" type="date" required>
+          </div>
+          <!-- Only shown for vehicles -->
+          <div class="field" id="reminder-last-km-field">
+            <label for="reminder-last-km">Mileage when last done (km)</label>
+            <input id="reminder-last-km" name="last_done_km" type="number" inputmode="numeric" min="0" step="1">
+          </div>
+
+          <p id="reminder-form-error" class="message error" role="alert"></p>
+
+          <div class="actions">
+            <button type="submit" id="save-reminder-btn" class="btn btn-primary">Save reminder</button>
+            <button type="button" id="cancel-reminder-btn" class="btn btn-secondary">Cancel</button>
+          </div>
+        </form>
+      </dialog>
+
+      <!-- Seasonal starter tasks (a pop-up dialog) -->
+      <dialog id="starter-dialog" aria-labelledby="starter-dialog-heading">
+        <form id="starter-form" novalidate>
+          <h3 id="starter-dialog-heading">Seasonal starter tasks</h3>
+          <p class="hint">Pick an asset for each task you want. Tasks left on "Don't add" are skipped.</p>
+          <ul id="starter-list" class="starter-list"></ul>
+
+          <p id="starter-form-error" class="message error" role="alert"></p>
+
+          <div class="actions">
+            <button type="submit" id="save-starter-btn" class="btn btn-primary">Add tasks</button>
+            <button type="button" id="cancel-starter-btn" class="btn btn-secondary">Cancel</button>
           </div>
         </form>
       </dialog>

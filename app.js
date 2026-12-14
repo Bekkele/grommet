@@ -477,10 +477,13 @@ function buildAssetCard(asset, records) {
 let allAssets = [];
 let allRecords = [];        // newest first
 let recordsFailed = false;  // true if the records couldn't load
+let allReminders = [];
+let remindersFailed = false; // true if the reminders couldn't load
 
 // Look things up by id (used by the Edit and Delete buttons).
 const assetsById = new Map();
 const recordsById = new Map();
+const remindersById = new Map();
 
 // One asset's records (newest first), or null if they couldn't load.
 function recordsFor(assetId) {
@@ -525,14 +528,29 @@ async function loadAssets() {
     assetsStatus.textContent = "Couldn't load maintenance records: " + recordsError.message;
   }
 
+  // And the household's reminders.
+  const { data: reminders, error: remindersError } = await db
+    .from("reminders")
+    .select("*")
+    .order("created_at");
+
+  if (remindersError) {
+    assetsStatus.classList.add("error");
+    assetsStatus.textContent = "Couldn't load reminders: " + remindersError.message;
+  }
+
   allAssets = assets;
   allRecords = records || [];
   recordsFailed = Boolean(recordsError);
+  allReminders = reminders || [];
+  remindersFailed = Boolean(remindersError);
 
   assetsById.clear();
   for (const asset of allAssets) assetsById.set(asset.id, asset);
   recordsById.clear();
   for (const record of allRecords) recordsById.set(record.id, record);
+  remindersById.clear();
+  for (const reminder of allReminders) remindersById.set(reminder.id, reminder);
 
   renderView(false);
 }
@@ -572,6 +590,7 @@ function renderHome() {
   // Only show records whose asset we know about.
   const records = recordsFailed ? null : allRecords.filter((r) => assetsById.has(r.asset_id));
   householdTimeline.replaceChildren(buildTimeline(records, true));
+  dueSoon.replaceChildren(buildDueSoon());
 }
 
 // Draw one asset's page.
@@ -581,6 +600,8 @@ function renderAssetPage(asset) {
   assetPageDetails.replaceChildren(...assetDetails(asset).map((text) => makeMeta(text, "asset-detail")));
   assetPageActions.replaceChildren(...assetActionButtons(asset));
   assetTimeline.replaceChildren(buildTimeline(recordsFor(asset.id), false));
+  addReminderBtn.setAttribute("aria-label", "Add reminder for " + assetTitle(asset));
+  assetReminders.replaceChildren(buildAssetReminders(asset));
 }
 
 // Show the view the address asks for.
@@ -683,6 +704,8 @@ homeScreen.addEventListener("click", (event) => {
     deleteRecord(recordsById.get(button.dataset.deleteRecordId));
   } else if (button.dataset.viewReceiptFor) {
     viewReceipt(recordsById.get(button.dataset.viewReceiptFor));
+  } else if (button.dataset.deleteReminderId) {
+    deleteReminder(remindersById.get(button.dataset.deleteReminderId));
   }
 });
 
@@ -717,7 +740,7 @@ async function viewReceipt(record) {
 // Delete an asset after asking first.
 async function deleteAsset(asset) {
   const name = assetTitle(asset);
-  if (!confirm("Delete " + name + " and all its maintenance records? This can't be undone.")) return;
+  if (!confirm("Delete " + name + " and all its maintenance records and reminders? This can't be undone.")) return;
 
   const { error } = await db.from("assets").delete().eq("id", asset.id);
 
@@ -1258,6 +1281,427 @@ async function undoNewRecords(ids, error) {
   return error;
 }
 
+// ---------- Reminders ----------
+// A reminder repeats every X months, every X km (vehicles), or both.
+// We store when it's next due (a date and/or a mileage), and it shows in
+// "Due soon" when that's within 30 days or 1,000 km, or already past.
+
+const DUE_SOON_DAYS = 30;
+const DUE_SOON_KM = 1000;
+
+const dueSoon = document.getElementById("due-soon");
+const assetReminders = document.getElementById("asset-reminders");
+const addReminderBtn = document.getElementById("add-reminder-btn");
+const reminderDialog = document.getElementById("reminder-dialog");
+const reminderDialogHeading = document.getElementById("reminder-dialog-heading");
+const reminderForm = document.getElementById("reminder-form");
+const reminderFormError = document.getElementById("reminder-form-error");
+const saveReminderBtn = document.getElementById("save-reminder-btn");
+const reminderKmField = document.getElementById("reminder-km-field");
+const reminderLastKmField = document.getElementById("reminder-last-km-field");
+
+// Turn a YYYY-MM-DD string into a local date (at midnight), and back.
+function parseISODate(text) {
+  const [year, month, day] = text.split("-").map(Number);
+  return new Date(year, month - 1, day);
+}
+function toISODate(date) {
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return date.getFullYear() + "-" + month + "-" + day;
+}
+
+// Add months to a date. Jan 31 + 1 month gives Feb 28 (or 29), not March 3.
+function addMonths(isoDate, months) {
+  const start = parseISODate(isoDate);
+  const target = new Date(start.getFullYear(), start.getMonth() + months, 1);
+  const lastDay = new Date(target.getFullYear(), target.getMonth() + 1, 0).getDate();
+  target.setDate(Math.min(start.getDate(), lastDay));
+  return toISODate(target);
+}
+
+// Days from today until a date: 0 is today, negative is in the past.
+function daysUntil(isoDate) {
+  const msPerDay = 24 * 60 * 60 * 1000;
+  return Math.round((parseISODate(isoDate) - parseISODate(todayISO())) / msPerDay);
+}
+
+// Work out how close a reminder is to being due.
+//   days:   days until the due date (null if it doesn't repeat by time)
+//   kmLeft: km until the due mileage (null if not by km, or the car has no mileage yet)
+function reminderTiming(reminder) {
+  const asset = assetsById.get(reminder.asset_id);
+  const days = reminder.next_due_on ? daysUntil(reminder.next_due_on) : null;
+  const kmLeft = reminder.next_due_km !== null && asset && asset.mileage_km !== null
+    ? reminder.next_due_km - asset.mileage_km
+    : null;
+  return {
+    days,
+    kmLeft,
+    isDueSoon: (days !== null && days <= DUE_SOON_DAYS) || (kmLeft !== null && kmLeft <= DUE_SOON_KM),
+    isOverdue: (days !== null && days < 0) || (kmLeft !== null && kmLeft < 0),
+    // For sorting: roughly 1,000 km counts the same as 30 days.
+    sortKey: Math.min(
+      days ?? Infinity,
+      kmLeft !== null ? (kmLeft * DUE_SOON_DAYS) / DUE_SOON_KM : Infinity
+    ),
+  };
+}
+
+function plural(count, word) {
+  return numberFormat.format(count) + " " + word + (count === 1 ? "" : "s");
+}
+
+// e.g. "Due 2026-10-15 (in 12 days) or at 90,000 km (1,200 km to go)"
+function reminderDueText(reminder) {
+  const { days, kmLeft } = reminderTiming(reminder);
+  const parts = [];
+  if (reminder.next_due_on) {
+    let when;
+    if (days === 0) when = "today";
+    else if (days > 0) when = "in " + plural(days, "day");
+    else when = plural(-days, "day") + " ago";
+    parts.push(reminder.next_due_on + " (" + when + ")");
+  }
+  if (reminder.next_due_km !== null) {
+    let km = "at " + numberFormat.format(reminder.next_due_km) + " km";
+    if (kmLeft !== null) {
+      km += kmLeft >= 0
+        ? " (" + numberFormat.format(kmLeft) + " km to go)"
+        : " (" + numberFormat.format(-kmLeft) + " km over)";
+    }
+    parts.push(km);
+  }
+  return "Due " + parts.join(" or ");
+}
+
+// e.g. "Every 6 months or 8,000 km"
+function reminderRepeatText(reminder) {
+  const parts = [];
+  if (reminder.every_months) parts.push(monthsText(reminder.every_months));
+  if (reminder.every_km) parts.push(numberFormat.format(reminder.every_km) + " km");
+  return "Every " + parts.join(" or ");
+}
+
+// "year" for 12 months, otherwise e.g. "3 months".
+function monthsText(months) {
+  return months === 12 ? "year" : plural(months, "month");
+}
+
+// One reminder in a list. showAsset: name and link its asset (on Due soon).
+function buildReminderItem(reminder, showAsset) {
+  const timing = reminderTiming(reminder);
+  const li = document.createElement("li");
+  li.className = "reminder" + (timing.isOverdue ? " reminder-overdue" : "");
+
+  const title = document.createElement("p");
+  title.className = "record-title";
+  title.textContent = reminder.title;
+  // "Overdue" is written out in words, not shown by colour alone.
+  if (timing.isOverdue) {
+    const badge = document.createElement("span");
+    badge.className = "overdue-badge";
+    badge.textContent = "Overdue";
+    title.append(" ", badge);
+  }
+  li.append(title);
+
+  if (showAsset) {
+    const assetLine = document.createElement("p");
+    assetLine.className = "timeline-asset";
+    assetLine.append(makeAssetLink(assetsById.get(reminder.asset_id)));
+    li.append(assetLine);
+  }
+
+  li.append(makeMeta(reminderDueText(reminder)));
+  if (!showAsset) {
+    li.append(makeMeta(reminderRepeatText(reminder)));
+    const actions = document.createElement("div");
+    actions.className = "record-actions";
+    actions.append(
+      makeButton("Delete", "btn-danger", { deleteReminderId: reminder.id },
+        "Delete reminder: " + reminder.title)
+    );
+    li.append(actions);
+  }
+  return li;
+}
+
+// The "Due soon" list on the home view: soonest (or most overdue) first.
+function buildDueSoon() {
+  if (remindersFailed) return makeMeta("Reminders couldn't load. Try refreshing the page.");
+
+  const due = allReminders
+    .filter((reminder) => assetsById.has(reminder.asset_id))
+    .map((reminder) => ({ reminder, timing: reminderTiming(reminder) }))
+    .filter((entry) => entry.timing.isDueSoon)
+    .sort((a, b) => a.timing.sortKey - b.timing.sortKey);
+
+  if (due.length === 0) {
+    return makeMeta(allReminders.length === 0
+      ? "No reminders yet. Add one from an asset's page, or start with the seasonal tasks below."
+      : "Nothing due in the next 30 days or 1,000 km.");
+  }
+
+  const list = document.createElement("ul");
+  list.className = "reminder-list";
+  list.append(...due.map((entry) => buildReminderItem(entry.reminder, true)));
+  return list;
+}
+
+// All of one asset's reminders, on its page.
+function buildAssetReminders(asset) {
+  if (remindersFailed) return makeMeta("Reminders couldn't load. Try refreshing the page.");
+  const reminders = allReminders
+    .filter((reminder) => reminder.asset_id === asset.id)
+    .sort((a, b) => reminderTiming(a).sortKey - reminderTiming(b).sortKey);
+  if (reminders.length === 0) return makeMeta("No reminders yet.");
+
+  const list = document.createElement("ul");
+  list.className = "reminder-list";
+  list.append(...reminders.map((reminder) => buildReminderItem(reminder, false)));
+  return list;
+}
+
+// ----- Add reminder form -----
+
+// Which asset the reminder form is for.
+let reminderAssetId = null;
+
+// Show or hide the km boxes. Disabled boxes are skipped when saving.
+function showReminderKmFields(isVehicle) {
+  for (const field of [reminderKmField, reminderLastKmField]) {
+    field.hidden = !isVehicle;
+    field.querySelector("input").disabled = !isVehicle;
+  }
+}
+
+function openReminderForm(asset) {
+  reminderAssetId = asset.id;
+  reminderForm.reset();
+  reminderFormError.textContent = "";
+  assetsStatus.textContent = "";
+  reminderDialogHeading.textContent = "Add reminder for " + assetTitle(asset);
+
+  const lastDone = document.getElementById("reminder-last-done");
+  lastDone.value = todayISO();
+  lastDone.max = todayISO();
+
+  const isVehicle = asset.type === "vehicle";
+  showReminderKmFields(isVehicle);
+  // Start from the car's current mileage, which is usually close enough.
+  if (isVehicle && asset.mileage_km !== null) {
+    document.getElementById("reminder-last-km").value = asset.mileage_km;
+  }
+
+  reminderDialog.showModal();
+}
+
+addReminderBtn.addEventListener("click", () => {
+  openReminderForm(assetsById.get(routeAssetId()));
+});
+document.getElementById("cancel-reminder-btn").addEventListener("click", () => reminderDialog.close());
+
+// Read the form, check it, and work out when it's next due.
+// Returns the row to save, or a message saying what's missing.
+function readReminderForm() {
+  const form = new FormData(reminderForm);
+  const number = (name) => {
+    const text = (form.get(name) || "").trim();
+    return text === "" ? null : Number(text);
+  };
+  const everyMonths = number("every_months");
+  const everyKm = number("every_km");
+  const lastDoneKm = number("last_done_km");
+
+  if (everyMonths === null && everyKm === null) {
+    return { problem: "Fill in how often it repeats: months, kilometres or both." };
+  }
+  if (everyKm !== null && lastDoneKm === null) {
+    return { problem: "Enter the mileage when it was last done, so we can tell when it's next due." };
+  }
+
+  return {
+    row: {
+      asset_id: reminderAssetId,
+      title: form.get("title").trim(),
+      every_months: everyMonths,
+      every_km: everyKm,
+      next_due_on: everyMonths !== null ? addMonths(form.get("last_done_on"), everyMonths) : null,
+      next_due_km: everyKm !== null ? lastDoneKm + everyKm : null,
+    },
+  };
+}
+
+reminderForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (!reminderForm.checkValidity()) {
+    reminderForm.reportValidity();
+    return;
+  }
+
+  const { row, problem } = readReminderForm();
+  if (problem) {
+    reminderFormError.textContent = problem;
+    return;
+  }
+
+  saveReminderBtn.disabled = true;
+  reminderFormError.textContent = "";
+  // household_id is filled in by the database, so we don't send it.
+  const { error } = await db.from("reminders").insert(row);
+  saveReminderBtn.disabled = false;
+
+  if (error) {
+    reminderFormError.textContent = "Couldn't save: " + error.message;
+    return;
+  }
+
+  reminderDialog.close();
+  await loadAssets();
+  assetsStatus.classList.remove("error");
+  assetsStatus.textContent = "Reminder added.";
+  addReminderBtn.focus();
+});
+
+// Delete a reminder after asking first.
+async function deleteReminder(reminder) {
+  if (!confirm('Delete the reminder "' + reminder.title + '"? This can\'t be undone.')) return;
+
+  const { error } = await db.from("reminders").delete().eq("id", reminder.id);
+  if (error) {
+    assetsStatus.classList.add("error");
+    assetsStatus.textContent = "Couldn't delete: " + error.message;
+    return;
+  }
+
+  await loadAssets();
+  assetsStatus.classList.remove("error");
+  assetsStatus.textContent = "Reminder deleted.";
+  addReminderBtn.focus(); // its Delete button is gone
+}
+
+// ----- Seasonal starter tasks -----
+// Common Canadian tasks. "on" lists the dates (MM-DD) each one is due in a
+// year; the first one coming up becomes its first due date.
+const STARTER_TASKS = [
+  { title: "Swap to winter tires", for: "vehicle", everyMonths: 12, on: ["10-15"] },
+  { title: "Swap to summer tires", for: "vehicle", everyMonths: 12, on: ["04-15"] },
+  { title: "Replace wiper blades", for: "vehicle", everyMonths: 12, on: ["10-01"] },
+  { title: "Replace furnace filter", for: "home", everyMonths: 3, on: ["01-01", "04-01", "07-01", "10-01"] },
+  { title: "Furnace tune-up", for: "home", everyMonths: 12, on: ["09-15"] },
+  { title: "Air conditioner tune-up", for: "home", everyMonths: 12, on: ["05-01"] },
+  { title: "Clean gutters", for: "home", everyMonths: 6, on: ["05-01", "11-01"] },
+  { title: "Test smoke and CO alarms", for: "home", everyMonths: 6, on: ["03-15", "11-01"] },
+  { title: "Replace smoke and CO alarm batteries", for: "home", everyMonths: 12, on: ["11-01"] },
+  { title: "Winterize: shut off and drain outdoor taps and hoses", for: "home", everyMonths: 12, on: ["10-15"] },
+  { title: "Turn outdoor taps back on and check for leaks", for: "home", everyMonths: 12, on: ["04-15"] },
+  { title: "Test the sump pump before the spring thaw", for: "home", everyMonths: 12, on: ["03-01"] },
+];
+
+// The next of a task's dates, from today on (e.g. ["04-15"] → 2027-04-15).
+function nextSeasonalDate(monthDays) {
+  const today = todayISO();
+  const year = Number(today.slice(0, 4));
+  const dates = monthDays.map((md) => {
+    const thisYear = year + "-" + md;
+    return thisYear >= today ? thisYear : year + 1 + "-" + md;
+  });
+  return dates.sort()[0]; // YYYY-MM-DD strings sort in date order
+}
+
+const starterDialog = document.getElementById("starter-dialog");
+const starterForm = document.getElementById("starter-form");
+const starterList = document.getElementById("starter-list");
+const starterFormError = document.getElementById("starter-form-error");
+const starterTasksBtn = document.getElementById("starter-tasks-btn");
+const saveStarterBtn = document.getElementById("save-starter-btn");
+
+// One row per task: its name and schedule, and an asset dropdown.
+// Vehicle tasks list vehicles; home tasks list everything else.
+function openStarterTasks() {
+  starterFormError.textContent = "";
+  assetsStatus.textContent = "";
+  starterList.replaceChildren();
+
+  STARTER_TASKS.forEach((task, index) => {
+    const li = document.createElement("li");
+    li.className = "starter-task";
+
+    const label = document.createElement("label");
+    label.htmlFor = "starter-task-" + index;
+    label.textContent = task.title;
+
+    const schedule = makeMeta("Every " + monthsText(task.everyMonths) + " · next due " + nextSeasonalDate(task.on));
+    schedule.id = "starter-task-" + index + "-schedule";
+
+    const select = document.createElement("select");
+    select.id = "starter-task-" + index;
+    select.setAttribute("aria-describedby", schedule.id);
+    select.append(new Option("Don't add", ""));
+    for (const asset of allAssets) {
+      const fits = task.for === "vehicle" ? asset.type === "vehicle" : asset.type !== "vehicle";
+      if (fits) select.append(new Option(assetTitle(asset), asset.id));
+    }
+
+    li.append(label, schedule, select);
+    starterList.append(li);
+  });
+
+  starterDialog.showModal();
+}
+
+starterTasksBtn.addEventListener("click", openStarterTasks);
+document.getElementById("cancel-starter-btn").addEventListener("click", () => starterDialog.close());
+
+starterForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+
+  // One reminder for each task that has an asset picked,
+  // skipping any the asset already has (e.g. tasks loaded twice).
+  const rows = [];
+  let alreadyThere = 0;
+  STARTER_TASKS.forEach((task, index) => {
+    const assetId = document.getElementById("starter-task-" + index).value;
+    if (!assetId) return;
+    const exists = allReminders.some((r) => r.asset_id === assetId && r.title === task.title);
+    if (exists) {
+      alreadyThere++;
+      return;
+    }
+    rows.push({
+      asset_id: assetId,
+      title: task.title,
+      every_months: task.everyMonths,
+      next_due_on: nextSeasonalDate(task.on),
+    });
+  });
+
+  if (rows.length === 0) {
+    starterFormError.textContent = alreadyThere > 0
+      ? "Those assets already have these tasks. Pick others, or tap Cancel."
+      : "Pick an asset for at least one task, or tap Cancel.";
+    return;
+  }
+
+  saveStarterBtn.disabled = true;
+  starterFormError.textContent = "";
+  const { error } = await db.from("reminders").insert(rows);
+  saveStarterBtn.disabled = false;
+
+  if (error) {
+    starterFormError.textContent = "Couldn't add the tasks: " + error.message;
+    return;
+  }
+
+  starterDialog.close();
+  await loadAssets();
+  assetsStatus.classList.remove("error");
+  assetsStatus.textContent = plural(rows.length, "reminder") + " added." +
+    (alreadyThere > 0 ? " Skipped " + alreadyThere + " the asset already had." : "");
+  starterTasksBtn.focus();
+});
+
 // ---------- Receipts ----------
 
 const receiptInput = document.getElementById("receipt-input");
@@ -1426,8 +1870,12 @@ function resetHouseholdUI() {
   allAssets = [];
   allRecords = [];
   recordsFailed = false;
+  allReminders = [];
+  remindersFailed = false;
   assetsById.clear();
   recordsById.clear();
+  remindersById.clear();
+  dueSoon.replaceChildren();
   assetList.replaceChildren();
   householdTimeline.replaceChildren();
   assetsEmpty.hidden = true;
