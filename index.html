@@ -214,12 +214,12 @@
             <label for="record-date">Date</label>
             <input id="record-date" name="done_on" type="date" required>
           </div>
-          <div class="field">
+          <div class="field" id="record-description-field">
             <label for="record-description">What was done</label>
             <input id="record-description" name="description" type="text" required
                    autocomplete="off" placeholder="e.g. Oil change">
           </div>
-          <div class="field">
+          <div class="field" id="record-cost-field">
             <label for="record-cost">Cost (CAD) <span class="optional">optional</span></label>
             <input id="record-cost" name="cost" type="number" inputmode="decimal"
                    min="0" step="0.01" placeholder="0.00">
@@ -242,6 +242,16 @@
             <ol id="line-items-list" class="line-item-rows"></ol>
             <button type="button" id="add-line-item-btn" class="btn btn-secondary btn-small">Add item</button>
           </fieldset>
+
+          <!-- Only shown when line items go to more than one asset -->
+          <div id="split-summary" class="split-summary" hidden>
+            <p id="split-summary-heading" aria-live="polite"></p>
+            <ul id="split-summary-list"></ul>
+            <p class="hint">Each asset gets its own record with its items and their subtotal.
+              Tax and other charges aren't split.</p>
+            <p id="split-mileage-note" class="hint" hidden>Mileage isn't saved, because this
+              receipt covers more than one vehicle.</p>
+          </div>
 
           <div class="field">
             <label for="record-notes">Notes <span class="optional">optional</span></label>

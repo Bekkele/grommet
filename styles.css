@@ -470,7 +470,8 @@ select {
   grid-template-columns: 1fr auto;
   grid-template-areas:
     "desc desc"
-    "cost remove";
+    "cost remove"
+    "asset asset";
   gap: 0.5rem;
   align-items: center;
 }
@@ -484,14 +485,21 @@ select {
 .line-item-description { grid-area: desc; }
 .line-item-cost        { grid-area: cost; }
 .line-item-row .btn    { grid-area: remove; }
+.line-item-asset       { grid-area: asset; }
 
 @media (min-width: 30rem) {
   .line-item-headings,
   .line-item-row {
     display: grid;
     grid-template-columns: 1fr 7rem auto;
-    grid-template-areas: "desc cost remove";
+    grid-template-areas:
+      "desc cost remove"
+      "asset asset asset";
     gap: 0.5rem;
+  }
+
+  .line-item-headings {
+    grid-template-areas: "desc cost remove";
   }
 
   .line-item-headings {
@@ -504,11 +512,24 @@ select {
   .line-item-headings span:first-child { grid-area: desc; }
   .line-item-headings span:last-child  { grid-area: cost; }
 
-  .line-item-row + .line-item-row {
-    margin-top: 0.5rem;
-    padding-top: 0;
-    border-top: none;
-  }
+}
+
+/* Confirm screen: what a split receipt will save */
+.split-summary {
+  margin-bottom: var(--space-2);
+  padding: var(--space-1);
+  border: 1px solid #dddddd;
+  border-radius: 0.5rem;
+}
+
+.split-summary p:first-child {
+  margin-top: 0;
+  font-weight: 600;
+}
+
+.split-summary ul {
+  margin: 0.25rem 0 0.5rem;
+  padding-left: 1.25rem;
 }
 
 /* Line items under a record on the timelines */

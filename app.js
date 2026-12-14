@@ -63,6 +63,12 @@ const recordAssetSelect = document.getElementById("record-asset");
 const lineItemsField = document.getElementById("line-items-field");
 const lineItemsList = document.getElementById("line-items-list");
 const addLineItemBtn = document.getElementById("add-line-item-btn");
+const recordDescriptionField = document.getElementById("record-description-field");
+const recordCostField = document.getElementById("record-cost-field");
+const splitSummary = document.getElementById("split-summary");
+const splitSummaryHeading = document.getElementById("split-summary-heading");
+const splitSummaryList = document.getElementById("split-summary-list");
+const splitMileageNote = document.getElementById("split-mileage-note");
 
 // Show the current year in the footer.
 document.getElementById("year").textContent = new Date().getFullYear();
@@ -819,7 +825,85 @@ function setReceiptMode(on) {
   lineItemsField.hidden = !on;
   lineItemsField.disabled = !on;
   lineItemsList.replaceChildren();
+  setSplitView(false, false);
 }
+
+// When a receipt is split across assets, "What was done" and "Cost" come
+// from each asset's items instead, so hide those two boxes and show a summary.
+// A disabled field is skipped when saving and when checking required fields.
+function setSplitView(isSplit, tooManyVehicles) {
+  recordDescriptionField.hidden = isSplit;
+  recordDescriptionField.querySelector("input").disabled = isSplit;
+  recordCostField.hidden = isSplit;
+  recordCostField.querySelector("input").disabled = isSplit;
+  splitSummary.hidden = !isSplit;
+  splitMileageNote.hidden = !tooManyVehicles;
+  if (!isSplit) splitSummaryHeading.textContent = "";
+}
+
+// Which asset each line item goes to. "Same asset as above" (an empty value)
+// means the main Asset dropdown at the top.
+function itemAssetId(row) {
+  return row.querySelector(".line-item-asset").value || recordAssetSelect.value;
+}
+
+// Group the line items by asset, keeping receipt order inside each group.
+// Returns [{ assetId, items: [{ description, cost, position }] }].
+function groupLineItems() {
+  const groups = new Map();
+  for (const row of lineItemsList.children) {
+    const assetId = itemAssetId(row);
+    if (!groups.has(assetId)) groups.set(assetId, []);
+    const items = groups.get(assetId);
+    items.push({ ...readLineItem(row), position: items.length });
+  }
+  return [...groups].map(([assetId, items]) => ({ assetId, items }));
+}
+
+// Add up the item costs. null if none of the items has a cost.
+function subtotal(items) {
+  const costs = items.map((item) => item.cost).filter((cost) => cost !== null);
+  if (costs.length === 0) return null;
+  const cents = costs.reduce((sum, cost) => sum + Math.round(cost * 100), 0);
+  return cents / 100;
+}
+
+// The assets a save would touch: one per group, or the main asset if there are no items.
+function assetsForSave(groups) {
+  const ids = groups.length > 0 ? groups.map((group) => group.assetId) : [recordAssetSelect.value];
+  return ids.map((id) => assetsById.get(id)).filter(Boolean);
+}
+
+// Run after any change on the confirm screen that could change the split:
+// shows or hides the summary and the mileage box.
+function updateSplit() {
+  if (!confirmingReceiptPath) return;
+  const groups = groupLineItems();
+  const isSplit = groups.length > 1;
+  const vehicles = assetsForSave(groups).filter((asset) => asset.type === "vehicle");
+  const tooManyVehicles = isSplit && vehicles.length > 1;
+
+  setSplitView(isSplit, tooManyVehicles);
+  // Mileage only when exactly one vehicle is involved, so it can't land on the wrong car.
+  showMileageFor(vehicles.length === 1 ? vehicles[0] : null);
+
+  if (!isSplit) return;
+  const heading = "Saving as " + groups.length + " records:";
+  // Only change the text when it's different, so screen readers don't repeat it.
+  if (splitSummaryHeading.textContent !== heading) splitSummaryHeading.textContent = heading;
+
+  splitSummaryList.replaceChildren();
+  for (const group of groups) {
+    const asset = assetsById.get(group.assetId);
+    const count = group.items.length + (group.items.length === 1 ? " item" : " items");
+    const total = subtotal(group.items);
+    const li = document.createElement("li");
+    li.textContent = (asset ? assetTitle(asset) : "No asset chosen") + ": " + count +
+      (total === null ? "" : ", " + moneyFormat.format(total));
+    splitSummaryList.append(li);
+  }
+}
+
 
 // ---------- Line item rows (confirm screen only) ----------
 
@@ -848,6 +932,18 @@ function addLineItemRow(description = "", cost = null) {
   costInput.className = "line-item-cost";
   costInput.placeholder = "Cost (CAD)";
   costInput.value = cost ?? "";
+  costInput.addEventListener("input", updateSplit); // keeps subtotals current
+
+  // Which asset this item is for. The default follows the main Asset dropdown.
+  const assetLabel = document.createElement("label");
+  assetLabel.className = "visually-hidden";
+  const assetSelect = document.createElement("select");
+  assetSelect.className = "line-item-asset";
+  assetSelect.append(new Option("Same asset as above", ""));
+  for (const asset of allAssets) {
+    assetSelect.append(new Option(assetTitle(asset), asset.id));
+  }
+  assetSelect.addEventListener("change", updateSplit);
 
   const removeBtn = document.createElement("button");
   removeBtn.type = "button";
@@ -858,45 +954,49 @@ function addLineItemRow(description = "", cost = null) {
     const next = row.nextElementSibling || row.previousElementSibling;
     row.remove();
     numberLineItemRows();
+    updateSplit();
     if (next) next.querySelector("input").focus();
     else addLineItemBtn.focus();
   });
 
-  row.append(descLabel, descInput, costLabel, costInput, removeBtn);
+  row.append(descLabel, descInput, costLabel, costInput, removeBtn, assetLabel, assetSelect);
   lineItemsList.append(row);
   numberLineItemRows();
   return row;
 }
 
-// Give every row an id and a label with its number (after adds and removes).
+// Give every box an id and a label with its row number (after adds and removes).
 function numberLineItemRows() {
   [...lineItemsList.children].forEach((row, index) => {
     const n = index + 1;
-    const [descLabel, descInput, costLabel, costInput, removeBtn] = row.children;
-    descInput.id = "line-item-" + n;
-    descLabel.htmlFor = descInput.id;
-    descLabel.textContent = "Item " + n;
-    costInput.id = "line-item-cost-" + n;
-    costLabel.htmlFor = costInput.id;
-    costLabel.textContent = "Item " + n + " cost (CAD)";
-    removeBtn.setAttribute("aria-label", "Remove item " + n);
+    const labelled = [
+      [".line-item-description", "line-item-", "Item " + n],
+      [".line-item-cost", "line-item-cost-", "Item " + n + " cost (CAD)"],
+      [".line-item-asset", "line-item-asset-", "Item " + n + " asset"],
+    ];
+    for (const [selector, idPrefix, labelText] of labelled) {
+      const box = row.querySelector(selector);
+      box.id = idPrefix + n;
+      box.previousElementSibling.htmlFor = box.id; // its label sits just before it
+      box.previousElementSibling.textContent = labelText;
+    }
+    row.querySelector("button").setAttribute("aria-label", "Remove item " + n);
   });
 }
 
 addLineItemBtn.addEventListener("click", () => {
-  addLineItemRow().querySelector("input").focus();
+  const row = addLineItemRow();
+  updateSplit();
+  row.querySelector("input").focus();
 });
 
-// Read the rows as data for the database, in order.
-function readLineItems() {
-  return [...lineItemsList.children].map((row, index) => {
-    const costText = row.querySelector(".line-item-cost").value.trim();
-    return {
-      description: row.querySelector(".line-item-description").value.trim(),
-      cost: costText === "" ? null : Number(costText),
-      position: index,
-    };
-  });
+// Read one row as data for the database.
+function readLineItem(row) {
+  const costText = row.querySelector(".line-item-cost").value.trim();
+  return {
+    description: row.querySelector(".line-item-description").value.trim(),
+    cost: costText === "" ? null : Number(costText),
+  };
 }
 
 // Open the record form for one asset. Pass a record to edit it,
@@ -977,15 +1077,14 @@ function openReceiptConfirm(path, receipt) {
   for (const item of items) {
     if (item.description) addLineItemRow(item.description, item.cost);
   }
+  updateSplit();
 
   recordDialog.showModal();
   recordAssetSelect.focus(); // the one field the AI can't fill in
 }
 
-// Picking an asset shows or hides the mileage box.
-recordAssetSelect.addEventListener("change", () => {
-  showMileageFor(assetsById.get(recordAssetSelect.value));
-});
+// Picking an asset can change the split and shows or hides the mileage box.
+recordAssetSelect.addEventListener("change", updateSplit);
 
 // Leaving the confirm screen without saving (Cancel button or Escape key).
 // The receipt was already uploaded, so delete it again.
@@ -1064,28 +1163,18 @@ recordForm.addEventListener("submit", async (event) => {
 
   // household_id is filled in by the database, so we don't send it.
   const row = readRecordForm();
-  const lineItems = confirmingReceiptPath ? readLineItems() : [];
+  const editedId = editingRecordId;
+  const fromReceipt = Boolean(confirmingReceiptPath);
 
   let error;
-  if (editingRecordId) {
-    ({ error } = await db.from("maintenance_records").update(row).eq("id", editingRecordId));
+  let savedAssetIds;
+  if (editedId) {
+    ({ error } = await db.from("maintenance_records").update(row).eq("id", editedId));
+    savedAssetIds = [row.asset_id];
   } else {
-    // .select() gives back the new record, so we know its id.
-    const result = await db.from("maintenance_records").insert(row).select("id").single();
-    error = result.error;
-
-    // Then save its line items, pointing at the new record.
-    if (!error && lineItems.length > 0) {
-      const recordId = result.data.id;
-      const itemsResult = await db
-        .from("record_line_items")
-        .insert(lineItems.map((item) => ({ ...item, record_id: recordId })));
-      if (itemsResult.error) {
-        // Don't keep half a save: remove the record again so it can be retried.
-        await db.from("maintenance_records").delete().eq("id", recordId);
-        error = itemsResult.error;
-      }
-    }
+    const toSave = fromReceipt ? receiptRecords(row) : [{ row, items: [] }];
+    error = await saveNewRecords(toSave);
+    savedAssetIds = toSave.map((record) => record.row.asset_id);
   }
 
   saveRecordBtn.disabled = false;
@@ -1095,24 +1184,79 @@ recordForm.addEventListener("submit", async (event) => {
     return;
   }
 
-  const assetId = row.asset_id;
-  const editedId = editingRecordId;
-  const fromReceipt = Boolean(confirmingReceiptPath);
   confirmingReceiptPath = null; // saved, so closing isn't a "Not saved"
   recordDialog.close();
   await loadAssets();
+  const count = savedAssetIds.length;
   assetsStatus.classList.remove("error");
-  assetsStatus.textContent = editedId ? "Changes saved." : "Record added.";
+  assetsStatus.textContent =
+    editedId ? "Changes saved." : count > 1 ? count + " records added." : "Record added.";
   if (fromReceipt) {
-    showReceiptStatus("Record added to " + assetTitle(assetsById.get(assetId)) + ", with the receipt attached.");
+    const names = savedAssetIds.map((id) => assetTitle(assetsById.get(id)));
+    showReceiptStatus(count > 1
+      ? count + " records added, each with the receipt attached: " + names.join(", ") + "."
+      : "Record added to " + names[0] + ", with the receipt attached.");
   }
 
   // The page was redrawn, so put focus back where the person was:
-  // the record's Edit button, or the asset's "Add record" button.
+  // the record's Edit button, or the (first) asset's "Add record" button.
   focusInView(
-    editedId ? `[data-edit-record-id="${editedId}"]` : `[data-add-record-for="${assetId}"]`
+    editedId ? `[data-edit-record-id="${editedId}"]` : `[data-add-record-for="${savedAssetIds[0]}"]`
   );
 });
+
+// Turn the confirm screen into the records to save: one per asset.
+// Returns [{ row, items }].
+function receiptRecords(row) {
+  const groups = groupLineItems();
+
+  // One asset (or no items): one record, using the form's description and total.
+  if (groups.length <= 1) {
+    const assetId = groups.length === 1 ? groups[0].assetId : row.asset_id;
+    return [{ row: { ...row, asset_id: assetId }, items: groups.length === 1 ? groups[0].items : [] }];
+  }
+
+  // Split: each asset gets its own items, a description made from them and
+  // their subtotal. Date, shop, notes and the receipt are shared. Mileage only
+  // goes on the vehicle (updateSplit allows it only when there's one vehicle).
+  return groups.map((group) => ({
+    row: {
+      ...row,
+      asset_id: group.assetId,
+      description: group.items.map((item) => item.description).join(", "),
+      cost: subtotal(group.items),
+      mileage_km: assetsById.get(group.assetId).type === "vehicle" ? row.mileage_km : null,
+    },
+    items: group.items,
+  }));
+}
+
+// Save new records, each followed by its line items.
+// If anything fails, remove the records saved so far, so nothing is half-saved.
+// Returns the error, or null if everything saved.
+async function saveNewRecords(toSave) {
+  const savedIds = [];
+  for (const { row, items } of toSave) {
+    // .select() gives back the new record, so we know its id.
+    const result = await db.from("maintenance_records").insert(row).select("id").single();
+    if (result.error) return undoNewRecords(savedIds, result.error);
+    savedIds.push(result.data.id);
+
+    if (items.length > 0) {
+      const itemsResult = await db
+        .from("record_line_items")
+        .insert(items.map((item) => ({ ...item, record_id: result.data.id })));
+      if (itemsResult.error) return undoNewRecords(savedIds, itemsResult.error);
+    }
+  }
+  return null;
+}
+
+// Deleting a record deletes its line items too (on delete cascade).
+async function undoNewRecords(ids, error) {
+  if (ids.length > 0) await db.from("maintenance_records").delete().in("id", ids);
+  return error;
+}
 
 // ---------- Receipts ----------
 
