@@ -30,6 +30,7 @@ const emailInput = document.getElementById("email");
 const passwordInput = document.getElementById("password");
 const signInBtn = document.getElementById("sign-in-btn");
 const signUpBtn = document.getElementById("sign-up-btn");
+const googleBtn = document.getElementById("google-btn");
 const signOutBtn = document.getElementById("sign-out-btn");
 const authMessage = document.getElementById("auth-message");
 const userEmail = document.getElementById("user-email");
@@ -85,6 +86,7 @@ function showMessage(text, isError = false) {
 function setBusy(isBusy) {
   signInBtn.disabled = isBusy;
   signUpBtn.disabled = isBusy;
+  googleBtn.disabled = isBusy;
 }
 
 // Switch between the sign-in screen and the home screen.
@@ -167,6 +169,27 @@ signUpBtn.addEventListener("click", async () => {
   } else {
     showMessage("");
     authForm.reset();
+  }
+});
+
+// ---------- Sign in with Google ----------
+// Sends the person to Google's sign-in page. Google sends them back
+// here afterwards, and Supabase signs them in from the link.
+googleBtn.addEventListener("click", async () => {
+  setBusy(true);
+  showMessage("Opening Google…");
+
+  const { error } = await db.auth.signInWithOAuth({
+    provider: "google",
+    options: {
+      redirectTo: window.location.origin + window.location.pathname,
+    },
+  });
+
+  // On success the browser has already left this page.
+  if (error) {
+    setBusy(false);
+    showMessage("Couldn't open Google sign-in: " + error.message, true);
   }
 });
 
