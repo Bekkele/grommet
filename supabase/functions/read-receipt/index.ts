@@ -133,6 +133,9 @@ Deno.serve(async (req) => {
           temperature: 0, // same receipt → same answer
           responseMimeType: "application/json",
           responseSchema: RECEIPT_SCHEMA,
+          // Reading a receipt is simple, so ask for as little "thinking"
+          // as possible. It's what made reading slow (1–2 minutes).
+          thinkingConfig: { thinkingLevel: "low" },
         },
       }),
     },
