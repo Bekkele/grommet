@@ -104,9 +104,18 @@
           <h3 id="household-heading">Your household</h3>
           <p id="household-info">Loading household…</p>
 
+          <h4 id="members-heading" tabindex="-1">Members</h4>
+          <ul id="member-list" class="member-list"></ul>
+          <p id="member-result" class="message" role="status" aria-live="polite"></p>
+          <button type="button" id="leave-btn" class="btn btn-secondary btn-danger" hidden>Leave household</button>
+
           <h4>Invite someone</h4>
           <p class="hint">Create a code and give it to the person you want to add. It works once and expires in 7 days.</p>
-          <button type="button" id="invite-btn" class="btn btn-secondary">Create invite code</button>
+          <div class="card-actions">
+            <button type="button" id="invite-btn" class="btn btn-secondary">Create invite code</button>
+            <!-- Admins only -->
+            <button type="button" id="reset-invites-btn" class="btn btn-secondary" hidden>Reset invite codes</button>
+          </div>
           <p id="invite-result" class="message" role="status" aria-live="polite"></p>
 
           <h4>Join a household</h4>

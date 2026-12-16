@@ -37,6 +37,11 @@ const userEmail = document.getElementById("user-email");
 const householdInfo = document.getElementById("household-info");
 const inviteBtn = document.getElementById("invite-btn");
 const inviteResult = document.getElementById("invite-result");
+const resetInvitesBtn = document.getElementById("reset-invites-btn");
+const membersHeading = document.getElementById("members-heading");
+const memberList = document.getElementById("member-list");
+const memberResult = document.getElementById("member-result");
+const leaveBtn = document.getElementById("leave-btn");
 const joinForm = document.getElementById("join-form");
 const inviteCodeInput = document.getElementById("invite-code");
 const joinBtn = document.getElementById("join-btn");
@@ -225,18 +230,146 @@ async function loadHousehold() {
     .select("name")
     .single();
 
-  const { count, error: countError } = await db
-    .from("household_members")
-    .select("*", { count: "exact", head: true });
+  // list_members (sql/013) also gives each person's email and role.
+  const { data: members, error: membersError } = await db.rpc("list_members");
 
-  if (householdError || countError) {
+  if (householdError || membersError) {
     householdInfo.textContent = "Couldn't load your household.";
     return;
   }
 
+  const count = members.length;
   const people = count === 1 ? "1 member" : count + " members";
   householdInfo.textContent = household.name + " · " + people;
+  renderMembers(members);
 }
+
+// Draw the member list. Admins get Make admin and Remove buttons.
+// Hiding buttons is only for clarity: the database refuses these
+// actions from non-admins anyway.
+function renderMembers(members) {
+  const me = members.find((member) => member.is_me);
+  const iAmAdmin = me && me.role === "admin";
+
+  memberList.replaceChildren();
+  for (const member of members) {
+    const item = document.createElement("li");
+
+    const email = document.createElement("span");
+    email.className = "member-email";
+    email.textContent = member.email + (member.is_me ? " (you)" : "");
+
+    const role = document.createElement("p");
+    role.className = "member-role";
+    role.textContent = member.role === "admin" ? "Admin" : "Member";
+
+    item.append(email, role);
+
+    if (iAmAdmin && !member.is_me) {
+      const actions = document.createElement("div");
+      actions.className = "record-actions";
+
+      if (member.role !== "admin") {
+        actions.append(memberButton("Make admin", "make-admin", member));
+      }
+      const removeBtn = memberButton("Remove", "remove", member);
+      removeBtn.classList.add("btn-danger");
+      actions.append(removeBtn);
+
+      item.append(actions);
+    }
+
+    memberList.append(item);
+  }
+
+  // You can't leave if you're the only one in the household.
+  leaveBtn.hidden = members.length < 2;
+  resetInvitesBtn.hidden = !iAmAdmin;
+}
+
+// A small button that remembers which member it's for.
+function memberButton(label, action, member) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "btn btn-secondary btn-small";
+  button.textContent = label;
+  // Screen readers hear "Remove pat@example.com", not just "Remove".
+  button.setAttribute("aria-label", label + " " + member.email);
+  button.dataset.action = action;
+  button.dataset.userId = member.user_id;
+  button.dataset.email = member.email;
+  return button;
+}
+
+// Show a message under the member list.
+function showMemberMessage(text, isError = false) {
+  memberResult.classList.toggle("error", isError);
+  memberResult.textContent = text;
+}
+
+// One listener for every Make admin and Remove button.
+memberList.addEventListener("click", async (event) => {
+  const button = event.target.closest("button[data-action]");
+  if (!button) return;
+  const { action, userId, email } = button.dataset;
+
+  if (action === "remove") {
+    if (!confirm("Remove " + email + " from the household? They'll lose access to its assets and records.")) return;
+  } else {
+    if (!confirm("Make " + email + " an admin? They'll be able to remove people, including you.")) return;
+  }
+
+  button.disabled = true;
+  const functionName = action === "remove" ? "remove_member" : "make_admin";
+  const { error } = await db.rpc(functionName, { member_id: userId });
+
+  if (error) {
+    button.disabled = false;
+    showMemberMessage(error.message, true);
+    return;
+  }
+
+  showMemberMessage(action === "remove" ? email + " was removed." : email + " is now an admin.");
+  await loadHousehold();
+  // The button is gone now, so put focus somewhere sensible.
+  membersHeading.focus();
+});
+
+// Leave the household. You start again in a new, empty one.
+leaveBtn.addEventListener("click", async () => {
+  if (!confirm("Leave this household? You'll lose access to its assets and records, and start a new, empty household.")) return;
+
+  leaveBtn.disabled = true;
+  const { error } = await db.rpc("leave_household");
+  leaveBtn.disabled = false;
+
+  if (error) {
+    showMemberMessage(error.message, true);
+    return;
+  }
+
+  showMemberMessage("You left the household. This is your new one.");
+  await loadHousehold();
+  loadAssets();
+  membersHeading.focus();
+});
+
+// Admins: cancel every unused invite code.
+resetInvitesBtn.addEventListener("click", async () => {
+  if (!confirm("Cancel all unused invite codes? Anyone you've given a code to won't be able to join with it.")) return;
+
+  resetInvitesBtn.disabled = true;
+  const { data: cancelled, error } = await db.rpc("reset_invites");
+  resetInvitesBtn.disabled = false;
+
+  inviteResult.classList.toggle("error", Boolean(error));
+  if (error) {
+    inviteResult.textContent = error.message;
+    return;
+  }
+  inviteResult.textContent =
+    cancelled === 1 ? "Cancelled 1 unused code." : "Cancelled " + cancelled + " unused codes.";
+});
 
 // Create an invite code and show it.
 inviteBtn.addEventListener("click", async () => {
@@ -2061,6 +2194,10 @@ async function readReceipt(path, sizeNote) {
 // Clear old household messages, e.g. after signing out.
 function resetHouseholdUI() {
   inviteResult.textContent = "";
+  memberResult.textContent = "";
+  memberList.replaceChildren();
+  leaveBtn.hidden = true;
+  resetInvitesBtn.hidden = true;
   joinResult.textContent = "";
   joinForm.reset();
   currentHouseholdId = null;
