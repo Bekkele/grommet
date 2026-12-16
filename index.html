@@ -14,13 +14,45 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
   <script src="app.js" defer></script>
 </head>
-<body>
+<body class="ui-page">
   <a class="skip-link" href="#main">Skip to main content</a>
 
-  <header class="site-header">
-    <h1>Grommet</h1>
-    <p class="tagline">Household maintenance, sorted.</p>
-  </header>
+  <!-- Phones: the top bar, with the tabs pinned to the bottom.
+       Tablets and desktops: the white sidebar on the left. -->
+  <div class="app-sidebar">
+    <header class="site-header">
+      <div class="brand">
+        <img class="brand-logo" src="grommy.svg" alt="" width="36" height="36">
+        <h1>Grommet</h1>
+      </div>
+      <p class="tagline">Household maintenance, sorted.</p>
+    </header>
+
+    <nav id="tabbar" class="ui-tabbar" aria-label="Main" hidden>
+    <a class="ui-tab" href="#home" data-tab="home">
+      <span class="ui-tab-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 11 12 4l9 7v9h-6v-6H9v6H3v-9Z"/></svg></span>
+      Home
+    </a>
+    <a class="ui-tab" href="#things" data-tab="things">
+      <span class="ui-tab-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg></span>
+      Things
+    </a>
+    <a class="ui-tab" href="#history" data-tab="history">
+      <span class="ui-tab-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v4h4"/><path d="M12 8v4l3 2"/></svg></span>
+      History
+    </a>
+    <a class="ui-tab" href="#reminders" data-tab="reminders">
+      <span class="ui-tab-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 16V11a6 6 0 1 1 12 0v5l2 2H4l2-2Z"/><path d="M10 21h4"/></svg></span>
+      Reminders
+    </a>
+    </nav>
+
+    <!-- Signed in: your household's name. Opens the Household screen. -->
+    <a id="household-pill" class="household-pill" href="#household" hidden>
+      <span id="household-pill-initial" class="household-pill-initial" aria-hidden="true"></span>
+      <span id="household-pill-name">Household</span>
+    </a>
+  </div>
 
   <main id="main" tabindex="-1">
     <!-- Shown while we check if someone is already signed in -->
@@ -60,52 +92,87 @@
     </section>
 
     <!-- Home screen (after sign-in) -->
-    <section id="home-screen" aria-labelledby="home-heading" hidden>
-      <p class="signed-in">Signed in as <strong id="user-email"></strong></p>
-
-      <!-- Messages like "Record added." (shared by both views below) -->
+    <section id="home-screen" aria-label="Your household's maintenance" hidden>
+      <!-- Messages like "Record added." (shared by every screen) -->
       <p id="assets-status" class="message" role="status" aria-live="polite"></p>
 
-      <!-- ===== Home view ===== -->
-      <div id="home-view">
-        <h2 id="home-heading" tabindex="-1">Home</h2>
+      <!-- ===== Home tab ===== -->
+      <div id="home-view" class="home">
+        <div class="home-intro">
+          <p id="home-greeting" class="ui-eyebrow"></p>
+          <h2 id="home-heading" class="ui-page-title" tabindex="-1">Home</h2>
+        </div>
 
-        <!-- Due soon: reminders due in the next 30 days or 1,000 km -->
-        <section class="card" aria-labelledby="due-soon-heading">
-          <h3 id="due-soon-heading" tabindex="-1">Due soon</h3>
-          <p class="hint">Anything due in the next 30 days or 1,000 km.</p>
-          <div id="due-soon"></div>
-          <button type="button" id="starter-tasks-btn" class="btn btn-secondary">Add seasonal starter tasks</button>
-        </section>
-
-        <!-- Receipts -->
-        <section class="card" aria-labelledby="receipts-heading">
-          <h3 id="receipts-heading">Receipts</h3>
-          <p class="hint">Take a photo or choose a photo or PDF, up to 10 MB.</p>
-          <!-- The real file picker is hidden; the button below opens it. -->
+        <!-- Scan a receipt. The real file picker is hidden; this button opens it.
+             Phones: under the title. Tablet and desktop: top right, above the title. -->
+        <div class="home-scan">
           <input type="file" id="receipt-input" accept="image/*,application/pdf" hidden>
-          <button type="button" id="upload-receipt-btn" class="btn btn-primary">Upload receipt</button>
-          <p id="receipt-status" class="message" role="status" aria-live="polite"></p>        </section>
+          <button type="button" id="upload-receipt-btn" class="ui-button ui-button-primary ui-button-big" aria-describedby="receipt-hint">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="3"/></svg>
+            Scan a receipt
+          </button>
+          <p id="receipt-hint" class="ui-secondary home-receipt-hint">A photo or PDF, up to 10 MB. We fill in the details for you to check.</p>
+          <p id="receipt-status" class="message" role="status" aria-live="polite"></p>
+        </div>
 
+        <div class="home-columns">
+          <!-- Coming up: reminders due in the next 30 days or 1,000 km, or late -->
+          <section aria-labelledby="due-soon-heading">
+            <div class="ui-section-header">
+              <h3 id="due-soon-heading" class="ui-section-title" tabindex="-1">Coming up</h3>
+              <a class="ui-link" href="#reminders">See all<span class="visually-hidden"> reminders</span></a>
+            </div>
+            <div id="due-soon"></div>
+          </section>
+
+          <!-- Your things -->
+          <section aria-labelledby="your-things-heading">
+            <div class="ui-section-header">
+              <h3 id="your-things-heading" class="ui-section-title">Your things</h3>
+              <button type="button" id="home-add-asset-btn" class="ui-link-button">+ Add<span class="visually-hidden"> a thing</span></button>
+            </div>
+            <div id="home-things"></div>
+          </section>
+        </div>
+      </div>
+
+      <!-- ===== Things tab (every asset, with all its buttons) ===== -->
+      <div id="things-view" hidden>
         <!-- Assets -->
         <section aria-labelledby="assets-heading">
           <div class="section-header">
-            <h3 id="assets-heading" tabindex="-1">Assets</h3>
+            <h3 id="assets-heading" tabindex="-1">Things</h3>
             <button type="button" id="add-asset-btn" class="btn btn-primary">Add asset</button>
           </div>
           <p id="assets-empty" class="empty-state" hidden>No assets yet. Add your car, furnace or anything else you look after.</p>
           <ul id="asset-list" class="asset-list"></ul>
         </section>
+      </div>
 
+      <!-- ===== History tab ===== -->
+      <div id="history-view" hidden>
         <!-- Household timeline: every record across all assets -->
         <section aria-labelledby="household-timeline-heading">
-          <h3 id="household-timeline-heading">Household timeline</h3>
+          <h3 id="household-timeline-heading" tabindex="-1">History</h3>
           <div id="household-timeline"></div>
         </section>
+      </div>
 
+      <!-- ===== Reminders tab ===== -->
+      <div id="reminders-view" class="reminders-screen" hidden>
+        <div>
+          <h2 id="reminders-heading" class="ui-page-title" tabindex="-1">Reminders</h2>
+          <p class="ui-secondary">Open a thing to mark a reminder done, or to add one.</p>
+        </div>
+        <div id="all-reminders"></div>
+        <button type="button" id="starter-tasks-btn" class="ui-button ui-button-secondary ui-button-block">Add seasonal starter tasks</button>
+      </div>
+
+      <!-- ===== Household (opened from the household button, not a tab) ===== -->
+      <div id="household-view" hidden>
         <!-- Household -->
         <section class="card" aria-labelledby="household-heading">
-          <h3 id="household-heading">Your household</h3>
+          <h3 id="household-heading" tabindex="-1">Your household</h3>
           <p id="household-info">Loading household…</p>
 
           <h4 id="members-heading" tabindex="-1">Members</h4>
@@ -135,11 +202,13 @@
           </form>
           <p id="join-result" class="message" role="status" aria-live="polite"></p>
         </section>
+        <p class="signed-in">Signed in as <strong id="user-email"></strong></p>
+        <button type="button" id="sign-out-btn" class="btn btn-secondary">Sign out</button>
       </div>
 
       <!-- ===== Asset page (shown when the address ends in #asset/<id>) ===== -->
       <div id="asset-view" hidden>
-        <p><a href="#" class="back-link">← All assets</a></p>
+        <p><a href="#things" class="back-link">← Things</a></p>
         <span id="asset-page-type" class="asset-type"></span>
         <h2 id="asset-page-title" tabindex="-1"></h2>
         <div id="asset-page-details"></div>
@@ -388,7 +457,6 @@
         </form>
       </dialog>
 
-      <button type="button" id="sign-out-btn" class="btn btn-secondary">Sign out</button>
     </section>
   </main>
 

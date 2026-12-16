@@ -34,6 +34,8 @@ const googleBtn = document.getElementById("google-btn");
 const signOutBtn = document.getElementById("sign-out-btn");
 const authMessage = document.getElementById("auth-message");
 const userEmail = document.getElementById("user-email");
+const tabbar = document.getElementById("tabbar");
+const householdPill = document.getElementById("household-pill");
 const householdInfo = document.getElementById("household-info");
 const inviteBtn = document.getElementById("invite-btn");
 const inviteResult = document.getElementById("invite-result");
@@ -101,12 +103,19 @@ function showScreen(session) {
 
   if (session) {
     userEmail.textContent = session.user.email;
+    // Google sign-ins come with a name; email accounts don't.
+    const meta = session.user.user_metadata || {};
+    currentFirstName = (meta.full_name || meta.name || "").trim().split(" ")[0];
     authScreen.hidden = true;
     homeScreen.hidden = false;
   } else {
     homeScreen.hidden = true;
     authScreen.hidden = false;
   }
+  // The tabs and household name only make sense once signed in.
+  tabbar.hidden = !session;
+  householdPill.hidden = !session;
+  document.body.classList.toggle("signed-in", Boolean(session));
 }
 
 // Move keyboard and screen reader focus to the new screen's heading.
@@ -241,6 +250,8 @@ async function loadHousehold() {
   const count = members.length;
   const people = count === 1 ? "1 member" : count + " members";
   householdInfo.textContent = household.name + " · " + people;
+  document.getElementById("household-pill-name").textContent = household.name;
+  document.getElementById("household-pill-initial").textContent = household.name.charAt(0).toUpperCase();
   renderMembers(members);
 }
 
@@ -723,15 +734,40 @@ async function loadAssets() {
   renderView(false);
 }
 
-// ---------- Views: home and asset page ----------
+// ---------- Views: the four tabs, Household, asset page and export ----------
 // The address decides which view shows:
-//   index.html              → home
+//   index.html              → Home
+//   index.html#things       → Things (every asset)
+//   index.html#history      → History (household timeline)
+//   index.html#reminders    → Reminders (all of them)
+//   index.html#household    → Household (from the household button)
 //   index.html#asset/<id>   → that asset's page
-// Using the address means the browser's Back button works, and an
-// asset page can be bookmarked or refreshed.
+//   index.html#export/<id>  → print-friendly history
+// Using the address means the browser's Back button works, and any
+// screen can be bookmarked or refreshed.
 
 const homeView = document.getElementById("home-view");
+const thingsView = document.getElementById("things-view");
+const historyView = document.getElementById("history-view");
+const remindersView = document.getElementById("reminders-view");
+const householdView = document.getElementById("household-view");
 const assetView = document.getElementById("asset-view");
+
+// Each screen: its view, the heading that gets focus when you open it,
+// and its browser-tab title. The first four are the tabs.
+const TABS = {
+  home: { view: homeView, heading: "home-heading", title: "Grommet" },
+  things: { view: thingsView, heading: "assets-heading", title: "Things · Grommet" },
+  history: { view: historyView, heading: "household-timeline-heading", title: "History · Grommet" },
+  reminders: { view: remindersView, heading: "reminders-heading", title: "Reminders · Grommet" },
+  household: { view: householdView, heading: "household-heading", title: "Household · Grommet" },
+};
+
+// Which tab the address asks for. Anything unknown means Home.
+function routeTab() {
+  const name = location.hash.slice(1);
+  return TABS[name] ? name : "home";
+}
 const assetPageType = document.getElementById("asset-page-type");
 const assetPageTitle = document.getElementById("asset-page-title");
 const assetPageDetails = document.getElementById("asset-page-details");
@@ -756,15 +792,18 @@ function clearRoute() {
   history.replaceState(null, "", location.pathname + location.search);
 }
 
-// Draw the home view: asset cards and the household timeline.
-function renderHome() {
+// Draw the tabs: Home, the Things cards, History and Reminders.
+// They're cheap to draw, so we redraw all of them every time.
+function renderTabs() {
+  renderHome();
+  renderReminders();
+
   assetList.replaceChildren(...allAssets.map((asset) => buildAssetCard(asset, recordsFor(asset.id))));
   assetsEmpty.hidden = allAssets.length > 0;
 
   // Only show records whose asset we know about.
   const records = recordsFailed ? null : allRecords.filter((r) => assetsById.has(r.asset_id));
   householdTimeline.replaceChildren(buildTimeline(records, true));
-  dueSoon.replaceChildren(buildDueSoon());
 }
 
 // Draw one asset's page.
@@ -784,25 +823,39 @@ function renderAssetPage(asset) {
 function renderView(moveFocus) {
   const asset = assetsById.get(routeAssetId());
   const exportAsset = assetsById.get(routeExportId());
+  const tab = routeTab();
+  const onTab = !asset && !exportAsset;
 
-  homeView.hidden = Boolean(asset || exportAsset);
+  for (const [name, { view }] of Object.entries(TABS)) view.hidden = !(onTab && name === tab);
   assetView.hidden = !asset;
   exportView.hidden = !exportAsset;
-  // Hides the "Signed in as" line and Sign out button on the export page.
+  // Hides the tab bar, header extras and Sign out on the export page.
   document.body.classList.toggle("exporting", Boolean(exportAsset));
+
+  // Light up the current tab. An asset page belongs to Things;
+  // Household lights up the household button instead.
+  const activeTab = asset ? "things" : tab;
+  for (const link of tabbar.querySelectorAll("[data-tab]")) {
+    if (link.dataset.tab === activeTab) link.setAttribute("aria-current", "page");
+    else link.removeAttribute("aria-current");
+  }
+  if (onTab && tab === "household") householdPill.setAttribute("aria-current", "page");
+  else householdPill.removeAttribute("aria-current");
 
   if (exportAsset) renderExport(exportAsset);
   else if (asset) renderAssetPage(asset);
-  else renderHome();
+  else renderTabs();
 
   // The title is also the file name the browser suggests when saving as PDF.
   if (exportAsset) document.title = assetTitle(exportAsset) + " maintenance history";
-  else document.title = asset ? assetTitle(asset) + " · Grommet" : "Grommet";
+  else if (asset) document.title = assetTitle(asset) + " · Grommet";
+  else document.title = TABS[tab].title;
 
   if (moveFocus) {
     window.scrollTo(0, 0);
     if (exportAsset) exportTitle.focus();
-    else (asset ? assetPageTitle : document.getElementById("home-heading")).focus();
+    else if (asset) assetPageTitle.focus();
+    else document.getElementById(TABS[tab].heading).focus();
   }
 }
 
@@ -815,8 +868,9 @@ window.addEventListener("hashchange", () => {
 
 // Move focus to a button in whichever view is showing.
 function focusInView(selector) {
-  const view = assetView.hidden ? homeView : assetView;
-  const element = view.querySelector(selector);
+  const views = [...Object.values(TABS).map((tab) => tab.view), assetView];
+  const view = views.find((v) => !v.hidden);
+  const element = view && view.querySelector(selector);
   if (element) element.focus();
 }
 
@@ -863,6 +917,7 @@ function openAssetForm(asset = null) {
 }
 
 addAssetBtn.addEventListener("click", () => openAssetForm());
+document.getElementById("home-add-asset-btn").addEventListener("click", () => openAssetForm());
 
 cancelAssetBtn.addEventListener("click", () => assetDialog.close());
 
@@ -934,8 +989,8 @@ async function deleteAsset(asset) {
     return;
   }
 
-  // If we were on this asset's page, go back to the home view.
-  if (routeAssetId() === asset.id) clearRoute();
+  // If we were on this asset's page, go back to the Things tab.
+  if (routeAssetId() === asset.id) history.replaceState(null, "", "#things");
 
   await loadAssets();
   assetsStatus.classList.remove("error");
@@ -1724,26 +1779,211 @@ function buildReminderItem(reminder, showAsset) {
   return li;
 }
 
-// The "Due soon" list on the home view: soonest (or most overdue) first.
-function buildDueSoon() {
-  if (remindersFailed) return makeMeta("Reminders couldn't load. Try refreshing the page.");
+// ---------- Home and Reminders tabs ----------
 
-  const due = allReminders
+// Every reminder whose asset we know about, with its timing, soonest first.
+function remindersWithTiming() {
+  return allReminders
     .filter((reminder) => assetsById.has(reminder.asset_id))
     .map((reminder) => ({ reminder, timing: reminderTiming(reminder) }))
-    .filter((entry) => entry.timing.isDueSoon)
     .sort((a, b) => a.timing.sortKey - b.timing.sortKey);
+}
 
-  if (due.length === 0) {
-    return makeMeta(allReminders.length === 0
-      ? "No reminders yet. Add one from an asset's page, or start with the seasonal tasks below."
-      : "Nothing due in the next 30 days or 1,000 km.");
+// Short status for a badge, e.g. "3 days late", "Today", "In 9 days",
+// "1,200 km to go", or for later ones the due date or mileage.
+function dueBadgeText({ reminder, timing }) {
+  const { days, kmLeft } = timing;
+  if (days !== null && days < 0) return plural(-days, "day") + " late";
+  if (kmLeft !== null && kmLeft < 0) return numberFormat.format(-kmLeft) + " km over";
+  if (days === 0) return "Today";
+  if (timing.isDueSoon) {
+    if (days !== null && days <= DUE_SOON_DAYS) return "In " + plural(days, "day");
+    return numberFormat.format(kmLeft) + " km to go";
+  }
+  if (reminder.next_due_on) return reminder.next_due_on;
+  return "At " + numberFormat.format(reminder.next_due_km) + " km";
+}
+
+// Late is red, due soon is amber, later is grey. Each says so in words
+// too ("late", "In 9 days"), so nobody has to rely on the colour.
+function dueBadgeClass(timing) {
+  if (timing.isOverdue) return "ui-badge ui-badge-late";
+  if (timing.isDueSoon) return "ui-badge ui-badge-soon";
+  return "ui-badge ui-badge-later";
+}
+
+// Simple line icons for each asset type, drawn white on a coloured tile.
+const TYPE_ICONS = {
+  vehicle: '<path d="M3 15v-3l2-5h14l2 5v3H3Z"/><path d="M3 12h18"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/>',
+  home: '<path d="M3 11 12 4l9 7v9H3v-9Z"/><path d="M10 20v-5h4v5"/>',
+  other: '<path d="M4 8 12 4l8 4v8l-8 4-8-4V8Z"/><path d="m4 8 8 4 8-4M12 12v8"/>',
+};
+
+function makeIcon(paths, size) {
+  // Our own fixed icon shapes, never anything people typed, so innerHTML is safe here.
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("width", size);
+  svg.setAttribute("height", size);
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("fill", "none");
+  svg.setAttribute("stroke", "currentColor");
+  svg.setAttribute("stroke-width", "1.9");
+  svg.setAttribute("stroke-linecap", "round");
+  svg.setAttribute("stroke-linejoin", "round");
+  svg.setAttribute("aria-hidden", "true");
+  svg.setAttribute("focusable", "false");
+  svg.innerHTML = paths;
+  return svg;
+}
+
+// A coloured square with the asset type's icon. small: the 36px size.
+function makeTile(asset, small = false) {
+  const tile = document.createElement("span");
+  tile.className = "ui-tile ui-tile-" + asset.type + (small ? " ui-tile-small" : "");
+  tile.append(makeIcon(TYPE_ICONS[asset.type], small ? 18 : 20));
+  return tile;
+}
+
+// One reminder row: tile, title, its thing, and a badge.
+// The whole row links to the asset's page, where it can be marked done.
+function buildReminderRow(entry) {
+  const { reminder, timing } = entry;
+  const asset = assetsById.get(reminder.asset_id);
+
+  const li = document.createElement("li");
+  const link = document.createElement("a");
+  link.className = "ui-row";
+  link.href = "#asset/" + asset.id;
+
+  const text = document.createElement("span");
+  text.className = "ui-row-text";
+  const title = document.createElement("span");
+  title.className = "ui-row-title";
+  title.textContent = reminder.title;
+  const subtitle = document.createElement("span");
+  subtitle.className = "ui-row-subtitle";
+  subtitle.textContent = assetTitle(asset) + " · " + reminderRepeatText(reminder).toLowerCase();
+  text.append(title, subtitle);
+
+  const badge = document.createElement("span");
+  badge.className = dueBadgeClass(timing);
+  badge.textContent = dueBadgeText(entry);
+
+  link.append(makeTile(asset), text, badge);
+  li.append(link);
+  return li;
+}
+
+// A grouped list of reminder rows.
+function buildReminderRows(entries) {
+  const list = document.createElement("ul");
+  list.className = "ui-list";
+  list.append(...entries.map(buildReminderRow));
+  return list;
+}
+
+// A white card holding a short message, for empty lists.
+function makeEmptyCard(text) {
+  const card = document.createElement("p");
+  card.className = "ui-card ui-secondary";
+  card.textContent = text;
+  return card;
+}
+
+// One "Your things" card: tile, name and how many records it has.
+function buildThingCard(asset) {
+  const li = document.createElement("li");
+  const link = document.createElement("a");
+  link.className = "ui-thing-card";
+  link.href = "#asset/" + asset.id;
+
+  const text = document.createElement("span");
+  text.className = "ui-row-text";
+  const name = document.createElement("span");
+  name.className = "ui-thing-name";
+  name.textContent = assetTitle(asset);
+  const count = document.createElement("span");
+  count.className = "ui-small";
+  const records = recordsFor(asset.id);
+  count.textContent = records === null ? "History couldn't load" : plural(records.length, "record");
+  text.append(name, count);
+
+  link.append(makeTile(asset, true), text);
+  li.append(link);
+  return li;
+}
+
+// The signed-in person's first name, if their account has one (Google does).
+let currentFirstName = "";
+
+// Draw the Home tab.
+function renderHome() {
+  // "Hi Bee" when we know a name; the date otherwise.
+  const weekday = new Intl.DateTimeFormat("en-CA", { weekday: "long" }).format(new Date());
+  document.getElementById("home-greeting").textContent =
+    currentFirstName ? "Hi " + currentFirstName : weekday + ", " + todayISO();
+
+  const entries = remindersFailed ? [] : remindersWithTiming();
+  const due = entries.filter((entry) => entry.timing.isDueSoon);
+  const late = due.filter((entry) => entry.timing.isOverdue);
+
+  // The big heading sums up how things stand.
+  let summary;
+  if (allAssets.length === 0) summary = "Let's add your first thing";
+  else if (late.length > 0) summary = plural(late.length, "thing") + (late.length === 1 ? " is" : " are") + " late";
+  else if (due.length > 0) summary = plural(due.length, "thing") + (due.length === 1 ? " needs" : " need") + " you soon";
+  else summary = "Your stuff is in good shape";
+  document.getElementById("home-heading").textContent = summary;
+
+  // Coming up: what's due soon or late.
+  if (remindersFailed) dueSoon.replaceChildren(makeMeta("Reminders couldn't load. Try refreshing the page."));
+  else if (due.length > 0) dueSoon.replaceChildren(buildReminderRows(due));
+  else if (allReminders.length === 0) dueSoon.replaceChildren(makeEmptyCard("No reminders yet. Add seasonal starter tasks from Reminders, or add one from a thing's page."));
+  else dueSoon.replaceChildren(makeEmptyCard("Nothing due in the next 30 days or 1,000 km."));
+
+  // Your things
+  const homeThings = document.getElementById("home-things");
+  if (allAssets.length === 0) {
+    homeThings.replaceChildren(makeEmptyCard("Nothing here yet. Add your car, furnace or anything else you look after."));
+  } else {
+    const grid = document.createElement("ul");
+    grid.className = "ui-thing-grid";
+    grid.append(...allAssets.map(buildThingCard));
+    homeThings.replaceChildren(grid);
+  }
+}
+
+// Draw the Reminders tab: late, due soon, then later.
+function renderReminders() {
+  const allRemindersEl = document.getElementById("all-reminders");
+  if (remindersFailed) {
+    allRemindersEl.replaceChildren(makeMeta("Reminders couldn't load. Try refreshing the page."));
+    return;
   }
 
-  const list = document.createElement("ul");
-  list.className = "reminder-list";
-  list.append(...due.map((entry) => buildReminderItem(entry.reminder, true)));
-  return list;
+  const entries = remindersWithTiming();
+  if (entries.length === 0) {
+    allRemindersEl.replaceChildren(makeEmptyCard("No reminders yet. Start with the seasonal tasks below, or add one from a thing's page."));
+    return;
+  }
+
+  const groups = [
+    { title: "Late", entries: entries.filter((e) => e.timing.isOverdue) },
+    { title: "Due soon", entries: entries.filter((e) => e.timing.isDueSoon && !e.timing.isOverdue) },
+    { title: "Later", entries: entries.filter((e) => !e.timing.isDueSoon) },
+  ];
+
+  const sections = [];
+  for (const group of groups) {
+    if (group.entries.length === 0) continue;
+    const section = document.createElement("section");
+    const heading = document.createElement("h3");
+    heading.className = "reminder-group-title";
+    heading.textContent = group.title;
+    section.append(heading, buildReminderRows(group.entries));
+    sections.push(section);
+  }
+  allRemindersEl.replaceChildren(...sections);
 }
 
 // All of one asset's reminders, on its page.
@@ -1892,8 +2132,7 @@ async function markReminderDone(reminder) {
   // On an asset page the reminder is still listed, so stay on its button.
   // On Due soon it has usually left the list, so go to the list's heading.
   const sameButton = `[data-done-reminder-id="${reminder.id}"]`;
-  if (!assetView.hidden || homeView.querySelector(sameButton)) focusInView(sameButton);
-  else document.getElementById("due-soon-heading").focus();
+  focusInView(sameButton);
 }
 
 // Delete a reminder after asking first.
@@ -2215,7 +2454,12 @@ function resetHouseholdUI() {
   assetList.replaceChildren();
   householdTimeline.replaceChildren();
   assetsEmpty.hidden = true;
+  document.getElementById("home-things").replaceChildren();
   homeView.hidden = false;
+  thingsView.hidden = true;
+  historyView.hidden = true;
+  remindersView.hidden = true;
+  householdView.hidden = true;
   assetView.hidden = true;
 }
 

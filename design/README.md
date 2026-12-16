@@ -1,42 +1,62 @@
-# Grommet UI: "Native" style (iOS grouped, system blue)
+# Grommet UI: "UI 14 · iOS system blue"
 
-These three mockups are the target look for the app. They are static references
-(390 × 844, iPhone size), not code to copy in. Build the real screens with the
-app's existing data and logic, matching this look.
+The target look for the app. The mockups live on the Grommet design canvas
+(https://claude.ai/artifact/2ebBg7KtbUtqxXVD5KJn7C), on three pages:
 
-- `home.html`: Home (greeting, "Scan a receipt" button, Coming up, Your things, tab bar)
-- `asset.html`: one asset's page (details, timeline)
-- `receipt.html`: review a scanned receipt before saving
+- **UI 14 · iOS system blue**: 12 phone screens (390 × 844): Home, Insights, History,
+  Add receipt, Things, Item detail, Scanning, Review, Reminders, Settings, Onboarding, Saved.
+- **UI 14 · iOS system blue · Tablet**: Home, Things + detail, History, Review receipt, Reminders (1194 × 834).
+- **UI 14 · iOS system blue · Desktop**: the same five screens at 1440 × 900.
+
+They are references, not code to copy. Build the real screens with the app's own
+data and logic, matching this look. `components.html` shows every style piece on one page.
+
+Mockup features the app doesn't have yet (Insights, Upkeep score, Spent this year,
+search, the "Grommy says" card, plans and upgrades, pinned things) are left out
+for now and tracked in the backlog.
 
 ## Design tokens
 
 | Token | Value | Use |
 | --- | --- | --- |
-| --color-accent | #0A64D6 | System blue: primary buttons, links, active tab |
-| --color-accent-pressed | #0A4A9E | Pressed or hover state of blue |
-| --color-accent-soft | #E5F0FD | Light blue backgrounds |
+| --color-accent | #0A66D6 | System blue: primary buttons, links, active tab |
+| --color-accent-pressed | #084FA6 | Pressed or hover state of blue |
 | --color-bg | #F2F2F7 | Page background (grouped) |
-| --color-surface | #FFFFFF | Cards and grouped lists |
-| --color-bar | #F9F9FB | Tab bar background |
+| --color-surface | #FFFFFF | Cards, grouped lists, sidebar |
+| --color-bar | rgba(249,249,249,0.96) | Phone tab bar |
 | --color-text | #000000 | Main text |
-| --color-text-secondary | #5F5F66 | Secondary text |
-| --color-text-tertiary | #6B6B72 | Inactive tab icons and labels |
-| --color-separator | #E1E1E6 | Dividers and borders |
-| --color-danger | #C4271B | Overdue and errors |
-| --color-danger-soft | #FDE7E5 | Overdue badge background |
+| --color-text-secondary | #6C6C70 | Secondary text, inactive tabs |
+| --color-separator | #E5E5EA | Dividers inside lists |
+| --color-border | #D1D1D6 | Tab bar and sidebar edges |
+| --color-tile-blue | #0A66D6 | Icon tile: vehicles |
+| --color-tile-green | #34A06A | Icon tile: home systems and appliances |
+| --color-tile-orange | #FF9500 | Icon tile: other things |
+| --color-brand | #E4574A | Grommy logo tile |
+| --color-badge-late-bg / -text | #FBD9D4 / #8E2416 | Late badge |
+| --color-badge-soon-bg / -text | #FBE6B5 / #5E3B00 | Due soon badge |
+| --color-badge-later-bg / -text | #ECE7DF / #46413B | Later badge |
 | --font | Inter, then system sans-serif | All text |
 | --radius-card | 12px | Cards, grouped lists, big buttons |
-| --radius-icon | 10px | Icon tiles |
-| --radius-badge | 6px | Status badges |
-| --radius-pill | 999px | Pills |
+| --radius-nav | 10px | Sidebar links |
+| --radius-tile | 8px | Icon tiles |
+| --radius-pill | 999px | Badges |
 
-Type sizes: 30px page title (700), 18–22px section titles (700), 15px list titles (600),
-14px body, 13px secondary, 12px small, 11px tab labels. Titles use letter-spacing -0.02em.
+Type: 34px page title (800), 28px stat or tablet title (800), 18px section title (800),
+16px thing name (800), 15px list title (700), 14px body, 13px secondary (labels 700),
+12px small, 11px tab labels (800 active, 600 inactive).
+
+One change from the mockups: inactive tab labels use #6C6C70, not #8A8A8E,
+because #8A8A8E on the tab bar is only about 3.3:1, below the 4.5:1 that small text needs.
 
 ## Layout patterns
 
-- Grouped lists: white rounded card on the grey page, rows separated by a 1px divider,
-  each row = 36px icon tile + title/subtitle + chevron.
-- Status badges: small rounded label, red for late, grey for upcoming.
-- Bottom tab bar on phones: Home, Things, Log, Household. Blue for the active tab.
+- **Phone (under 768px):** bottom tab bar with Home, Things, History, Reminders.
+  The household button in the header opens Household.
+- **Tablet and desktop (768px and up):** a white 260px sidebar on the left: logo, the four tabs
+  (active one filled blue with white text), and the household at the bottom. Content in a
+  max-width column; Home's sections sit in two columns.
+- **Grouped lists:** white 12px-rounded box, rows split by a 1px #E5E5EA line,
+  each row = 40px coloured icon tile (white icon) + title/subtitle + pill badge or chevron.
+- **Your things:** cards in a 2-column grid: 36px tile, name (16/800), "N records".
+- **Primary action:** full-width 54px blue button, 17px bold, icon + text centred.
 - Touch targets at least 44px tall.

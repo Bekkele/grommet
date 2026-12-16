@@ -22,6 +22,11 @@
 }
 
 /* ---------- Base ---------- */
+/* "hidden" always hides, even on things styled with display: flex. */
+[hidden] {
+  display: none !important;
+}
+
 *,
 *::before,
 *::after {
@@ -747,11 +752,13 @@ body.exporting #sign-out-btn {
   .no-print,
   .signed-in,
   #assets-status,
-  #sign-out-btn {
+  #sign-out-btn,
+  .ui-tabbar {
     display: none !important;
   }
 
-  body {
+  body,
+  body.ui-page {
     font-size: 11pt;
     color: #000;
     background: #fff;
@@ -787,8 +794,9 @@ body.exporting #sign-out-btn {
 }
 
 
+
 /* ==========================================================
-   Design system: "Native" style (iOS grouped, system blue)
+   Design system: "UI 14 · iOS system blue"
    Source: design/README.md. See design/components.html for
    every piece on one page.
 
@@ -800,38 +808,51 @@ body.exporting #sign-out-btn {
 /* ---------- Tokens ---------- */
 :root {
   /* Colours (contrast checked against where each is used) */
-  --color-accent: #0A64D6;          /* 5.3:1 on white; white text on it too */
-  --color-accent-pressed: #0A4A9E;
-  --color-accent-soft: #E5F0FD;
-  --color-bg: #F2F2F7;              /* grouped page background */
-  --color-surface: #FFFFFF;         /* cards and grouped lists */
-  --color-bar: #F9F9FB;             /* tab bar */
+  --color-accent: #0A66D6;            /* 5.2:1 on white; white text on it too */
+  --color-accent-pressed: #084FA6;
+  --color-bg: #F2F2F7;                /* grouped page background */
+  --color-surface: #FFFFFF;           /* cards, grouped lists, sidebar */
+  --color-bar: rgba(249, 249, 249, 0.96); /* phone tab bar */
   --color-text: #000000;
-  --color-text-secondary: #5F5F66;  /* 5.6:1 on the grey page */
-  --color-text-tertiary: #6B6B72;   /* 5.0:1 on the tab bar */
-  --color-separator: #E1E1E6;
-  --color-danger: #C4271B;          /* 4.9:1 on its soft red */
-  --color-danger-soft: #FDE7E5;
+  --color-text-secondary: #6C6C70;    /* 4.7:1 on the grey page */
+  --color-separator: #E5E5EA;         /* lines inside lists */
+  --color-border: #D1D1D6;            /* tab bar and sidebar edges */
+  --color-danger: #B3261E;            /* errors, Delete */
+
+  /* Icon tiles (white icons on top) */
+  --color-tile-blue: #0A66D6;         /* vehicles */
+  --color-tile-green: #34A06A;        /* home systems and appliances */
+  --color-tile-orange: #FF9500;       /* other things */
+  --color-brand: #E4574A;             /* Grommy's tile */
+
+  /* Status badges: each pair is about 7:1 or better */
+  --color-badge-late-bg: #FBD9D4;
+  --color-badge-late-text: #8E2416;
+  --color-badge-soon-bg: #FBE6B5;
+  --color-badge-soon-text: #5E3B00;
+  --color-badge-later-bg: #ECE7DF;
+  --color-badge-later-text: #46413B;
 
   /* Type */
   --font: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --text-page-title: 30px;
+  --text-page-title: 34px;
   --text-section-title: 18px;
+  --text-thing: 16px;
   --text-list-title: 15px;
   --text-body: 14px;
   --text-secondary: 13px;
   --text-small: 12px;
   --text-tab: 11px;
-  --tracking-title: -0.02em;
 
   /* Shape */
   --radius-card: 12px;
-  --radius-icon: 10px;
-  --radius-badge: 6px;
+  --radius-nav: 10px;
+  --radius-tile: 8px;
   --radius-pill: 999px;
 
   /* Size */
-  --touch-target: 44px;             /* smallest tappable height */
+  --touch-target: 44px;               /* smallest tappable height */
+  --sidebar-width: 260px;
 }
 
 /* ---------- Page ---------- */
@@ -854,8 +875,7 @@ body.exporting #sign-out-btn {
 .ui-page-title,
 .ui-section-title {
   margin: 0;
-  font-weight: 700;
-  letter-spacing: var(--tracking-title);
+  font-weight: 800;
   line-height: 1.1;
 }
 
@@ -868,6 +888,14 @@ body.exporting #sign-out-btn {
   color: var(--color-text-secondary);
 }
 
+/* Small bold grey label, like "Hi Bee" above the page title */
+.ui-eyebrow {
+  margin: 0;
+  font-size: var(--text-secondary);
+  font-weight: 700;
+  color: var(--color-text-secondary);
+}
+
 .ui-small {
   font-size: var(--text-small);
   color: var(--color-text-secondary);
@@ -877,15 +905,39 @@ body.exporting #sign-out-btn {
 .ui-section-header {
   display: flex;
   justify-content: space-between;
-  align-items: baseline;
+  align-items: center;
   gap: 1rem;
   margin-bottom: 8px;
 }
 
 .ui-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch-target);
   font-size: var(--text-secondary);
-  font-weight: 600;
+  font-weight: 700;
   color: var(--color-accent);
+  text-decoration: none;
+}
+
+.ui-link:hover {
+  text-decoration: underline;
+}
+
+/* A button that looks like a link, e.g. "+ Add" next to a heading.
+   (It does something on this page, so it's a button, not a link.) */
+.ui-link-button {
+  min-height: var(--touch-target);
+  padding: 0 4px;
+  border: none;
+  background: none;
+  color: var(--color-accent);
+  font: 700 var(--text-secondary) var(--font);
+  cursor: pointer;
+}
+
+.ui-link-button:hover {
+  text-decoration: underline;
 }
 
 /* ---------- Buttons ---------- */
@@ -898,7 +950,7 @@ body.exporting #sign-out-btn {
   padding: 0 18px;
   border: 1px solid transparent;
   border-radius: var(--radius-card);
-  font: 600 15px var(--font);
+  font: 700 15px var(--font);
   text-decoration: none;
   cursor: pointer;
 }
@@ -911,7 +963,6 @@ body.exporting #sign-out-btn {
 .ui-button-primary {
   background: var(--color-accent);
   color: #FFFFFF;
-  font-weight: 700;
 }
 
 .ui-button-primary:hover:not(:disabled),
@@ -921,8 +972,8 @@ body.exporting #sign-out-btn {
 
 .ui-button-secondary {
   background: var(--color-surface);
-  color: var(--color-text);
-  border-color: var(--color-separator);
+  color: var(--color-accent);
+  border-color: var(--color-border);
 }
 
 .ui-button-secondary:hover:not(:disabled) {
@@ -932,48 +983,19 @@ body.exporting #sign-out-btn {
 .ui-button-danger {
   background: var(--color-surface);
   color: var(--color-danger);
-  border-color: var(--color-separator);
+  border-color: var(--color-border);
 }
 
 .ui-button-block {
   width: 100%;
 }
 
-/* The big "Scan a receipt" button: icon, two lines of text, chevron */
-.ui-button-hero {
-  display: flex;
-  align-items: center;
-  gap: 14px;
+/* The big main action, like "Scan a receipt": 54px tall, icon and text centred */
+.ui-button-big {
   width: 100%;
-  padding: 14px 16px;
-  border: none;
-  border-radius: var(--radius-card);
-  background: var(--color-accent);
-  color: #FFFFFF;
-  font-family: var(--font);
-  text-align: left;
-  text-decoration: none;
-  cursor: pointer;
-}
-
-.ui-button-hero:hover {
-  background: var(--color-accent-pressed);
-}
-
-.ui-button-hero-text {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.ui-button-hero-title {
-  font-weight: 700;
-  font-size: 16px;
-}
-
-.ui-button-hero-subtitle {
-  font-size: var(--text-secondary);
+  min-height: 54px;
+  gap: 10px;
+  font-size: 17px;
 }
 
 /* ---------- Form fields ---------- */
@@ -985,16 +1007,17 @@ body.exporting #sign-out-btn {
 }
 
 .ui-label {
-  font-weight: 600;
-  font-size: var(--text-body);
+  font-weight: 700;
+  font-size: var(--text-secondary);
+  color: var(--color-text-secondary);
 }
 
 .ui-input {
   min-height: var(--touch-target);
   width: 100%;
   padding: 10px 12px;
-  border: 1px solid var(--color-separator);
-  border-radius: var(--radius-icon);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-nav);
   background: var(--color-surface);
   color: var(--color-text);
   font: 16px var(--font);          /* 16px stops iPhones zooming in on tap */
@@ -1018,22 +1041,22 @@ textarea.ui-input {
 .ui-error {
   margin: 0;
   font-size: var(--text-secondary);
-  font-weight: 600;
+  font-weight: 700;
   color: var(--color-danger);
 }
 
 /* ---------- Cards ---------- */
 .ui-card {
-  padding: 12px 14px;
+  padding: 12px 16px;
   background: var(--color-surface);
   border-radius: var(--radius-card);
 }
 
 /* ---------- Grouped list ---------- */
-/* A white rounded box of rows with thin dividers between them. */
+/* A white rounded box of rows with thin lines between them. */
 .ui-list {
   margin: 0;
-  padding: 4px 14px;
+  padding: 2px 16px;
   list-style: none;
   background: var(--color-surface);
   border-radius: var(--radius-card);
@@ -1043,48 +1066,34 @@ textarea.ui-input {
   border-top: 1px solid var(--color-separator);
 }
 
-/* One row: icon tile, title and subtitle, chevron. Works as a link or a div. */
+/* One row: icon tile, title and subtitle, then a badge or chevron.
+   Works as a link or a plain div. */
 .ui-row {
   display: flex;
   align-items: center;
   gap: 12px;
-  min-height: 54px;
-  padding: 9px 0;
+  min-height: 62px;
+  padding: 11px 0;
   color: var(--color-text);
   text-decoration: none;
-}
-
-.ui-icon-tile {
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 36px;
-  height: 36px;
-  border-radius: var(--radius-icon);
-  background: var(--color-bg);
 }
 
 .ui-row-text {
   flex: 1;
   min-width: 0;                    /* lets long names wrap instead of overflow */
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
 
 .ui-row-title {
-  display: block;
-  font-weight: 600;
-  font-size: var(--text-body);
+  font-weight: 700;
+  font-size: var(--text-list-title);
 }
 
 .ui-row-subtitle {
-  display: block;
-  font-size: var(--text-small);
+  font-size: var(--text-secondary);
   color: var(--color-text-secondary);
-}
-
-.ui-row-subtitle-late {
-  color: var(--color-danger);
-  font-weight: 600;
 }
 
 .ui-chevron {
@@ -1092,76 +1101,366 @@ textarea.ui-input {
   color: var(--color-text-secondary);
 }
 
+/* ---------- Icon tiles ---------- */
+.ui-tile {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-tile);
+  color: #FFFFFF;                  /* the icon inside */
+  background: var(--color-tile-blue);
+}
+
+.ui-tile-small {
+  width: 36px;
+  height: 36px;
+}
+
+.ui-tile-vehicle { background: var(--color-tile-blue); }
+.ui-tile-home { background: var(--color-tile-green); }
+.ui-tile-other { background: var(--color-tile-orange); }
+
 /* ---------- Status badges ---------- */
 .ui-badge {
+  flex-shrink: 0;
   display: inline-block;
-  padding: 4px 8px;
-  border-radius: var(--radius-badge);
+  padding: 4px 9px;
+  border-radius: var(--radius-pill);
   font-size: var(--text-small);
-  font-weight: 600;
+  font-weight: 800;
   white-space: nowrap;
 }
 
 .ui-badge-late {
-  background: var(--color-danger-soft);
-  color: var(--color-danger);
+  background: var(--color-badge-late-bg);
+  color: var(--color-badge-late-text);
 }
 
-.ui-badge-upcoming {
-  background: var(--color-bg);
+.ui-badge-soon {
+  background: var(--color-badge-soon-bg);
+  color: var(--color-badge-soon-text);
+}
+
+.ui-badge-later {
+  background: var(--color-badge-later-bg);
+  color: var(--color-badge-later-text);
+}
+
+/* ---------- Thing cards (2-column grid) ---------- */
+.ui-thing-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ui-thing-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 60px;
+  padding: 12px;
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
   color: var(--color-text);
+  text-decoration: none;
 }
 
-/* ---------- Bottom tab bar (phones) ---------- */
+.ui-thing-name {
+  display: block;
+  font-size: var(--text-thing);
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- Phone tab bar ---------- */
 .ui-tabbar {
   position: fixed;
   left: 0;
   right: 0;
   bottom: 0;
+  z-index: 10;
   display: flex;
-  justify-content: space-around;
-  align-items: center;
-  min-height: 64px;
-  /* Leaves room for the iPhone home bar */
-  padding: 6px 0 calc(6px + env(safe-area-inset-bottom));
+  padding: 6px 10px calc(10px + env(safe-area-inset-bottom)); /* room for the iPhone home bar */
   background: var(--color-bar);
-  border-top: 1px solid var(--color-separator);
+  border-top: 1px solid var(--color-border);
 }
 
 .ui-tab {
+  flex: 1 1 0;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 3px;
-  min-width: 60px;
+  gap: 4px;
   min-height: var(--touch-target);
+  padding: 6px 0;
   font-size: var(--text-tab);
-  font-weight: 500;
-  color: var(--color-text-tertiary);
+  font-weight: 600;
+  color: var(--color-text-secondary);
   text-decoration: none;
+}
+
+.ui-tab-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 30px;
 }
 
 /* The tab for the screen you're on. aria-current tells screen readers too. */
 .ui-tab[aria-current="page"] {
   color: var(--color-accent);
-  font-weight: 700;
+  font-weight: 800;
 }
 
-/* Wider screens: the tab bar becomes a row at the top instead. (R2) */
+/* ---------- Sidebar (tablet and desktop) ---------- */
 @media (min-width: 48rem) {
   .ui-tabbar {
     position: static;
-    justify-content: flex-start;
-    gap: 8px;
-    padding: 0 16px;
-    border-top: none;
-    border-bottom: 1px solid var(--color-separator);
+    flex-direction: column;
+    gap: 2px;
+    padding: 0;
+    background: none;
+    border: none;
   }
 
   .ui-tab {
+    flex: none;
     flex-direction: row;
-    gap: 6px;
-    font-size: var(--text-body);
+    gap: 12px;
+    height: var(--touch-target);
+    padding: 0 12px;
+    border-radius: var(--radius-nav);
+    font-size: 15px;
+    color: var(--color-text);
   }
+
+  .ui-tab:hover {
+    background: var(--color-bg);
+  }
+
+  .ui-tab-icon {
+    width: auto;
+    height: auto;
+  }
+
+  .ui-tab[aria-current="page"] {
+    background: var(--color-accent);
+    color: #FFFFFF;
+    font-weight: 700;
+  }
+}
+
+
+/* ==========================================================
+   App screens in the new style (R2: frame, tabs, Home, Reminders)
+   ========================================================== */
+
+/* ---------- Header and sidebar ---------- */
+/* On phones this is the top bar (logo left, household right).
+   On wider screens it becomes the white sidebar. */
+.app-sidebar {
+  position: relative;
+  max-width: var(--max-width);
+  margin: 0 auto;
+}
+
+.site-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  border-bottom: none;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.brand-logo {
+  width: 36px;
+  height: 36px;
+}
+
+.site-header .brand h1 {
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--color-text);
+}
+
+.tagline {
+  flex-basis: 100%;
+}
+
+/* Once signed in, the tagline makes way for the household button. */
+body.signed-in .tagline {
+  display: none;
+}
+
+/* Your household's name: opens the Household screen. */
+.household-pill {
+  position: absolute;
+  top: var(--space-2);
+  right: var(--space-2);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--touch-target);
+  padding: 0 14px 0 6px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-weight: 700;
+  font-size: var(--text-secondary);
+  text-decoration: none;
+}
+
+.household-pill[aria-current="page"] {
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+}
+
+.household-pill-initial {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--color-accent);
+  color: #FFFFFF;
+  font-size: var(--text-secondary);
+  font-weight: 800;
+}
+
+/* Nothing but the history on the export page. */
+body.exporting .household-pill,
+body.exporting .ui-tabbar {
+  display: none;
+}
+
+/* Phones: leave room so the fixed tab bar never covers the page's end. */
+@media (max-width: 47.99rem) {
+  body.signed-in {
+    padding-bottom: 90px;
+  }
+
+  body.signed-in.exporting {
+    padding-bottom: 0;
+  }
+}
+
+/* Tablet and desktop, signed in: the sidebar on the left. */
+@media (min-width: 48rem) {
+  body.signed-in:not(.exporting) {
+    padding-left: var(--sidebar-width);
+  }
+
+  body.signed-in:not(.exporting) .app-sidebar {
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: var(--sidebar-width);
+    max-width: none;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 20px 14px;
+    overflow-y: auto;
+    background: var(--color-surface);
+    border-right: 1px solid var(--color-border);
+  }
+
+  body.signed-in:not(.exporting) .site-header {
+    padding: 0 8px 16px;
+  }
+
+  body.signed-in .household-pill {
+    position: static;
+    margin-top: auto;              /* sits at the bottom of the sidebar */
+    border-radius: var(--radius-nav);
+    border-color: transparent;
+    padding: 0 12px 0 6px;
+    min-height: 52px;
+  }
+
+  body.signed-in .household-pill:hover {
+    background: var(--color-bg);
+  }
+
+  body.signed-in main,
+  body.signed-in .site-footer {
+    max-width: 72rem;
+    padding-left: 40px;
+    padding-right: 40px;
+  }
+}
+
+/* ---------- Home ---------- */
+.home {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.home-intro {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+#receipt-status:not(:empty) {
+  margin-top: 8px;
+}
+
+/* Coming up, then Your things, one above the other on every screen size. */
+.home-columns {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+/* Tablet and desktop: Scan a receipt moves to the top right, above the title. */
+@media (min-width: 48rem) {
+  .home-scan {
+    order: -1;                     /* shown first, though it comes after the title in the page */
+    align-self: flex-end;
+    max-width: 22rem;
+    text-align: right;
+  }
+
+  .home .ui-button-big {
+    width: auto;
+    padding: 0 28px;
+  }
+}
+
+/* ---------- Reminders screen ---------- */
+.reminders-screen {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.reminder-group-title {
+  margin: 0 0 8px;
+  font-size: var(--text-secondary);
+  font-weight: 800;
+  color: var(--color-text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.home-receipt-hint {
+  margin-top: 8px;
 }
