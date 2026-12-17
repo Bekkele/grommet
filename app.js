@@ -1084,7 +1084,12 @@ function focusInView(selector) {
   const views = [...Object.values(TABS).map((tab) => tab.view), assetView];
   const view = views.find((v) => !v.hidden);
   const element = view && view.querySelector(selector);
-  if (element) element.focus();
+  if (!element) return;
+  // A button inside a closed record row (<details>) can't take focus,
+  // so open the row first. Otherwise focus is lost after the page redraws.
+  const row = element.closest("details");
+  if (row) row.open = true;
+  element.focus();
 }
 
 // Show only the fields for the chosen type. "disabled" fields are
