@@ -23,10 +23,10 @@
   <!-- Name and icons for "Add to Home Screen" / installing as an app.
        The big icons are square: phones round the corners themselves. -->
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="styles.css?v=17">
+  <link rel="stylesheet" href="styles.css?v=18">
   <!-- Supabase library (loads window.supabase). "defer" runs scripts in order after the page loads. -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
-  <script src="app.js?v=17" defer></script>
+  <script src="app.js?v=18" defer></script>
 </head>
 <body class="ui-page">
   <a class="skip-link" href="#main">Skip to main content</a>
@@ -144,6 +144,9 @@
           <p id="receipt-hint" class="ui-secondary home-receipt-hint">A photo or PDF, up to 10 MB. We fill in the details for you to check.</p>
           <p id="receipt-status" class="message" role="status" aria-live="polite"></p>
         </div>
+
+        <!-- Spent this year, Due soon, Overdue -->
+        <dl id="home-stats" class="asset-stats home-stats" aria-label="This year at a glance" hidden></dl>
 
         <div class="home-columns">
           <!-- Coming up: reminders due in the next 30 days or 1,000 km, or late -->

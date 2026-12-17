@@ -807,8 +807,14 @@ function buildAssetStats(asset) {
       : { value: "—", label: "Next reminder", note: "None set" },
   ];
 
-  // A description list (<dl>): each label (<dt>) with its value (<dd>).
-  const items = stats.map(({ value, label, note }) => {
+  return buildStatItems(stats);
+}
+
+// Turns { value, label, note } numbers into the white stat cards used on
+// an asset's page and on Home. They go inside a description list (<dl>):
+// each label (<dt>) with its value (<dd>).
+function buildStatItems(stats) {
+  return stats.map(({ value, label, note }) => {
     const div = document.createElement("div");
     div.className = "asset-stat";
     const dt = document.createElement("dt");
@@ -822,7 +828,6 @@ function buildAssetStats(asset) {
     div.append(dt, dd, noteDd);
     return div;
   });
-  return items;
 }
 
 // ---------- Data ----------
@@ -2409,6 +2414,23 @@ function renderHome() {
   else if (due.length > 0) summary = plural(due.length, "thing") + (due.length === 1 ? " needs" : " need") + " you soon";
   else summary = "Your stuff is in good shape";
   document.getElementById("home-heading").textContent = summary;
+
+  // The three numbers under the scan button. Hidden until there's a thing.
+  const homeStats = document.getElementById("home-stats");
+  homeStats.hidden = allAssets.length === 0;
+  const year = todayISO().slice(0, 4);
+  let spentThisYear = "—";
+  if (!recordsFailed) {
+    const thisYear = allRecords.filter((r) => assetsById.has(r.asset_id) && r.done_on.startsWith(year));
+    spentThisYear = wholeDollarFormat.format(thisYear.reduce((sum, r) => sum + (r.cost !== null ? Number(r.cost) : 0), 0));
+  }
+  const soonCount = remindersFailed ? "—" : numberFormat.format(due.length - late.length);
+  const lateCount = remindersFailed ? "—" : numberFormat.format(late.length);
+  homeStats.replaceChildren(...buildStatItems([
+    { value: spentThisYear, label: "Spent", note: "In " + year },
+    { value: soonCount, label: "Due soon", note: "Next 30 days" },
+    { value: lateCount, label: "Overdue", note: "Past due" },
+  ]));
 
   // Coming up: what's due soon or late.
   if (remindersFailed) dueSoon.replaceChildren(makeMeta("Reminders couldn't load. Try refreshing the page."));
