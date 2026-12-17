@@ -23,10 +23,10 @@
   <!-- Name and icons for "Add to Home Screen" / installing as an app.
        The big icons are square: phones round the corners themselves. -->
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="styles.css?v=22">
+  <link rel="stylesheet" href="styles.css?v=24">
   <!-- Supabase library (loads window.supabase). "defer" runs scripts in order after the page loads. -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
-  <script src="app.js?v=22" defer></script>
+  <script src="app.js?v=23" defer></script>
 </head>
 <body class="ui-page">
   <a class="skip-link" href="#main">Skip to main content</a>
@@ -175,6 +175,15 @@
           <p id="things-count" class="ui-eyebrow"></p>
           <h2 id="assets-heading" class="ui-page-title" tabindex="-1">Your things</h2>
         </div>
+        <!-- Search: filters the list below as you type (nothing is sent anywhere) -->
+        <div class="search-field" id="things-search-field" hidden>
+          <label for="things-search" class="visually-hidden">Search things</label>
+          <div class="input-with-icon">
+            <svg class="input-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+            <input id="things-search" type="search" autocomplete="off" spellcheck="false" placeholder="Search your things">
+          </div>
+          <p id="things-search-status" class="visually-hidden" role="status" aria-live="polite"></p>
+        </div>
         <p id="assets-empty" class="ui-card ui-secondary" hidden>Nothing here yet. Add your car, furnace or anything else you look after.</p>
         <div id="asset-list"></div>
         <button type="button" id="add-asset-btn" class="ui-button ui-button-secondary ui-button-block">Add a thing</button>
@@ -185,6 +194,15 @@
         <div>
           <p class="ui-eyebrow">Every thing, newest first</p>
           <h2 id="household-timeline-heading" class="ui-page-title" tabindex="-1">History</h2>
+        </div>
+        <!-- Search: filters the list below as you type (nothing is sent anywhere) -->
+        <div class="search-field" id="history-search-field" hidden>
+          <label for="history-search" class="visually-hidden">Search records</label>
+          <div class="input-with-icon">
+            <svg class="input-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+            <input id="history-search" type="search" autocomplete="off" spellcheck="false" placeholder="Search work, shops, items, part numbers">
+          </div>
+          <p id="history-search-status" class="visually-hidden" role="status" aria-live="polite"></p>
         </div>
         <div id="household-timeline"></div>
       </div>

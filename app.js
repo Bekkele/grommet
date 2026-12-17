@@ -1053,9 +1053,66 @@ function renderTabs() {
 
   renderThings();
 
+  renderHistory();
+}
+
+// ---------- Search (History and Things) ----------
+// Everything is already loaded in the page, so search just filters it.
+
+// Lowercase, without accents, so "cafe" finds "Café".
+function simplify(text) {
+  return String(text ?? "").normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
+}
+
+// True if every word typed appears somewhere in the given texts,
+// e.g. "oil subaru" or "canadian tire filter".
+function matchesSearch(texts, query) {
+  const words = simplify(query).split(/\s+/).filter(Boolean);
+  const haystack = simplify(texts.join(" "));
+  return words.every((word) => haystack.includes(word));
+}
+
+// What a record search looks in: what was done, shop, notes,
+// and each line item's name and part number.
+function recordSearchTexts(record) {
+  const items = record.record_line_items || [];
+  return [record.description, record.shop, record.notes,
+    ...items.flatMap((item) => [item.description, item.item_code])];
+}
+
+// What a thing search looks in: its name and the details on its card.
+function assetSearchTexts(asset) {
+  return [assetTitle(asset), TYPE_LABELS[asset.type], asset.location, asset.brand, asset.model, asset.notes];
+}
+
+// Tell screen readers how many matched (the list itself changes silently).
+function announceSearch(statusEl, query, count, noun) {
+  statusEl.textContent = query.trim() ? plural(count, noun) + " found" : "";
+}
+
+const historySearch = document.getElementById("history-search");
+const thingsSearch = document.getElementById("things-search");
+
+historySearch.addEventListener("input", renderHistory);
+thingsSearch.addEventListener("input", () => renderThings(routeAssetId()));
+
+// Draw the History tab, filtered by its search box.
+function renderHistory() {
   // Only show records whose asset we know about.
   const records = recordsFailed ? null : allRecords.filter((r) => assetsById.has(r.asset_id));
-  householdTimeline.replaceChildren(buildHistory(records));
+  document.getElementById("history-search-field").hidden = !records || records.length === 0;
+
+  const query = historySearch.value;
+  if (!records || !query.trim()) {
+    announceSearch(document.getElementById("history-search-status"), "", 0, "record");
+    householdTimeline.replaceChildren(buildHistory(records));
+    return;
+  }
+  const found = records.filter((r) => matchesSearch(recordSearchTexts(r), query));
+  announceSearch(document.getElementById("history-search-status"), query, found.length, "record");
+  householdTimeline.replaceChildren(found.length > 0
+    ? buildHistory(found)
+    : makeEmptyCard("No records match \u201c" + query.trim() + "\u201d."));
 }
 
 // Draw the Things tab: a card for every thing.
@@ -1066,13 +1123,26 @@ function renderThings(openAssetId = null) {
     plural(allAssets.length, "thing") + (records ? " · " + plural(records.length, "record") : "");
 
   assetsEmpty.hidden = allAssets.length > 0;
+  document.getElementById("things-search-field").hidden = allAssets.length === 0;
   if (allAssets.length === 0) {
     assetList.replaceChildren();
     return;
   }
+
+  // Only the things that match the search box, if anything is typed.
+  const query = thingsSearch.value;
+  const shown = query.trim()
+    ? allAssets.filter((asset) => matchesSearch(assetSearchTexts(asset), query))
+    : allAssets;
+  announceSearch(document.getElementById("things-search-status"), query, shown.length, "thing");
+  if (shown.length === 0) {
+    assetList.replaceChildren(makeEmptyCard("No things match \u201c" + query.trim() + "\u201d."));
+    return;
+  }
+
   const grid = document.createElement("ul");
   grid.className = "ui-thing-grid";
-  grid.append(...allAssets.map(buildThingCard));
+  grid.append(...shown.map(buildThingCard));
   // Mark the open one, so it's highlighted and screen readers say "current page".
   const open = grid.querySelector('a[href="#asset/' + openAssetId + '"]');
   if (open) open.setAttribute("aria-current", "page");

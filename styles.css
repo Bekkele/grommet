@@ -2531,3 +2531,11 @@ body:has(#auth-screen:not([hidden])) .site-header {
 .ui-page .ui-field input[type="date"]:disabled {
   opacity: 0.6;
 }
+
+/* ---------- Search boxes (History and Things) ---------- */
+/* Specific enough to win over the general box style, which would
+   otherwise put the text under the magnifying glass. */
+.ui-page .search-field .input-with-icon input[type="search"] {
+  width: 100%;
+  padding-left: 42px;
+}
