@@ -335,7 +335,9 @@ input {
   margin-top: var(--space-3);
 }
 
-.signed-in {
+/* "Signed in as …" on the Household screen. (Not "signed-in": that class
+   is on <body> whenever someone is signed in.) */
+.signed-in-as {
   color: var(--color-muted);
   font-size: 0.875rem;
 }
@@ -671,7 +673,7 @@ select {
 
 /* ---------- Export: print-friendly history ---------- */
 /* On the export page, hide the signed-in line and Sign out button. */
-body.exporting .signed-in,
+body.exporting .signed-in-as,
 body.exporting #sign-out-btn {
   display: none;
 }
@@ -750,7 +752,8 @@ body.exporting #sign-out-btn {
   .site-footer,
   .skip-link,
   .no-print,
-  .signed-in,
+  .signed-in-as,
+  .app-sidebar,
   #assets-status,
   #sign-out-btn,
   .ui-tabbar {
@@ -1463,4 +1466,251 @@ body.exporting .ui-tabbar {
 
 .home-receipt-hint {
   margin-top: 8px;
+}
+
+
+/* ==========================================================
+   App screens in the new style (R3: Things, History, asset page)
+   ========================================================== */
+
+/* Smaller buttons for rows, e.g. Edit, Delete, Mark done */
+.ui-button-small {
+  min-height: 40px;
+  padding: 0 14px;
+  font-size: var(--text-body);
+  border-radius: var(--radius-nav);
+}
+
+/* The 72px tile at the top of an asset's page */
+.ui-tile-large {
+  width: 72px;
+  height: 72px;
+}
+
+.section-title-gap {
+  margin-bottom: 8px;
+}
+
+/* ---------- Things and History tabs ---------- */
+.things-screen,
+.history-screen,
+.history-months {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.history-months {
+  gap: 24px;
+}
+
+/* "December 2026" above each month's records */
+.month-heading {
+  margin: 0 0 8px;
+  font-size: var(--text-secondary);
+  font-weight: 700;
+  color: var(--color-text-secondary);
+}
+
+/* The thing whose page is open (wide screens show the list beside it) */
+.ui-thing-card[aria-current="page"] {
+  box-shadow: inset 0 0 0 2px var(--color-accent);
+}
+
+/* ---------- Record rows that open ---------- */
+.record-row > summary {
+  cursor: pointer;
+  list-style: none;                /* hides the browser's own triangle */
+}
+
+.record-row > summary::-webkit-details-marker {
+  display: none;                   /* same, for Safari */
+}
+
+.record-cost {
+  flex-shrink: 0;
+  font-size: var(--text-thing);
+  font-weight: 700;
+}
+
+/* The arrow turns to point down when the row is open. */
+.record-chevron {
+  transition: transform 0.15s;
+}
+
+.record-row[open] .record-chevron {
+  transform: rotate(90deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .record-chevron {
+    transition: none;
+  }
+}
+
+/* Lines up with the title, past the 40px tile */
+.record-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0 0 14px 52px;
+}
+
+.record-body .record-line-items {
+  margin: 0;
+  font-size: var(--text-body);
+}
+
+.record-body .record-actions,
+.reminder-actions {
+  align-items: center;
+  margin: 0;
+}
+
+.reminder-actions {
+  padding: 0 0 14px;
+}
+
+/* ---------- Asset page ---------- */
+.asset-page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.back-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--touch-target);
+  height: var(--touch-target);
+  border-radius: var(--radius-tile);
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+.asset-header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.asset-header-text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.asset-page-title {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 800;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+
+.asset-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.asset-actions .ui-button-primary {
+  flex: 1 1 100%;                  /* full width on phones */
+}
+
+/* Spent, Records, Next reminder */
+.asset-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
+}
+
+.asset-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 14px;
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+}
+
+/* Shown as number, label, note (as in the design), though a screen
+   reader hears the label first. */
+.asset-stat dd {
+  margin: 0;
+}
+
+.asset-stat .asset-stat-value {
+  order: -1;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+
+.asset-stat dt {
+  margin-top: 2px;
+  font-size: var(--text-secondary);
+  font-weight: 700;
+  color: var(--color-text-secondary);
+}
+
+@media (min-width: 48rem) {
+  .asset-actions .ui-button-primary {
+    flex: none;
+  }
+}
+
+/* Desktop: the Things list on the left, the open thing on the right. */
+@media (min-width: 64rem) {
+  body.asset-open #home-screen {
+    display: grid;
+    grid-template-columns: 320px minmax(0, 1fr);
+    align-items: start;
+    gap: 0 24px;
+  }
+
+  body.asset-open #assets-status {
+    grid-column: 1 / -1;
+  }
+
+  /* Shown here even though it isn't the current tab */
+  body.asset-open #things-view {
+    display: flex !important;
+    position: sticky;
+    top: 24px;
+  }
+
+  body.asset-open #things-view .ui-thing-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  body.asset-open .back-button {
+    display: none;                 /* the list is right there */
+  }
+
+  body.asset-open .asset-page {
+    padding: 28px;
+    border-radius: 16px;
+    background: var(--color-surface);
+  }
+
+  /* Inside the white panel, boxes go grey so they still stand out. */
+  body.asset-open .asset-page .asset-stat,
+  body.asset-open .asset-page .ui-list,
+  body.asset-open .asset-page .ui-card {
+    background: var(--color-bg);
+  }
+}
+
+/* Cards in the same row are the same height. */
+.ui-thing-grid > li {
+  display: flex;
+}
+
+.ui-thing-grid .ui-thing-card {
+  flex: 1;
 }

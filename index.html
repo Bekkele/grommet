@@ -136,26 +136,24 @@
         </div>
       </div>
 
-      <!-- ===== Things tab (every asset, with all its buttons) ===== -->
-      <div id="things-view" hidden>
-        <!-- Assets -->
-        <section aria-labelledby="assets-heading">
-          <div class="section-header">
-            <h3 id="assets-heading" tabindex="-1">Things</h3>
-            <button type="button" id="add-asset-btn" class="btn btn-primary">Add asset</button>
-          </div>
-          <p id="assets-empty" class="empty-state" hidden>No assets yet. Add your car, furnace or anything else you look after.</p>
-          <ul id="asset-list" class="asset-list"></ul>
-        </section>
+      <!-- ===== Things tab (every thing as a card) ===== -->
+      <div id="things-view" class="things-screen" hidden>
+        <div>
+          <p id="things-count" class="ui-eyebrow"></p>
+          <h2 id="assets-heading" class="ui-page-title" tabindex="-1">Your things</h2>
+        </div>
+        <p id="assets-empty" class="ui-card ui-secondary" hidden>Nothing here yet. Add your car, furnace or anything else you look after.</p>
+        <div id="asset-list"></div>
+        <button type="button" id="add-asset-btn" class="ui-button ui-button-secondary ui-button-block">Add a thing</button>
       </div>
 
-      <!-- ===== History tab ===== -->
-      <div id="history-view" hidden>
-        <!-- Household timeline: every record across all assets -->
-        <section aria-labelledby="household-timeline-heading">
-          <h3 id="household-timeline-heading" tabindex="-1">History</h3>
-          <div id="household-timeline"></div>
-        </section>
+      <!-- ===== History tab: every record, grouped by month ===== -->
+      <div id="history-view" class="history-screen" hidden>
+        <div>
+          <p class="ui-eyebrow">Every thing, newest first</p>
+          <h2 id="household-timeline-heading" class="ui-page-title" tabindex="-1">History</h2>
+        </div>
+        <div id="household-timeline"></div>
       </div>
 
       <!-- ===== Reminders tab ===== -->
@@ -202,28 +200,40 @@
           </form>
           <p id="join-result" class="message" role="status" aria-live="polite"></p>
         </section>
-        <p class="signed-in">Signed in as <strong id="user-email"></strong></p>
+        <p class="signed-in-as">Signed in as <strong id="user-email"></strong></p>
         <button type="button" id="sign-out-btn" class="btn btn-secondary">Sign out</button>
       </div>
 
       <!-- ===== Asset page (shown when the address ends in #asset/<id>) ===== -->
-      <div id="asset-view" hidden>
-        <p><a href="#things" class="back-link">← Things</a></p>
-        <span id="asset-page-type" class="asset-type"></span>
-        <h2 id="asset-page-title" tabindex="-1"></h2>
-        <div id="asset-page-details"></div>
-        <div id="asset-page-actions" class="card-actions"></div>
+      <div id="asset-view" class="asset-page" hidden>
+        <a href="#things" class="back-button">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m15 18-6-6 6-6"/></svg>
+          <span class="visually-hidden">Back to Things</span>
+        </a>
+
+        <div class="asset-header">
+          <span id="asset-page-tile"></span>
+          <div class="asset-header-text">
+            <h2 id="asset-page-title" class="asset-page-title" tabindex="-1"></h2>
+            <p id="asset-page-type" class="ui-secondary"></p>
+          </div>
+        </div>
+
+        <div id="asset-page-actions" class="asset-actions"></div>
+
+        <!-- Spent, Records and Next reminder -->
+        <dl id="asset-page-stats" class="asset-stats"></dl>
 
         <section aria-labelledby="asset-reminders-heading">
-          <div class="section-header">
-            <h3 id="asset-reminders-heading">Reminders</h3>
-            <button type="button" id="add-reminder-btn" class="btn btn-secondary">Add reminder</button>
+          <div class="ui-section-header">
+            <h3 id="asset-reminders-heading" class="ui-section-title">Reminders</h3>
+            <button type="button" id="add-reminder-btn" class="ui-link-button">+ Add</button>
           </div>
           <div id="asset-reminders"></div>
         </section>
 
         <section aria-labelledby="asset-timeline-heading">
-          <h3 id="asset-timeline-heading">Timeline</h3>
+          <h3 id="asset-timeline-heading" class="ui-section-title section-title-gap">Service history</h3>
           <div id="asset-timeline"></div>
         </section>
       </div>
@@ -232,8 +242,11 @@
       <div id="export-view" hidden>
         <!-- On screen only; left off the printout -->
         <div class="export-toolbar no-print">
-          <a href="#" id="export-back" class="back-link">← Back</a>
-          <button type="button" id="print-btn" class="btn btn-primary">Print or save as PDF</button>
+          <a href="#" id="export-back" class="back-button">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m15 18-6-6 6-6"/></svg>
+            <span id="export-back-label" class="visually-hidden">Back</span>
+          </a>
+          <button type="button" id="print-btn" class="ui-button ui-button-primary">Print or save as PDF</button>
         </div>
         <p class="hint no-print">In the print window, choose "Save as PDF" to keep a copy.</p>
 

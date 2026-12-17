@@ -459,14 +459,15 @@ function assetTitle(asset) {
 // Formats money the Canadian way, e.g. $89.99
 const moneyFormat = new Intl.NumberFormat("en-CA", { style: "currency", currency: "CAD" });
 
-// Make one of the small Add/Edit/Delete buttons.
+// Make one of the small buttons, e.g. Edit or Delete.
+// style: "ui-button-primary", "ui-button-secondary" or "ui-button-danger".
 // "data" becomes data-* attributes, e.g. { editId: "123" } → data-edit-id="123".
 // aria-label names the thing, so a screen reader says
 // "Edit 2019 Honda Civic" rather than just "Edit".
 function makeButton(text, style, data, ariaLabel) {
   const button = document.createElement("button");
   button.type = "button";
-  button.className = "btn btn-small " + style;
+  button.className = "ui-button ui-button-small " + style;
   button.textContent = text;
   Object.assign(button.dataset, data);
   button.setAttribute("aria-label", ariaLabel);
@@ -479,14 +480,6 @@ function makeMeta(text, className = "record-meta") {
   p.className = className;
   p.textContent = text;
   return p;
-}
-
-// A link to an asset's page, e.g. <a href="#asset/123">2019 Honda Civic</a>
-function makeAssetLink(asset) {
-  const link = document.createElement("a");
-  link.href = "#asset/" + asset.id;
-  link.textContent = assetTitle(asset);
-  return link;
 }
 
 // The detail lines shown under an asset's name.
@@ -510,101 +503,155 @@ function recordMeta(record) {
   return parts.join(" · ");
 }
 
-// Build a timeline: a list of records, newest first.
-//   records: the records to show, or null if they couldn't load
-//   showAsset: true on the household timeline (each entry names its asset);
-//              false on an asset page (each entry gets Edit and Delete)
-function buildTimeline(records, showAsset) {
-  if (records === null) return makeMeta("History couldn't load. Try refreshing the page.");
-  if (records.length === 0) return makeMeta("No records yet.");
+// One record as a row you can open: title, date, and cost on the right.
+// Opening it shows the line items, notes and buttons.
+//   showAsset: true on History (names the thing, links to it, read-only);
+//              false on an asset page (adds Edit and Delete)
+// <details> is the browser's built-in open/close box: it works with the
+// keyboard and tells screen readers whether it's open, with no extra code.
+function buildRecordRow(record, showAsset) {
+  const asset = assetsById.get(record.asset_id);
+  const li = document.createElement("li");
+  const details = document.createElement("details");
+  details.className = "record-row";
 
-  const list = document.createElement("ol");
-  list.className = "timeline";
+  const summary = document.createElement("summary");
+  summary.className = "ui-row";
 
-  for (const record of records) {
-    const li = document.createElement("li");
-    li.className = "timeline-entry";
+  const text = document.createElement("span");
+  text.className = "ui-row-text";
+  const title = document.createElement("span");
+  title.className = "ui-row-title";
+  title.textContent = record.description;
+  const subtitle = document.createElement("span");
+  subtitle.className = "ui-row-subtitle";
+  // <time> tells browsers and screen readers this is a date.
+  const date = document.createElement("time");
+  date.dateTime = record.done_on;
+  date.textContent = record.done_on;
+  subtitle.append(date);
+  if (showAsset) subtitle.append(" · " + assetTitle(asset));
+  if (record.shop) subtitle.append(" · " + record.shop);
+  text.append(title, subtitle);
 
-    // <time> tells browsers and screen readers this is a date.
-    const date = document.createElement("time");
-    date.className = "timeline-date";
-    date.dateTime = record.done_on;
-    date.textContent = record.done_on;
-
-    const title = document.createElement("p");
-    title.className = "record-title";
-    title.textContent = record.description;
-
-    li.append(date, title);
-
-    if (showAsset) {
-      const asset = assetsById.get(record.asset_id);
-      const assetLine = document.createElement("p");
-      assetLine.className = "timeline-asset";
-      assetLine.append(makeAssetLink(asset));
-      li.append(assetLine);
-    }
-
-    const meta = recordMeta(record);
-    if (meta) li.append(makeMeta(meta));
-    // Line items, e.g. "Oil filter … $9.65".
-    const items = record.record_line_items || [];
-    if (items.length > 0) {
-      const itemList = document.createElement("ul");
-      itemList.className = "record-line-items";
-      itemList.setAttribute("aria-label", "Line items");
-      for (const item of items) {
-        const itemLi = document.createElement("li");
-        const name = document.createElement("span");
-        name.textContent = item.description;
-        itemLi.append(name);
-        if (item.cost !== null) {
-          const cost = document.createElement("span");
-          cost.textContent = moneyFormat.format(item.cost);
-          itemLi.append(cost);
-        }
-        itemList.append(itemLi);
-      }
-      li.append(itemList);
-    }
-
-    if (record.notes) li.append(makeMeta(record.notes));
-
-    const label = record.description + " on " + record.done_on;
-    const actions = document.createElement("div");
-    actions.className = "record-actions";
-
-    // Records saved from a receipt can show it (on both timelines).
-    if (record.receipt_path) {
-      actions.append(
-        makeButton("View receipt", "btn-secondary", { viewReceiptFor: record.id },
-          "View receipt: " + label + " (opens in a new tab)")
-      );
-    }
-
-    // Edit and Delete only on the asset page; the household timeline is read-only.
-    if (!showAsset) {
-      actions.append(
-        makeButton("Edit", "btn-secondary", { editRecordId: record.id }, "Edit record: " + label),
-        makeButton("Delete", "btn-danger", { deleteRecordId: record.id }, "Delete record: " + label)
-      );
-    }
-
-    if (actions.children.length > 0) li.append(actions);
-
-    list.append(li);
+  summary.append(makeTile(asset), text);
+  if (record.cost !== null) {
+    const cost = document.createElement("span");
+    cost.className = "record-cost";
+    cost.textContent = moneyFormat.format(record.cost);
+    summary.append(cost);
   }
+  summary.append(makeIcon('<path d="m9 6 6 6-6 6"/>', 18));
+  summary.lastChild.classList.add("ui-chevron", "record-chevron");
+  details.append(summary);
+
+  // What shows when it's open.
+  const body = document.createElement("div");
+  body.className = "record-body";
+
+  if (record.mileage_km !== null) body.append(makeMeta(numberFormat.format(record.mileage_km) + " km", "ui-secondary"));
+
+  // Line items, e.g. "Oil filter … $9.65".
+  const items = record.record_line_items || [];
+  if (items.length > 0) {
+    const itemList = document.createElement("ul");
+    itemList.className = "record-line-items";
+    itemList.setAttribute("aria-label", "Line items");
+    for (const item of items) {
+      const itemLi = document.createElement("li");
+      const name = document.createElement("span");
+      name.textContent = item.description;
+      itemLi.append(name);
+      if (item.cost !== null) {
+        const cost = document.createElement("span");
+        cost.textContent = moneyFormat.format(item.cost);
+        itemLi.append(cost);
+      }
+      itemList.append(itemLi);
+    }
+    body.append(itemList);
+  }
+
+  if (record.notes) body.append(makeMeta(record.notes, "ui-secondary"));
+
+  const label = record.description + " on " + record.done_on;
+  const actions = document.createElement("div");
+  actions.className = "record-actions";
+
+  // Records saved from a receipt can show it (on both lists).
+  if (record.receipt_path) {
+    actions.append(
+      makeButton("View receipt", "ui-button-secondary", { viewReceiptFor: record.id },
+        "View receipt: " + label + " (opens in a new tab)")
+    );
+  }
+
+  if (showAsset) {
+    // History is read-only: changes happen on the thing's page.
+    const link = document.createElement("a");
+    link.className = "ui-link";
+    link.href = "#asset/" + asset.id;
+    link.textContent = "Open " + assetTitle(asset);
+    actions.append(link);
+  } else {
+    actions.append(
+      makeButton("Edit", "ui-button-secondary", { editRecordId: record.id }, "Edit record: " + label),
+      makeButton("Delete", "ui-button-danger", { deleteRecordId: record.id }, "Delete record: " + label)
+    );
+  }
+  body.append(actions);
+
+  details.append(body);
+  li.append(details);
+  return li;
+}
+
+// A grouped list of record rows, newest first.
+function buildRecordRows(records, showAsset) {
+  const list = document.createElement("ul");
+  list.className = "ui-list";
+  list.append(...records.map((record) => buildRecordRow(record, showAsset)));
   return list;
 }
 
-// The Add record / Edit / Delete buttons for an asset.
+// The History tab: records grouped by month, e.g. "December 2026".
+function buildHistory(records) {
+  if (records === null) return makeMeta("History couldn't load. Try refreshing the page.");
+  if (records.length === 0) return makeEmptyCard("No records yet. Scan a receipt or add a record from a thing's page.");
+
+  const monthFormat = new Intl.DateTimeFormat("en-CA", { month: "long", year: "numeric" });
+  const groups = new Map(); // "2026-12" → records in that month
+  for (const record of records) {
+    const month = record.done_on.slice(0, 7);
+    if (!groups.has(month)) groups.set(month, []);
+    groups.get(month).push(record);
+  }
+
+  const sections = [];
+  for (const [month, monthRecords] of groups) {
+    const section = document.createElement("section");
+    const heading = document.createElement("h3");
+    heading.className = "month-heading";
+    heading.textContent = monthFormat.format(parseISODate(month + "-01"));
+    section.append(heading, buildRecordRows(monthRecords, true));
+    sections.push(section);
+  }
+  const wrapper = document.createElement("div");
+  wrapper.className = "history-months";
+  wrapper.append(...sections);
+  return wrapper;
+}
+
+// The Add record / Edit / Export / Delete buttons on an asset's page.
 function assetActionButtons(asset) {
   const name = assetTitle(asset);
+  const addRecord = makeButton("Add record", "ui-button-primary", { addRecordFor: asset.id }, "Add record for " + name);
+  addRecord.classList.remove("ui-button-small");
   return [
-    makeButton("Add record", "btn-primary", { addRecordFor: asset.id }, "Add record for " + name),
-    makeButton("Edit", "btn-secondary", { editId: asset.id }, "Edit " + name),
-    makeButton("Delete", "btn-danger", { deleteId: asset.id }, "Delete " + name),
+    addRecord,
+    makeButton("Edit", "ui-button-secondary", { editId: asset.id }, "Edit " + name),
     makeExportLink(asset),
+    makeButton("Delete", "ui-button-danger", { deleteId: asset.id }, "Delete " + name),
   ];
 }
 
@@ -612,43 +659,51 @@ function assetActionButtons(asset) {
 // link styled like a button rather than a real button.
 function makeExportLink(asset) {
   const link = document.createElement("a");
-  link.className = "btn btn-small btn-secondary";
+  link.className = "ui-button ui-button-small ui-button-secondary";
   link.href = "#export/" + asset.id;
   link.textContent = "Export";
   link.setAttribute("aria-label", "Export history of " + assetTitle(asset));
   return link;
 }
 
-// Build one asset card for the home screen. We use textContent (not
-// innerHTML) so whatever people type is shown as plain text, never run as code.
-//   records: this asset's records (newest first), or null if they couldn't load
-function buildAssetCard(asset, records) {
-  const li = document.createElement("li");
-  li.className = "asset-card";
+// Whole dollars for the "Spent" number, e.g. $1,486
+const wholeDollarFormat = new Intl.NumberFormat("en-CA", { style: "currency", currency: "CAD", maximumFractionDigits: 0 });
 
-  const type = document.createElement("span");
-  type.className = "asset-type";
-  type.textContent = TYPE_LABELS[asset.type];
+// The three numbers at the top of an asset's page.
+function buildAssetStats(asset) {
+  const records = recordsFor(asset.id);
+  const spent = records === null ? "—"
+    : wholeDollarFormat.format(records.reduce((sum, r) => sum + (r.cost !== null ? Number(r.cost) : 0), 0));
+  const count = records === null ? "—" : numberFormat.format(records.length);
 
-  // The name links to the asset's page.
-  const title = document.createElement("h4");
-  title.append(makeAssetLink(asset));
+  // The soonest reminder for this asset, if any.
+  const next = remindersFailed ? null
+    : remindersWithTiming().find((entry) => entry.reminder.asset_id === asset.id);
 
-  li.append(type, title);
-  for (const text of assetDetails(asset)) li.append(makeMeta(text, "asset-detail"));
+  const stats = [
+    { value: spent, label: "Spent", note: "All time" },
+    { value: count, label: "Records", note: "On file" },
+    next
+      ? { value: dueBadgeText(next), label: "Next reminder", note: next.reminder.title }
+      : { value: "—", label: "Next reminder", note: "None set" },
+  ];
 
-  // Just the latest record here. The full timeline is on the asset page.
-  let latest;
-  if (records === null) latest = "History couldn't load.";
-  else if (records.length === 0) latest = "No records yet.";
-  else latest = "Last record: " + records[0].description + " · " + records[0].done_on;
-  li.append(makeMeta(latest, "record-meta latest-record"));
-
-  const actions = document.createElement("div");
-  actions.className = "card-actions";
-  actions.append(...assetActionButtons(asset));
-  li.append(actions);
-  return li;
+  // A description list (<dl>): each label (<dt>) with its value (<dd>).
+  const items = stats.map(({ value, label, note }) => {
+    const div = document.createElement("div");
+    div.className = "asset-stat";
+    const dt = document.createElement("dt");
+    dt.textContent = label;
+    const dd = document.createElement("dd");
+    dd.className = "asset-stat-value";
+    dd.textContent = value;
+    const noteDd = document.createElement("dd");
+    noteDd.className = "ui-small";
+    noteDd.textContent = note;
+    div.append(dt, dd, noteDd);
+    return div;
+  });
+  return items;
 }
 
 // ---------- Data ----------
@@ -770,7 +825,6 @@ function routeTab() {
 }
 const assetPageType = document.getElementById("asset-page-type");
 const assetPageTitle = document.getElementById("asset-page-title");
-const assetPageDetails = document.getElementById("asset-page-details");
 const assetPageActions = document.getElementById("asset-page-actions");
 const assetTimeline = document.getElementById("asset-timeline");
 const householdTimeline = document.getElementById("household-timeline");
@@ -798,21 +852,54 @@ function renderTabs() {
   renderHome();
   renderReminders();
 
-  assetList.replaceChildren(...allAssets.map((asset) => buildAssetCard(asset, recordsFor(asset.id))));
-  assetsEmpty.hidden = allAssets.length > 0;
+  renderThings();
 
   // Only show records whose asset we know about.
   const records = recordsFailed ? null : allRecords.filter((r) => assetsById.has(r.asset_id));
-  householdTimeline.replaceChildren(buildTimeline(records, true));
+  householdTimeline.replaceChildren(buildHistory(records));
+}
+
+// Draw the Things tab: a card for every thing.
+// openAssetId: the thing whose page is open beside the list (wide screens).
+function renderThings(openAssetId = null) {
+  const records = recordsFailed ? null : allRecords.filter((r) => assetsById.has(r.asset_id));
+  document.getElementById("things-count").textContent =
+    plural(allAssets.length, "thing") + (records ? " · " + plural(records.length, "record") : "");
+
+  assetsEmpty.hidden = allAssets.length > 0;
+  if (allAssets.length === 0) {
+    assetList.replaceChildren();
+    return;
+  }
+  const grid = document.createElement("ul");
+  grid.className = "ui-thing-grid";
+  grid.append(...allAssets.map(buildThingCard));
+  // Mark the open one, so it's highlighted and screen readers say "current page".
+  const open = grid.querySelector('a[href="#asset/' + openAssetId + '"]');
+  if (open) open.setAttribute("aria-current", "page");
+  assetList.replaceChildren(grid);
 }
 
 // Draw one asset's page.
 function renderAssetPage(asset) {
-  assetPageType.textContent = TYPE_LABELS[asset.type];
+  // e.g. "Vehicle · 84,500 km" or "Home system or appliance · Basement"
+  assetPageType.textContent = [TYPE_LABELS[asset.type], ...assetDetails(asset)].join(" · ");
   assetPageTitle.textContent = assetTitle(asset);
-  assetPageDetails.replaceChildren(...assetDetails(asset).map((text) => makeMeta(text, "asset-detail")));
+  const tile = makeTile(asset);
+  tile.classList.add("ui-tile-large");
+  tile.firstChild.setAttribute("width", 34);
+  tile.firstChild.setAttribute("height", 34);
+  document.getElementById("asset-page-tile").replaceChildren(tile);
   assetPageActions.replaceChildren(...assetActionButtons(asset));
-  assetTimeline.replaceChildren(buildTimeline(recordsFor(asset.id), false));
+  document.getElementById("asset-page-stats").replaceChildren(...buildAssetStats(asset));
+
+  const records = recordsFor(asset.id);
+  if (records === null) assetTimeline.replaceChildren(makeMeta("History couldn't load. Try refreshing the page."));
+  else if (records.length === 0) assetTimeline.replaceChildren(makeEmptyCard("No records yet. Add one, or scan a receipt from Home."));
+  else assetTimeline.replaceChildren(buildRecordRows(records, false));
+
+  // On wide screens the Things list stays beside this page.
+  renderThings(asset.id);
   addReminderBtn.setAttribute("aria-label", "Add reminder for " + assetTitle(asset));
   assetReminders.replaceChildren(buildAssetReminders(asset));
 }
@@ -831,6 +918,8 @@ function renderView(moveFocus) {
   exportView.hidden = !exportAsset;
   // Hides the tab bar, header extras and Sign out on the export page.
   document.body.classList.toggle("exporting", Boolean(exportAsset));
+  // Wide screens show the Things list beside an asset's page.
+  document.body.classList.toggle("asset-open", Boolean(asset));
 
   // Light up the current tab. An asset page belongs to Things;
   // Household lights up the household button instead.
@@ -1536,6 +1625,7 @@ function renderExport(asset) {
     ...assetDetails(asset).map((text) => makeMeta(text, "asset-detail"))
   );
   document.getElementById("export-back").href = "#asset/" + asset.id;
+  document.getElementById("export-back-label").textContent = "Back to " + assetTitle(asset);
 
   const records = recordsFor(asset.id);
   const summary = document.getElementById("export-summary");
@@ -1734,48 +1824,38 @@ function monthsText(months) {
   return months === 12 ? "year" : plural(months, "month");
 }
 
-// One reminder in a list. showAsset: name and link its asset (on Due soon).
-function buildReminderItem(reminder, showAsset) {
+// One reminder on an asset's page: title, how often, a status badge,
+// then Mark done and Delete.
+function buildReminderItem(reminder) {
   const timing = reminderTiming(reminder);
   const li = document.createElement("li");
-  li.className = "reminder" + (timing.isOverdue ? " reminder-overdue" : "");
+  li.className = "reminder-item";
 
-  const title = document.createElement("p");
-  title.className = "record-title";
+  const row = document.createElement("div");
+  row.className = "ui-row";
+  const text = document.createElement("div");
+  text.className = "ui-row-text";
+  const title = document.createElement("span");
+  title.className = "ui-row-title";
   title.textContent = reminder.title;
-  // "Overdue" is written out in words, not shown by colour alone.
-  if (timing.isOverdue) {
-    const badge = document.createElement("span");
-    badge.className = "overdue-badge";
-    badge.textContent = "Overdue";
-    title.append(" ", badge);
-  }
-  li.append(title);
+  const subtitle = document.createElement("span");
+  subtitle.className = "ui-row-subtitle";
+  subtitle.textContent = reminderRepeatText(reminder) + ". " + reminderDueText(reminder) + ".";
+  text.append(title, subtitle);
 
-  if (showAsset) {
-    const assetLine = document.createElement("p");
-    assetLine.className = "timeline-asset";
-    assetLine.append(makeAssetLink(assetsById.get(reminder.asset_id)));
-    li.append(assetLine);
-  }
+  // The badge says the status in words ("3 days late"), not by colour alone.
+  const badge = document.createElement("span");
+  badge.className = dueBadgeClass(timing);
+  badge.textContent = dueBadgeText({ reminder, timing });
+  row.append(text, badge);
 
-  li.append(makeMeta(reminderDueText(reminder)));
-  if (!showAsset) li.append(makeMeta(reminderRepeatText(reminder)));
-
-  // Mark done on both lists; Delete only on the asset page.
   const actions = document.createElement("div");
-  actions.className = "record-actions";
+  actions.className = "record-actions reminder-actions";
   actions.append(
-    makeButton("Mark done", "btn-secondary", { doneReminderId: reminder.id },
-      "Mark done: " + reminder.title)
+    makeButton("Mark done", "ui-button-secondary", { doneReminderId: reminder.id }, "Mark done: " + reminder.title),
+    makeButton("Delete", "ui-button-danger", { deleteReminderId: reminder.id }, "Delete reminder: " + reminder.title)
   );
-  if (!showAsset) {
-    actions.append(
-      makeButton("Delete", "btn-danger", { deleteReminderId: reminder.id },
-        "Delete reminder: " + reminder.title)
-    );
-  }
-  li.append(actions);
+  li.append(row, actions);
   return li;
 }
 
@@ -1992,11 +2072,11 @@ function buildAssetReminders(asset) {
   const reminders = allReminders
     .filter((reminder) => reminder.asset_id === asset.id)
     .sort((a, b) => reminderTiming(a).sortKey - reminderTiming(b).sortKey);
-  if (reminders.length === 0) return makeMeta("No reminders yet.");
+  if (reminders.length === 0) return makeEmptyCard("No reminders yet.");
 
   const list = document.createElement("ul");
-  list.className = "reminder-list";
-  list.append(...reminders.map((reminder) => buildReminderItem(reminder, false)));
+  list.className = "ui-list";
+  list.append(...reminders.map(buildReminderItem));
   return list;
 }
 
