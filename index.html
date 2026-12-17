@@ -8,7 +8,7 @@
   <!-- Inter, the design system's font (design/README.md) -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Fredoka:wght@700&display=swap">
   <link rel="stylesheet" href="styles.css">
   <!-- Supabase library (loads window.supabase). "defer" runs scripts in order after the page loads. -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
@@ -21,9 +21,11 @@
        Tablets and desktops: the white sidebar on the left. -->
   <div class="app-sidebar">
     <header class="site-header">
+      <!-- Logo: app icon + wordmark. The "o" is a grommet ring.
+           Screen readers hear "Grommet" from the hidden text. -->
       <div class="brand">
         <img class="brand-logo" src="grommy.svg" alt="" width="36" height="36">
-        <h1>Grommet</h1>
+        <h1 class="wordmark" aria-label="Grommet"><span aria-hidden="true">gr<svg class="wordmark-o" viewBox="0 0 100 100" focusable="false"><circle cx="50" cy="50" r="45" fill="#D99A2B" stroke="#1B1B1F" stroke-width="9"/><circle cx="50" cy="50" r="26" fill="#F4CF7A" stroke="#1B1B1F" stroke-width="8"/><circle cx="52" cy="53" r="13" fill="#FFFFFF"/></svg>mmet</span><span class="visually-hidden">Grommet</span></h1>
       </div>
       <p class="tagline">Household maintenance, sorted.</p>
     </header>
@@ -59,26 +61,17 @@
     <p id="loading">Loading…</p>
 
     <!-- Sign-in screen -->
-    <section id="auth-screen" aria-labelledby="auth-heading" hidden>
-      <h2 id="auth-heading" tabindex="-1">Sign in</h2>
-      <form id="auth-form" novalidate>
-        <div class="field">
-          <label for="email">Email</label>
-          <input id="email" name="email" type="email" autocomplete="email" required>
-        </div>
-        <div class="field">
-          <label for="password">Password</label>
-          <input id="password" name="password" type="password" autocomplete="current-password"
-                 minlength="6" required aria-describedby="password-hint">
-          <p id="password-hint" class="hint">At least 6 characters.</p>
-        </div>
-        <div class="actions">
-          <button type="submit" id="sign-in-btn" class="btn btn-primary">Sign in</button>
-          <button type="button" id="sign-up-btn" class="btn btn-secondary">Create account</button>
-        </div>
-      </form>
-      <p class="auth-or" aria-hidden="true">or</p>
-      <button type="button" id="google-btn" class="btn btn-google">
+    <section id="auth-screen" class="auth-screen" aria-labelledby="auth-heading" hidden>
+      <!-- Logo and name -->
+      <!-- Logo: app icon + wordmark (the page's h1 already says "Grommet"
+           to screen readers, so this one is hidden from them) -->
+      <div class="auth-brand" aria-hidden="true">
+        <img class="auth-logo" src="grommy.svg" alt="" width="84" height="84">
+        <span class="wordmark">gr<svg class="wordmark-o" viewBox="0 0 100 100" focusable="false"><circle cx="50" cy="50" r="45" fill="#D99A2B" stroke="#1B1B1F" stroke-width="9"/><circle cx="50" cy="50" r="26" fill="#F4CF7A" stroke="#1B1B1F" stroke-width="8"/><circle cx="52" cy="53" r="13" fill="#FFFFFF"/></svg>mmet</span>
+      </div>
+      <h2 id="auth-heading" class="auth-title" tabindex="-1">Every repair, receipt and reminder in one place</h2>
+
+      <button type="button" id="google-btn" class="ui-button ui-button-google">
         <svg class="google-logo" viewBox="0 0 48 48" width="20" height="20" aria-hidden="true" focusable="false">
           <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
           <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>
@@ -87,6 +80,29 @@
         </svg>
         Continue with Google
       </button>
+      <p class="auth-or" aria-hidden="true">or use your email</p>
+      <form id="auth-form" novalidate>
+        <div class="ui-field">
+          <label for="email">Email</label>
+          <div class="input-with-icon">
+            <svg class="input-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>
+            <input id="email" name="email" type="email" autocomplete="email" required>
+          </div>
+        </div>
+        <div class="ui-field">
+          <label for="password">Password</label>
+          <div class="input-with-icon">
+            <svg class="input-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
+            <input id="password" name="password" type="password" autocomplete="current-password"
+                   minlength="6" required aria-describedby="password-hint">
+          </div>
+          <p id="password-hint" class="ui-hint">At least 6 characters.</p>
+        </div>
+        <div class="actions">
+          <button type="submit" id="sign-in-btn" class="ui-button ui-button-primary">Sign in</button>
+          <button type="button" id="sign-up-btn" class="ui-button ui-button-secondary">Create account</button>
+        </div>
+      </form>
       <!-- role="status" makes screen readers announce messages here -->
       <p id="auth-message" class="message" role="status" aria-live="polite"></p>
     </section>
@@ -167,41 +183,56 @@
       </div>
 
       <!-- ===== Household (opened from the household button, not a tab) ===== -->
-      <div id="household-view" hidden>
-        <!-- Household -->
-        <section class="card" aria-labelledby="household-heading">
-          <h3 id="household-heading" tabindex="-1">Your household</h3>
-          <p id="household-info">Loading household…</p>
+      <div id="household-view" class="household-screen" hidden>
+        <div>
+          <p class="ui-eyebrow">Settings</p>
+          <h2 id="household-heading" class="ui-page-title" tabindex="-1">Household</h2>
+        </div>
 
-          <h4 id="members-heading" tabindex="-1">Members</h4>
-          <ul id="member-list" class="member-list"></ul>
+        <!-- Your household's name and how many people are in it -->
+        <div class="ui-card profile-card">
+          <span id="household-initial" class="ui-tile profile-tile" aria-hidden="true"></span>
+          <p id="household-info" class="profile-text">Loading household…</p>
+        </div>
+
+        <section aria-labelledby="members-heading">
+          <h3 id="members-heading" class="ui-section-title section-title-gap" tabindex="-1">Members</h3>
+          <ul id="member-list" class="ui-list member-list"></ul>
           <p id="member-result" class="message" role="status" aria-live="polite"></p>
-          <button type="button" id="leave-btn" class="btn btn-secondary btn-danger" hidden>Leave household</button>
+          <button type="button" id="leave-btn" class="ui-button ui-button-danger ui-button-block leave-button" hidden>Leave household</button>
+        </section>
 
-          <h4>Invite someone</h4>
-          <p class="hint">Create a code and give it to the person you want to add. It works once and expires in 7 days.</p>
+        <section class="ui-card settings-card" aria-labelledby="invite-heading">
+          <h3 id="invite-heading" class="ui-section-title">Invite someone</h3>
+          <p class="ui-hint">Create a code and give it to the person you want to add. It works once and expires in 7 days.</p>
           <div class="card-actions">
-            <button type="button" id="invite-btn" class="btn btn-secondary">Create invite code</button>
+            <button type="button" id="invite-btn" class="ui-button ui-button-primary">Create invite code</button>
             <!-- Admins only -->
-            <button type="button" id="reset-invites-btn" class="btn btn-secondary" hidden>Reset invite codes</button>
+            <button type="button" id="reset-invites-btn" class="ui-button ui-button-secondary" hidden>Reset invite codes</button>
           </div>
           <p id="invite-result" class="message" role="status" aria-live="polite"></p>
+        </section>
 
-          <h4>Join a household</h4>
+        <section class="ui-card settings-card" aria-labelledby="join-heading">
+          <h3 id="join-heading" class="ui-section-title">Join a household</h3>
           <form id="join-form" novalidate>
-            <div class="field">
+            <div class="ui-field">
               <label for="invite-code">Invite code</label>
               <input id="invite-code" name="invite-code" type="text" required
                      autocomplete="off" autocapitalize="characters" spellcheck="false"
                      minlength="8" maxlength="8" aria-describedby="invite-code-hint">
-              <p id="invite-code-hint" class="hint">8 letters and numbers. You'll leave your current household.</p>
+              <p id="invite-code-hint" class="ui-hint">8 letters and numbers. You'll leave your current household.</p>
             </div>
-            <button type="submit" id="join-btn" class="btn btn-secondary">Join household</button>
+            <button type="submit" id="join-btn" class="ui-button ui-button-secondary">Join household</button>
           </form>
           <p id="join-result" class="message" role="status" aria-live="polite"></p>
         </section>
-        <p class="signed-in-as">Signed in as <strong id="user-email"></strong></p>
-        <button type="button" id="sign-out-btn" class="btn btn-secondary">Sign out</button>
+
+        <section class="ui-card settings-card" aria-labelledby="account-heading">
+          <h3 id="account-heading" class="ui-section-title">Your account</h3>
+          <p class="signed-in-as">Signed in as <strong id="user-email"></strong></p>
+          <button type="button" id="sign-out-btn" class="ui-button ui-button-secondary">Sign out</button>
+        </section>
       </div>
 
       <!-- ===== Asset page (shown when the address ends in #asset/<id>) ===== -->
@@ -248,7 +279,7 @@
           </a>
           <button type="button" id="print-btn" class="ui-button ui-button-primary">Print or save as PDF</button>
         </div>
-        <p class="hint no-print">In the print window, choose "Save as PDF" to keep a copy.</p>
+        <p class="ui-hint no-print">In the print window, choose "Save as PDF" to keep a copy.</p>
 
         <article class="export">
           <header class="export-header">
@@ -266,7 +297,7 @@
         <form id="asset-form" novalidate>
           <h3 id="asset-dialog-heading">Add asset</h3>
 
-          <fieldset class="field">
+          <fieldset class="ui-field">
             <legend>Type</legend>
             <label class="radio"><input type="radio" name="type" value="vehicle" checked> Vehicle</label>
             <label class="radio"><input type="radio" name="type" value="home"> Home system or appliance</label>
@@ -276,19 +307,19 @@
           <!-- Vehicle fields -->
           <fieldset id="fields-vehicle" class="type-fields">
             <legend class="visually-hidden">Vehicle details</legend>
-            <div class="field">
+            <div class="ui-field">
               <label for="vehicle-make">Make</label>
               <input id="vehicle-make" name="make" type="text" required autocomplete="off" placeholder="e.g. Honda">
             </div>
-            <div class="field">
+            <div class="ui-field">
               <label for="vehicle-model">Model</label>
               <input id="vehicle-model" name="model" type="text" required autocomplete="off" placeholder="e.g. Civic">
             </div>
-            <div class="field">
+            <div class="ui-field">
               <label for="vehicle-year">Year</label>
               <input id="vehicle-year" name="year" type="number" inputmode="numeric" required min="1900" step="1">
             </div>
-            <div class="field">
+            <div class="ui-field">
               <label for="vehicle-mileage">Current mileage (km) <span class="optional">optional</span></label>
               <input id="vehicle-mileage" name="mileage_km" type="number" inputmode="numeric" min="0" step="1">
             </div>
@@ -297,19 +328,19 @@
           <!-- Home system or appliance fields -->
           <fieldset id="fields-home" class="type-fields" hidden disabled>
             <legend class="visually-hidden">Home system or appliance details</legend>
-            <div class="field">
+            <div class="ui-field">
               <label for="home-name">Name</label>
               <input id="home-name" name="name" type="text" required autocomplete="off" placeholder="e.g. Furnace">
             </div>
-            <div class="field">
+            <div class="ui-field">
               <label for="home-location">Location <span class="optional">optional</span></label>
               <input id="home-location" name="location" type="text" autocomplete="off" placeholder="e.g. Basement">
             </div>
-            <div class="field">
+            <div class="ui-field">
               <label for="home-brand">Brand <span class="optional">optional</span></label>
               <input id="home-brand" name="brand" type="text" autocomplete="off">
             </div>
-            <div class="field">
+            <div class="ui-field">
               <label for="home-model">Model <span class="optional">optional</span></label>
               <input id="home-model" name="model" type="text" autocomplete="off">
             </div>
@@ -318,11 +349,11 @@
           <!-- Other fields -->
           <fieldset id="fields-other" class="type-fields" hidden disabled>
             <legend class="visually-hidden">Other asset details</legend>
-            <div class="field">
+            <div class="ui-field">
               <label for="other-name">Name</label>
               <input id="other-name" name="name" type="text" required autocomplete="off" placeholder="e.g. Lawn mower">
             </div>
-            <div class="field">
+            <div class="ui-field">
               <label for="other-notes">Notes <span class="optional">optional</span></label>
               <textarea id="other-notes" name="notes" rows="3"></textarea>
             </div>
@@ -331,8 +362,8 @@
           <p id="asset-form-error" class="message error" role="alert"></p>
 
           <div class="actions">
-            <button type="submit" id="save-asset-btn" class="btn btn-primary">Save asset</button>
-            <button type="button" id="cancel-asset-btn" class="btn btn-secondary">Cancel</button>
+            <button type="submit" id="save-asset-btn" class="ui-button ui-button-primary">Save asset</button>
+            <button type="button" id="cancel-asset-btn" class="ui-button ui-button-secondary">Cancel</button>
           </div>
         </form>
       </dialog>
@@ -343,58 +374,58 @@
           <h3 id="record-dialog-heading">Add record</h3>
 
           <!-- Only shown when confirming a receipt -->
-          <p id="receipt-confirm-hint" class="hint" hidden>
+          <p id="receipt-confirm-hint" class="ui-hint" hidden>
             Filled in from your receipt. Check each field, then tap Save.
           </p>
-          <div class="field" id="record-asset-field" hidden>
+          <div class="ui-field" id="record-asset-field" hidden>
             <label for="record-asset">Asset</label>
             <select id="record-asset" name="asset_id" required disabled></select>
           </div>
 
-          <div class="field">
+          <div class="ui-field">
             <label for="record-date">Date</label>
             <input id="record-date" name="done_on" type="date" required>
           </div>
-          <div class="field" id="record-description-field">
+          <div class="ui-field" id="record-description-field">
             <label for="record-description">What was done</label>
             <input id="record-description" name="description" type="text" required
                    autocomplete="off" placeholder="e.g. Oil change">
           </div>
-          <div class="field" id="record-cost-field">
+          <div class="ui-field" id="record-cost-field">
             <label for="record-cost">Cost (CAD) <span class="optional">optional</span></label>
             <input id="record-cost" name="cost" type="number" inputmode="decimal"
                    min="0" step="0.01" placeholder="0.00">
           </div>
-          <div class="field">
+          <div class="ui-field">
             <label for="record-shop">Shop or person <span class="optional">optional</span></label>
             <input id="record-shop" name="shop" type="text" autocomplete="off">
           </div>
           <!-- Only shown for vehicles -->
-          <div class="field" id="record-mileage-field">
+          <div class="ui-field" id="record-mileage-field">
             <label for="record-mileage">Mileage (km) <span class="optional">optional</span></label>
             <input id="record-mileage" name="mileage_km" type="number" inputmode="numeric" min="0" step="1">
           </div>
           <!-- Only shown when confirming a receipt: one row per thing bought -->
-          <fieldset id="line-items-field" class="field" hidden disabled>
+          <fieldset id="line-items-field" class="ui-field" hidden disabled>
             <legend>Line items <span class="optional">optional</span></legend>
             <div class="line-item-headings" aria-hidden="true">
               <span>Item</span><span>Cost (CAD)</span>
             </div>
             <ol id="line-items-list" class="line-item-rows"></ol>
-            <button type="button" id="add-line-item-btn" class="btn btn-secondary btn-small">Add item</button>
+            <button type="button" id="add-line-item-btn" class="ui-button ui-button-secondary ui-button-small">Add item</button>
           </fieldset>
 
           <!-- Only shown when line items go to more than one asset -->
           <div id="split-summary" class="split-summary" hidden>
             <p id="split-summary-heading" aria-live="polite"></p>
             <ul id="split-summary-list"></ul>
-            <p class="hint">Each asset gets its own record with its items and their subtotal.
+            <p class="ui-hint">Each asset gets its own record with its items and their subtotal.
               Tax and other charges aren't split.</p>
-            <p id="split-mileage-note" class="hint" hidden>Mileage isn't saved, because this
+            <p id="split-mileage-note" class="ui-hint" hidden>Mileage isn't saved, because this
               receipt covers more than one vehicle.</p>
           </div>
 
-          <div class="field">
+          <div class="ui-field">
             <label for="record-notes">Notes <span class="optional">optional</span></label>
             <textarea id="record-notes" name="notes" rows="4"></textarea>
           </div>
@@ -402,8 +433,8 @@
           <p id="record-form-error" class="message error" role="alert"></p>
 
           <div class="actions">
-            <button type="submit" id="save-record-btn" class="btn btn-primary">Save record</button>
-            <button type="button" id="cancel-record-btn" class="btn btn-secondary">Cancel</button>
+            <button type="submit" id="save-record-btn" class="ui-button ui-button-primary">Save record</button>
+            <button type="button" id="cancel-record-btn" class="ui-button ui-button-secondary">Cancel</button>
           </div>
         </form>
       </dialog>
@@ -413,34 +444,34 @@
         <form id="reminder-form" novalidate>
           <h3 id="reminder-dialog-heading">Add reminder</h3>
 
-          <div class="field">
+          <div class="ui-field">
             <label for="reminder-title">What needs doing</label>
             <input id="reminder-title" name="title" type="text" required
                    autocomplete="off" placeholder="e.g. Oil change">
           </div>
 
-          <fieldset class="field">
+          <fieldset class="ui-field">
             <legend>Repeat every</legend>
-            <p class="hint" id="reminder-repeat-hint">Fill in months, km or both. It's due at whichever comes first.</p>
-            <div class="field">
+            <p class="ui-hint" id="reminder-repeat-hint">Fill in months, km or both. It's due at whichever comes first.</p>
+            <div class="ui-field">
               <label for="reminder-months">Months</label>
               <input id="reminder-months" name="every_months" type="number" inputmode="numeric"
                      min="1" max="120" step="1" aria-describedby="reminder-repeat-hint">
             </div>
             <!-- Only shown for vehicles -->
-            <div class="field" id="reminder-km-field">
+            <div class="ui-field" id="reminder-km-field">
               <label for="reminder-km">Kilometres</label>
               <input id="reminder-km" name="every_km" type="number" inputmode="numeric"
                      min="1" step="1" aria-describedby="reminder-repeat-hint">
             </div>
           </fieldset>
 
-          <div class="field">
+          <div class="ui-field">
             <label for="reminder-last-done">Last done</label>
             <input id="reminder-last-done" name="last_done_on" type="date" required>
           </div>
           <!-- Only shown for vehicles -->
-          <div class="field" id="reminder-last-km-field">
+          <div class="ui-field" id="reminder-last-km-field">
             <label for="reminder-last-km">Mileage when last done (km)</label>
             <input id="reminder-last-km" name="last_done_km" type="number" inputmode="numeric" min="0" step="1">
           </div>
@@ -448,24 +479,58 @@
           <p id="reminder-form-error" class="message error" role="alert"></p>
 
           <div class="actions">
-            <button type="submit" id="save-reminder-btn" class="btn btn-primary">Save reminder</button>
-            <button type="button" id="cancel-reminder-btn" class="btn btn-secondary">Cancel</button>
+            <button type="submit" id="save-reminder-btn" class="ui-button ui-button-primary">Save reminder</button>
+            <button type="button" id="cancel-reminder-btn" class="ui-button ui-button-secondary">Cancel</button>
           </div>
         </form>
+      </dialog>
+
+      <!-- Welcome / What's new: the onboarding carousel (a pop-up dialog).
+           Opens after sign-in the first time, and again when a slide is
+           added for a new feature. data-version says which release added
+           each slide; see showWelcomeIfNew() in app.js. -->
+      <dialog id="welcome-dialog" class="welcome-dialog" aria-labelledby="welcome-heading">
+        <h2 id="welcome-heading" class="welcome-heading">Welcome to Grommet</h2>
+        <!-- Swipe, scroll, or use the dots. It never moves by itself. -->
+        <section class="carousel" aria-roledescription="carousel" aria-label="How Grommet works">
+          <ul id="carousel-track" class="carousel-track" tabindex="0" aria-label="Slides (scroll sideways)">
+            <li class="carousel-slide" data-version="1" aria-roledescription="slide">
+              <img src="images/onboarding-scan.svg" alt="" width="120" height="120">
+              <h3>Snap a receipt</h3>
+              <p>Take a photo or upload a PDF. Grommet reads it and fills in the details for you to check.</p>
+            </li>
+            <li class="carousel-slide" data-version="1" aria-roledescription="slide">
+              <img src="images/onboarding-things.svg" alt="" width="120" height="120">
+              <h3>Every thing in one place</h3>
+              <p>Your car, furnace and appliances each keep their own history, receipts included.</p>
+            </li>
+            <li class="carousel-slide" data-version="1" aria-roledescription="slide">
+              <img src="images/onboarding-remind.svg" alt="" width="120" height="120">
+              <h3>Reminded before it's due</h3>
+              <p>Grommet tells you when the oil change or furnace filter is coming up.</p>
+            </li>
+          </ul>
+          <!-- One dot per slide, added by app.js -->
+          <div id="carousel-dots" class="carousel-dots"></div>
+        </section>
+        <div class="actions">
+          <button type="button" id="welcome-next-btn" class="ui-button ui-button-primary">Next</button>
+          <button type="button" id="welcome-skip-btn" class="ui-button ui-button-secondary">Skip</button>
+        </div>
       </dialog>
 
       <!-- Seasonal starter tasks (a pop-up dialog) -->
       <dialog id="starter-dialog" aria-labelledby="starter-dialog-heading">
         <form id="starter-form" novalidate>
           <h3 id="starter-dialog-heading">Seasonal starter tasks</h3>
-          <p class="hint">Pick an asset for each task you want. Tasks left on "Don't add" are skipped.</p>
+          <p class="ui-hint">Pick an asset for each task you want. Tasks left on "Don't add" are skipped.</p>
           <ul id="starter-list" class="starter-list"></ul>
 
           <p id="starter-form-error" class="message error" role="alert"></p>
 
           <div class="actions">
-            <button type="submit" id="save-starter-btn" class="btn btn-primary">Add tasks</button>
-            <button type="button" id="cancel-starter-btn" class="btn btn-secondary">Cancel</button>
+            <button type="submit" id="save-starter-btn" class="ui-button ui-button-primary">Add tasks</button>
+            <button type="button" id="cancel-starter-btn" class="ui-button ui-button-secondary">Cancel</button>
           </div>
         </form>
       </dialog>

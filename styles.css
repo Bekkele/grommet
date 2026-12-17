@@ -545,7 +545,7 @@ select {
 
 .line-item-description { grid-area: desc; }
 .line-item-cost        { grid-area: cost; }
-.line-item-row .btn    { grid-area: remove; }
+.line-item-row .ui-button { grid-area: remove; }
 .line-item-asset       { grid-area: asset; }
 
 @media (min-width: 30rem) {
@@ -1293,10 +1293,26 @@ textarea.ui-input {
   height: 36px;
 }
 
-.site-header .brand h1 {
-  font-size: 20px;
-  font-weight: 800;
-  color: var(--color-text);
+/* ---------- Wordmark: "gr◎mmet" in Fredoka, with a grommet ring for the "o" ---------- */
+.wordmark {
+  display: inline-flex;
+  align-items: baseline;
+  margin: 0;
+  font-family: Fredoka, var(--font);
+  font-weight: 700;
+  font-size: 26px;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  color: #1B1B1F;
+  white-space: nowrap;
+}
+
+.wordmark-o {
+  width: 0.56em;
+  height: 0.56em;
+  margin: 0 0.015em;
+  position: relative;
+  top: 0.02em;
 }
 
 .tagline {
@@ -1713,4 +1729,490 @@ body.exporting .ui-tabbar {
 
 .ui-thing-grid .ui-thing-card {
   flex: 1;
+}
+
+
+/* ==========================================================
+   App screens in the new style (R4: forms, dialogs, sign-in, Household)
+   ========================================================== */
+
+/* ---------- Form fields everywhere ---------- */
+/* Labels: small, extra bold and grey, as in the design. */
+.ui-page label,
+.ui-page legend {
+  margin: 0;
+  font-size: var(--text-small);
+  font-weight: 800;
+  color: var(--color-text-secondary);
+}
+
+/* Boxes: white, no border, rounded, bold text. A thin grey edge keeps
+   them visible on white cards too (and for people who need the outline). */
+.ui-page input:not([type="radio"]):not([type="checkbox"]),
+.ui-page select,
+.ui-page textarea {
+  width: 100%;
+  min-height: var(--touch-target);
+  padding: 10px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-nav);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: 700 16px var(--font);      /* 16px stops iPhones zooming in on tap */
+}
+
+.ui-page textarea {
+  font-weight: 400;
+}
+
+.ui-page input::placeholder,
+.ui-page textarea::placeholder {
+  font-weight: 400;
+  color: var(--color-text-secondary);
+}
+
+.ui-page [aria-invalid="true"] {
+  border-color: var(--color-danger);
+}
+
+.ui-page .optional {
+  font-weight: 600;
+  font-size: var(--text-small);
+  color: var(--color-text-secondary);
+}
+
+/* Radio choices (asset type) as one white grouped box */
+.ui-page fieldset.ui-field:has(> .radio) {
+  gap: 0;
+}
+
+.ui-page .radio {
+  gap: 12px;
+  min-height: var(--touch-target);
+  padding: 0 14px;
+  background: var(--color-surface);
+  font-size: var(--text-list-title);
+  font-weight: 700;
+  color: var(--color-text);
+}
+
+.ui-page legend + .radio {
+  margin-top: 6px;
+  border-radius: var(--radius-card) var(--radius-card) 0 0;
+}
+
+.ui-page .radio:last-child {
+  border-radius: 0 0 var(--radius-card) var(--radius-card);
+}
+
+.ui-page .radio + .radio {
+  border-top: 1px solid var(--color-separator);
+}
+
+.ui-page .radio input {
+  accent-color: var(--color-accent);
+}
+
+/* Buttons at the end of a form: stacked on phones, side by side on wider screens */
+.ui-page .actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ui-page .actions .ui-button {
+  min-height: 50px;
+  font-size: 17px;
+}
+
+@media (min-width: 48rem) {
+  .ui-page .actions {
+    flex-direction: row-reverse;     /* main button on the right */
+    justify-content: flex-start;
+  }
+}
+
+/* Messages: rounded boxes, still blue for info and red for errors */
+.ui-page .message {
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: var(--radius-card);
+  font-size: var(--text-body);
+}
+
+/* ---------- Pop-up forms (dialogs) ---------- */
+/* Phones: the whole screen, like the design's "Check the details".
+   Wider screens: a grey panel in the middle. */
+.ui-page dialog {
+  width: 100%;
+  max-width: 100%;
+  height: 100%;
+  max-height: 100%;
+  margin: 0;
+  padding: 24px 20px calc(24px + env(safe-area-inset-bottom));
+  border: none;
+  border-radius: 0;
+  background: var(--color-bg);
+  color: var(--color-text);
+}
+
+.ui-page dialog h3 {
+  margin: 0 0 16px;
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.ui-page dialog .ui-hint + .ui-field,
+.ui-page dialog h3 + .ui-hint {
+  margin-top: 0;
+}
+
+@media (min-width: 48rem) {
+  .ui-page dialog {
+    width: min(100% - 4rem, 34rem);
+    height: auto;
+    max-height: calc(100% - 4rem);
+    margin: auto;
+    padding: 28px;
+    border-radius: 16px;
+  }
+}
+
+/* "Filled in from your receipt…" as a white card with Grommy */
+#receipt-confirm-hint:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+  padding: 12px 14px;
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: var(--text-body);
+}
+
+#receipt-confirm-hint::before {
+  content: "";
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  background: url("grommy.svg") center / contain no-repeat;
+}
+
+/* Line items and the split summary sit on white cards */
+.ui-page .line-item-rows,
+.ui-page .split-summary {
+  padding: 12px 14px;
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+}
+
+.ui-page .line-item-rows:empty {
+  display: none;
+}
+
+.ui-page .line-item-row + .line-item-row {
+  border-top-color: var(--color-separator);
+}
+
+/* Starter tasks: one white grouped list */
+.ui-page .starter-list {
+  padding: 2px 16px;
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+}
+
+.ui-page .starter-task {
+  padding: 12px 0;
+  border-bottom: none;
+}
+
+.ui-page .starter-task + .starter-task {
+  border-top: 1px solid var(--color-separator);
+}
+
+.ui-page .starter-task label {
+  font-size: var(--text-list-title);
+  color: var(--color-text);
+}
+
+/* ---------- Sign-in ---------- */
+/* The big logo and name replace the small header logo here.
+   The header stays for screen readers (it holds the page's h1).
+   :has() means "the page, while the sign-in screen is showing". */
+body:has(#auth-screen:not([hidden])) .site-header {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+
+.auth-screen {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-width: 26rem;
+  margin: 0 auto;
+  padding-top: 16px;
+}
+
+.auth-brand {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+}
+
+.auth-logo {
+  border-radius: 20px;
+}
+
+.auth-brand .wordmark {
+  font-size: 48px;
+}
+
+.auth-title {
+  margin: 4px 0 8px;
+  font-size: var(--text-section-title);
+  font-weight: 400;
+  line-height: 1.15;
+  text-align: center;
+}
+
+/* ---------- Welcome / What's new pop-up ---------- */
+.welcome-dialog[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.welcome-heading {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 800;
+  text-align: center;
+}
+
+/* ---------- Onboarding carousel ---------- */
+/* A row of slides that snaps to one at a time when you swipe. */
+.carousel-track {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;           /* the dots show where you are instead */
+  border-radius: var(--radius-card);
+}
+
+.carousel-track::-webkit-scrollbar {
+  display: none;
+}
+
+.carousel-slide {
+  flex: 0 0 100%;
+  scroll-snap-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 16px 20px;
+  text-align: center;
+  background: var(--color-surface);
+  border-radius: var(--radius-card);
+}
+
+.carousel-slide img {
+  margin-bottom: 6px;
+  border-radius: 28px;
+}
+
+.carousel-slide h3 {
+  margin: 0;
+  font-size: var(--text-section-title);
+  font-weight: 800;
+}
+
+.carousel-slide p {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.45;
+  color: var(--color-text-secondary);
+}
+
+/* Dots: each is a real button with a 44px tap area around a small dot. */
+.carousel-dots {
+  display: flex;
+  justify-content: center;
+}
+
+.carousel-dot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: var(--touch-target);
+  padding: 0;
+  border: none;
+  background: none;
+  cursor: pointer;
+}
+
+.carousel-dot::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-pill);
+  background: #B9B4B2;
+}
+
+.carousel-dot[aria-current="true"]::before {
+  width: 22px;
+  background: var(--color-accent);
+}
+
+/* ---------- Fields with an icon inside ---------- */
+.input-with-icon {
+  position: relative;
+}
+
+.input-icon {
+  position: absolute;
+  top: 50%;
+  left: 12px;
+  transform: translateY(-50%);
+  color: var(--color-text-secondary);
+  pointer-events: none;            /* taps go through to the box */
+}
+
+.ui-page .input-with-icon input {
+  padding-left: 42px;
+}
+
+/* Google's own style: white button, grey border, dark text */
+.ui-button-google {
+  width: 100%;
+  min-height: 50px;
+  gap: 12px;
+  background: #FFFFFF;
+  color: #1F1F1F;
+  border-color: #747775;
+  font-size: 16px;
+}
+
+.ui-button-google:hover {
+  background: #F2F2F2;
+}
+
+.auth-screen .auth-or {
+  margin: 4px 0;
+  font-size: var(--text-secondary);
+  font-weight: 700;
+  color: var(--color-text-secondary);
+}
+
+.auth-screen .auth-or::before,
+.auth-screen .auth-or::after {
+  border-top-color: var(--color-border);
+}
+
+/* ---------- Household ---------- */
+.household-screen {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+/* Household name card, like the design's Account card */
+.profile-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+}
+
+.profile-tile {
+  width: 52px;
+  height: 52px;
+  font-size: 22px;
+  font-weight: 800;
+  background: var(--color-tile-orange);
+}
+
+.profile-text {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  min-width: 0;
+}
+
+.profile-name {
+  font-size: var(--text-section-title);
+  font-weight: 800;
+}
+
+.household-screen .member-list {
+  margin: 0;
+}
+
+.household-screen .member-list li {
+  padding: 0;
+  border-bottom: none;
+}
+
+.household-screen .member-result,
+.household-screen #member-result:not(:empty) {
+  margin-top: 8px;
+}
+
+.leave-button {
+  margin-top: 12px;
+}
+
+/* White cards with a heading, a hint and a button or two */
+.settings-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+}
+
+.settings-card .card-actions {
+  margin: 0;
+}
+
+.settings-card .ui-field {
+  margin-bottom: 12px;
+}
+
+.settings-card .signed-in-as {
+  margin: 0;
+  font-size: var(--text-body);
+  color: var(--color-text-secondary);
+}
+
+/* Inputs on white cards get the grey page colour, so the box still shows */
+.settings-card input:not([type="radio"]):not([type="checkbox"]) {
+  background: var(--color-bg);
+}
+
+@media (min-width: 64rem) {
+  .household-screen {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .household-screen > div:first-child,
+  .household-screen > .profile-card {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Phones: buttons at the bottom of the screen */
+.welcome-dialog .actions {
+  margin-top: auto;
 }

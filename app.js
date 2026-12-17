@@ -197,6 +197,9 @@ googleBtn.addEventListener("click", async () => {
     provider: "google",
     options: {
       redirectTo: window.location.origin + window.location.pathname,
+      // Always show Google's account picker, even if the phone is
+      // signed in to just one account, so you can choose (or add) one.
+      queryParams: { prompt: "select_account" },
     },
   });
 
@@ -206,6 +209,99 @@ googleBtn.addEventListener("click", async () => {
     showMessage("Couldn't open Google sign-in: " + error.message, true);
   }
 });
+
+// ---------- Welcome / What's new (onboarding carousel) ----------
+// Shown after sign-in when there are slides this account hasn't seen:
+// all of them the first time, then only slides for new features.
+//
+// To announce a new feature: add a slide in index.html with the next
+// data-version (e.g. "2") and change WELCOME_VERSION to match.
+// We remember the highest version each person has seen in their
+// Supabase account (user_metadata), so it follows them to every device.
+const WELCOME_VERSION = 1;
+
+const welcomeDialog = document.getElementById("welcome-dialog");
+const carouselTrack = document.getElementById("carousel-track");
+const carouselDotsBox = document.getElementById("carousel-dots");
+const welcomeNextBtn = document.getElementById("welcome-next-btn");
+
+// The slides showing right now (the others are hidden).
+function visibleSlides() {
+  return [...carouselTrack.children].filter((slide) => !slide.hidden);
+}
+
+// Which slide is in view, counting from 0.
+function currentSlideIndex() {
+  return Math.round(carouselTrack.scrollLeft / carouselTrack.clientWidth);
+}
+
+function goToSlide(index) {
+  const slide = visibleSlides()[index];
+  // Glide to it, unless the person has asked their device for less motion.
+  const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  carouselTrack.scrollTo({ left: slide.offsetLeft - carouselTrack.offsetLeft, behavior: reduceMotion ? "auto" : "smooth" });
+}
+
+// Light up the dot for the slide in view, and turn Next into "Get started"
+// (or "Done") on the last slide.
+function updateCarousel() {
+  const index = currentSlideIndex();
+  const dots = carouselDotsBox.children;
+  for (let i = 0; i < dots.length; i++) {
+    if (i === index) dots[i].setAttribute("aria-current", "true");
+    else dots[i].removeAttribute("aria-current");
+  }
+  const isLast = index === dots.length - 1;
+  welcomeNextBtn.textContent = isLast ? welcomeDialog.dataset.doneLabel : "Next";
+}
+
+carouselTrack.addEventListener("scroll", updateCarousel);
+
+welcomeNextBtn.addEventListener("click", () => {
+  const index = currentSlideIndex();
+  if (index >= visibleSlides().length - 1) welcomeDialog.close();
+  else goToSlide(index + 1);
+});
+document.getElementById("welcome-skip-btn").addEventListener("click", () => welcomeDialog.close());
+
+// However it closes (Get started, Skip or Esc), remember it was seen.
+welcomeDialog.addEventListener("close", async () => {
+  const { error } = await db.auth.updateUser({ data: { welcome_seen: WELCOME_VERSION } });
+  if (error) console.error("Couldn't save that the welcome was seen:", error.message);
+});
+
+// Called after sign-in. Opens the dialog if there's anything new to show.
+function showWelcomeIfNew(user) {
+  const seen = (user.user_metadata || {}).welcome_seen || 0;
+  if (seen >= WELCOME_VERSION) return;
+
+  // Only slides newer than what this person has already seen.
+  const slides = [...carouselTrack.children];
+  for (const slide of slides) slide.hidden = Number(slide.dataset.version) <= seen;
+  const shown = visibleSlides();
+
+  // First time: a welcome. Later: what's new.
+  document.getElementById("welcome-heading").textContent = seen === 0 ? "Welcome to Grommet" : "What's new";
+  welcomeDialog.dataset.doneLabel = seen === 0 ? "Get started" : "Done";
+
+  // Number the slides ("1 of 3") and make one dot button for each.
+  const dots = shown.map((slide, i) => {
+    slide.setAttribute("aria-label", i + 1 + " of " + shown.length);
+    const dot = document.createElement("button");
+    dot.type = "button";
+    dot.className = "carousel-dot";
+    dot.setAttribute("aria-label", "Slide " + (i + 1) + ": " + slide.querySelector("h3").textContent);
+    dot.addEventListener("click", () => goToSlide(i));
+    return dot;
+  });
+  carouselDotsBox.replaceChildren(...dots);
+  // With just one slide there's nothing to swipe, so no dots.
+  carouselDotsBox.hidden = shown.length < 2;
+
+  welcomeDialog.showModal();
+  carouselTrack.scrollLeft = 0;
+  updateCarousel();
+}
 
 // ---------- Sign out ----------
 signOutBtn.addEventListener("click", async () => {
@@ -249,9 +345,21 @@ async function loadHousehold() {
 
   const count = members.length;
   const people = count === 1 ? "1 member" : count + " members";
-  householdInfo.textContent = household.name + " · " + people;
+  const me = members.find((member) => member.is_me);
+  const myRole = me && me.role === "admin" ? "You're an admin" : "You're a member";
+  // Name in bold on top, then e.g. "4 members · You're an admin"
+  const name = document.createElement("strong");
+  name.className = "profile-name";
+  name.textContent = household.name;
+  const detail = document.createElement("span");
+  detail.className = "ui-secondary";
+  detail.textContent = people + " · " + myRole;
+  householdInfo.replaceChildren(name, detail);
+
+  const initial = household.name.charAt(0).toUpperCase();
+  document.getElementById("household-initial").textContent = initial;
   document.getElementById("household-pill-name").textContent = household.name;
-  document.getElementById("household-pill-initial").textContent = household.name.charAt(0).toUpperCase();
+  document.getElementById("household-pill-initial").textContent = initial;
   renderMembers(members);
 }
 
@@ -266,25 +374,29 @@ function renderMembers(members) {
   for (const member of members) {
     const item = document.createElement("li");
 
+    const row = document.createElement("div");
+    row.className = "ui-row";
+    const text = document.createElement("div");
+    text.className = "ui-row-text";
     const email = document.createElement("span");
-    email.className = "member-email";
+    email.className = "ui-row-title member-email";
     email.textContent = member.email + (member.is_me ? " (you)" : "");
-
-    const role = document.createElement("p");
-    role.className = "member-role";
+    const role = document.createElement("span");
+    role.className = "ui-row-subtitle";
     role.textContent = member.role === "admin" ? "Admin" : "Member";
-
-    item.append(email, role);
+    text.append(email, role);
+    row.append(text);
+    item.append(row);
 
     if (iAmAdmin && !member.is_me) {
       const actions = document.createElement("div");
-      actions.className = "record-actions";
+      actions.className = "record-actions reminder-actions";
 
       if (member.role !== "admin") {
         actions.append(memberButton("Make admin", "make-admin", member));
       }
       const removeBtn = memberButton("Remove", "remove", member);
-      removeBtn.classList.add("btn-danger");
+      removeBtn.classList.replace("ui-button-secondary", "ui-button-danger");
       actions.append(removeBtn);
 
       item.append(actions);
@@ -302,7 +414,7 @@ function renderMembers(members) {
 function memberButton(label, action, member) {
   const button = document.createElement("button");
   button.type = "button";
-  button.className = "btn btn-secondary btn-small";
+  button.className = "ui-button ui-button-secondary ui-button-small";
   button.textContent = label;
   // Screen readers hear "Remove pat@example.com", not just "Remove".
   button.setAttribute("aria-label", label + " " + member.email);
@@ -1298,7 +1410,7 @@ function addLineItemRow(description = "", cost = null) {
 
   const removeBtn = document.createElement("button");
   removeBtn.type = "button";
-  removeBtn.className = "btn btn-secondary btn-small";
+  removeBtn.className = "ui-button ui-button-secondary ui-button-small";
   removeBtn.textContent = "Remove";
   removeBtn.addEventListener("click", () => {
     // Move focus somewhere sensible before the row disappears.
@@ -2571,6 +2683,7 @@ db.auth.onAuthStateChange((event, session) => {
     setTimeout(async () => {
       await loadHousehold();
       loadAssets();
+      showWelcomeIfNew(session.user);
     }, 0);
   }
 });
