@@ -9,10 +9,13 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Fredoka:wght@700&display=swap">
-  <link rel="stylesheet" href="styles.css">
+  <!-- "?v=" makes browsers fetch a fresh copy after each release, instead of
+       a cached old one (GitHub Pages lets them keep files for 10 minutes).
+       Change the number on both lines whenever styles.css or app.js changes. -->
+  <link rel="stylesheet" href="styles.css?v=6">
   <!-- Supabase library (loads window.supabase). "defer" runs scripts in order after the page loads. -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
-  <script src="app.js" defer></script>
+  <script src="app.js?v=6" defer></script>
 </head>
 <body class="ui-page">
   <a class="skip-link" href="#main">Skip to main content</a>
@@ -25,7 +28,7 @@
            Screen readers hear "Grommet" from the hidden text. -->
       <div class="brand">
         <img class="brand-logo" src="grommy.svg" alt="" width="36" height="36">
-        <h1 class="wordmark" aria-label="Grommet"><span aria-hidden="true">gr<svg class="wordmark-o" viewBox="0 0 100 100" focusable="false"><circle cx="50" cy="50" r="45" fill="#D99A2B" stroke="#1B1B1F" stroke-width="9"/><circle cx="50" cy="50" r="26" fill="#F4CF7A" stroke="#1B1B1F" stroke-width="8"/><circle cx="52" cy="53" r="13" fill="#FFFFFF"/></svg>mmet</span><span class="visually-hidden">Grommet</span></h1>
+        <h1 class="wordmark" aria-label="Grommet"><span aria-hidden="true">gr<svg class="wordmark-o" viewBox="0 0 100 100" width="0.56em" height="0.56em" focusable="false"><circle cx="50" cy="50" r="45" fill="#D99A2B" stroke="#1B1B1F" stroke-width="9"/><circle cx="50" cy="50" r="26" fill="#F4CF7A" stroke="#1B1B1F" stroke-width="8"/><circle cx="52" cy="53" r="13" fill="#FFFFFF"/></svg>mmet</span><span class="visually-hidden">Grommet</span></h1>
       </div>
       <p class="tagline">Household maintenance, sorted.</p>
     </header>
@@ -67,7 +70,7 @@
            to screen readers, so this one is hidden from them) -->
       <div class="auth-brand" aria-hidden="true">
         <img class="auth-logo" src="grommy.svg" alt="" width="84" height="84">
-        <span class="wordmark">gr<svg class="wordmark-o" viewBox="0 0 100 100" focusable="false"><circle cx="50" cy="50" r="45" fill="#D99A2B" stroke="#1B1B1F" stroke-width="9"/><circle cx="50" cy="50" r="26" fill="#F4CF7A" stroke="#1B1B1F" stroke-width="8"/><circle cx="52" cy="53" r="13" fill="#FFFFFF"/></svg>mmet</span>
+        <span class="wordmark">gr<svg class="wordmark-o" viewBox="0 0 100 100" width="0.56em" height="0.56em" focusable="false"><circle cx="50" cy="50" r="45" fill="#D99A2B" stroke="#1B1B1F" stroke-width="9"/><circle cx="50" cy="50" r="26" fill="#F4CF7A" stroke="#1B1B1F" stroke-width="8"/><circle cx="52" cy="53" r="13" fill="#FFFFFF"/></svg>mmet</span>
       </div>
       <h2 id="auth-heading" class="auth-title" tabindex="-1">Every repair, receipt and reminder in one place</h2>
 
