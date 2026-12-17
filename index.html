@@ -23,10 +23,10 @@
   <!-- Name and icons for "Add to Home Screen" / installing as an app.
        The big icons are square: phones round the corners themselves. -->
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="styles.css?v=8">
+  <link rel="stylesheet" href="styles.css?v=9">
   <!-- Supabase library (loads window.supabase). "defer" runs scripts in order after the page loads. -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
-  <script src="app.js?v=8" defer></script>
+  <script src="app.js?v=9" defer></script>
 </head>
 <body class="ui-page">
   <a class="skip-link" href="#main">Skip to main content</a>
@@ -419,7 +419,7 @@
             <label for="record-mileage">Mileage (km) <span class="optional">optional</span></label>
             <input id="record-mileage" name="mileage_km" type="number" inputmode="numeric" min="0" step="1">
           </div>
-          <!-- Only shown when confirming a receipt: one row per thing bought -->
+          <!-- Shown when confirming a receipt or editing a record: one row per thing bought -->
           <fieldset id="line-items-field" class="ui-field" hidden disabled>
             <legend>Line items <span class="optional">optional</span></legend>
             <div class="line-item-headings" aria-hidden="true">

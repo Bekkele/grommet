@@ -531,6 +531,7 @@ select {
   grid-template-columns: 1fr auto;
   grid-template-areas:
     "desc desc"
+    "code code"
     "cost remove"
     "asset asset";
   gap: 0.5rem;
@@ -544,6 +545,7 @@ select {
 }
 
 .line-item-description { grid-area: desc; }
+.line-item-code        { grid-area: code; }
 .line-item-cost        { grid-area: cost; }
 .line-item-row .ui-button { grid-area: remove; }
 .line-item-asset       { grid-area: asset; }
@@ -555,6 +557,7 @@ select {
     grid-template-columns: 1fr 7rem auto;
     grid-template-areas:
       "desc cost remove"
+      "code code code"
       "asset asset asset";
     gap: 0.5rem;
   }
@@ -605,6 +608,13 @@ select {
   display: flex;
   justify-content: space-between;
   gap: var(--space-1);
+}
+
+/* A line item's part number, under its name */
+.line-item-code-text {
+  display: block;
+  font-size: var(--text-secondary);
+  color: var(--color-text-secondary);
 }
 
 /* ---------- Reminders ---------- */

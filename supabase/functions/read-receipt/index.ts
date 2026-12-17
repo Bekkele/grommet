@@ -10,7 +10,7 @@
 //   3. sends it to Gemini with the secret GEMINI_API_KEY,
 //   4. saves Gemini's token counts to the usage_log table,
 //   5. returns what Gemini read, as JSON:
-//      { title, vendor, date, total, mileage_km, line_items: [{ description, cost }] }
+//      { title, vendor, date, total, mileage_km, line_items: [{ description, item_code, cost }] }
 //
 // The Gemini key is a Supabase secret. It never appears in this
 // file or in the browser.
@@ -51,7 +51,13 @@ Return only what is printed on the receipt. If something isn't shown, use null.
 - mileage_km: the vehicle odometer reading if shown, as a whole number of kilometres.
   If it is shown in miles, convert to kilometres. Otherwise null.
 - line_items: each item or service bought, with its cost as a number.
-  Don't include subtotal, tax, discount, total or payment lines.`;
+  Don't include subtotal, tax, discount, total or payment lines.
+  - description: the product or service name only, as printed, without any
+    part number, SKU, UPC, barcode or other code.
+  - item_code: the part number, SKU, UPC or barcode printed with that item,
+    exactly as printed. null if there isn't one.
+  Example: "15208AA21A ELEM CP-OIL FLTR" → description "ELEM CP-OIL FLTR",
+  item_code "15208AA21A".`;
 
 // The exact shape of the answer. Gemini must reply in this format.
 const RECEIPT_SCHEMA = {
@@ -68,9 +74,10 @@ const RECEIPT_SCHEMA = {
         type: "OBJECT",
         properties: {
           description: { type: "STRING" },
+          item_code: { type: "STRING", nullable: true },
           cost: { type: "NUMBER", nullable: true },
         },
-        required: ["description", "cost"],
+        required: ["description", "item_code", "cost"],
       },
     },
   },

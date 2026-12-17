@@ -673,6 +673,13 @@ function buildRecordRow(record, showAsset) {
       const itemLi = document.createElement("li");
       const name = document.createElement("span");
       name.textContent = item.description;
+      // The part number, if any, in small grey text under the name.
+      if (item.item_code) {
+        const code = document.createElement("span");
+        code.className = "line-item-code-text";
+        code.textContent = item.item_code;
+        name.append(code);
+      }
       itemLi.append(name);
       if (item.cost !== null) {
         const cost = document.createElement("span");
@@ -1288,10 +1295,19 @@ function setReceiptMode(on) {
   receiptConfirmHint.hidden = !on;
   recordAssetField.hidden = !on;
   recordAssetSelect.disabled = !on;
+  showLineItems(on, on);
+  setSplitView(false, false);
+}
+
+// Show or hide the line item rows, starting empty.
+// canSplit: whether each row gets an asset dropdown (only for a new receipt;
+// editing a saved record keeps its items on that record).
+let lineItemsCanSplit = false;
+function showLineItems(on, canSplit) {
   lineItemsField.hidden = !on;
   lineItemsField.disabled = !on;
+  lineItemsCanSplit = canSplit;
   lineItemsList.replaceChildren();
-  setSplitView(false, false);
 }
 
 // When a receipt is split across assets, "What was done" and "Cost" come
@@ -1314,7 +1330,7 @@ function itemAssetId(row) {
 }
 
 // Group the line items by asset, keeping receipt order inside each group.
-// Returns [{ assetId, items: [{ description, cost, position }] }].
+// Returns [{ assetId, items: [{ description, item_code, cost, position }] }].
 function groupLineItems() {
   const groups = new Map();
   for (const row of lineItemsList.children) {
@@ -1371,7 +1387,7 @@ function updateSplit() {
 }
 
 
-// ---------- Line item rows (confirm screen only) ----------
+// ---------- Line item rows (receipt confirm screen and Edit record) ----------
 
 // A short name made from line items, for when the AI gave no title, or for
 // each part of a split receipt. Short lists are joined ("Oil change, Oil
@@ -1386,8 +1402,8 @@ function shortTitle(items) {
   return names.length > 1 ? first + " and " + (names.length - 1) + " more" : first;
 }
 
-// Add one editable row: item description, cost and a Remove button.
-function addLineItemRow(description = "", cost = null) {
+// Add one editable row: item description, part number, cost and a Remove button.
+function addLineItemRow(description = "", cost = null, itemCode = null) {
   const row = document.createElement("li");
   row.className = "line-item-row";
 
@@ -1400,6 +1416,17 @@ function addLineItemRow(description = "", cost = null) {
   descInput.autocomplete = "off";
   descInput.className = "line-item-description";
   descInput.value = description;
+
+  // The part number, SKU or barcode, kept apart from the name. Optional.
+  const codeLabel = document.createElement("label");
+  codeLabel.className = "visually-hidden";
+  const codeInput = document.createElement("input");
+  codeInput.type = "text";
+  codeInput.autocomplete = "off";
+  codeInput.maxLength = 100;
+  codeInput.className = "line-item-code";
+  codeInput.placeholder = "Part or item number (optional)";
+  codeInput.value = itemCode ?? "";
 
   const costLabel = document.createElement("label");
   costLabel.className = "visually-hidden";
@@ -1423,6 +1450,10 @@ function addLineItemRow(description = "", cost = null) {
     assetSelect.append(new Option(assetTitle(asset), asset.id));
   }
   assetSelect.addEventListener("change", updateSplit);
+  // Only a new receipt can be split, so hide the dropdown when editing.
+  assetLabel.hidden = !lineItemsCanSplit;
+  assetSelect.hidden = !lineItemsCanSplit;
+  assetSelect.disabled = !lineItemsCanSplit;
 
   const removeBtn = document.createElement("button");
   removeBtn.type = "button";
@@ -1438,7 +1469,7 @@ function addLineItemRow(description = "", cost = null) {
     else addLineItemBtn.focus();
   });
 
-  row.append(descLabel, descInput, costLabel, costInput, removeBtn, assetLabel, assetSelect);
+  row.append(descLabel, descInput, codeLabel, codeInput, costLabel, costInput, removeBtn, assetLabel, assetSelect);
   lineItemsList.append(row);
   numberLineItemRows();
   return row;
@@ -1450,6 +1481,7 @@ function numberLineItemRows() {
     const n = index + 1;
     const labelled = [
       [".line-item-description", "line-item-", "Item " + n],
+      [".line-item-code", "line-item-code-", "Item " + n + " part or item number"],
       [".line-item-cost", "line-item-cost-", "Item " + n + " cost (CAD)"],
       [".line-item-asset", "line-item-asset-", "Item " + n + " asset"],
     ];
@@ -1472,8 +1504,10 @@ addLineItemBtn.addEventListener("click", () => {
 // Read one row as data for the database.
 function readLineItem(row) {
   const costText = row.querySelector(".line-item-cost").value.trim();
+  const codeText = row.querySelector(".line-item-code").value.trim();
   return {
     description: row.querySelector(".line-item-description").value.trim(),
+    item_code: codeText === "" ? null : codeText,
     cost: costText === "" ? null : Number(costText),
   };
 }
@@ -1506,6 +1540,12 @@ function openRecordForm(asset, record = null) {
     for (const input of recordForm.querySelectorAll("input, textarea")) {
       const value = record[input.name];
       input.value = value === null || value === undefined ? "" : value;
+    }
+
+    // And its line items, one editable row each.
+    showLineItems(true, false);
+    for (const item of record.record_line_items || []) {
+      addLineItemRow(item.description, item.cost, item.item_code);
     }
   }
 
@@ -1555,7 +1595,7 @@ function openReceiptConfirm(path, receipt) {
 
   // One editable row per line item on the receipt.
   for (const item of items) {
-    if (item.description) addLineItemRow(item.description, item.cost);
+    if (item.description) addLineItemRow(item.description, item.cost, item.item_code);
   }
   updateSplit();
 
@@ -1650,6 +1690,7 @@ recordForm.addEventListener("submit", async (event) => {
   let savedAssetIds;
   if (editedId) {
     ({ error } = await db.from("maintenance_records").update(row).eq("id", editedId));
+    if (!error) error = await replaceLineItems(recordsById.get(editedId), readAllLineItems());
     savedAssetIds = [row.asset_id];
   } else {
     const toSave = fromReceipt ? receiptRecords(row) : [{ row, items: [] }];
@@ -1684,6 +1725,45 @@ recordForm.addEventListener("submit", async (event) => {
     editedId ? `[data-edit-record-id="${editedId}"]` : `[data-add-record-for="${savedAssetIds[0]}"]`
   );
 });
+
+// Every line item row, in order, as data for the database.
+function readAllLineItems() {
+  return [...lineItemsList.children].map((row, index) => ({ ...readLineItem(row), position: index }));
+}
+
+// Save the edited line items of a saved record.
+// Adds the new rows first, then removes the old ones. If removing fails,
+// the new rows are taken out again, so items are never lost or doubled.
+// Returns the error, or null if it worked (or nothing changed).
+async function replaceLineItems(record, items) {
+  const oldItems = record.record_line_items || [];
+  const asData = (list) => JSON.stringify(list.map((item, index) => ({
+    description: item.description,
+    item_code: item.item_code ?? null,
+    cost: item.cost === null ? null : Number(item.cost),
+    position: index,
+  })));
+  if (asData(oldItems) === asData(items)) return null; // nothing changed
+
+  let newIds = [];
+  if (items.length > 0) {
+    const added = await db
+      .from("record_line_items")
+      .insert(items.map((item) => ({ ...item, record_id: record.id })))
+      .select("id");
+    if (added.error) return added.error;
+    newIds = added.data.map((item) => item.id);
+  }
+
+  if (oldItems.length > 0) {
+    const removed = await db.from("record_line_items").delete().in("id", oldItems.map((item) => item.id));
+    if (removed.error) {
+      if (newIds.length > 0) await db.from("record_line_items").delete().in("id", newIds);
+      return removed.error;
+    }
+  }
+  return null;
+}
 
 // Turn the confirm screen into the records to save: one per asset.
 // Returns [{ row, items }].
@@ -1829,6 +1909,7 @@ function buildExportTable(asset, records) {
       for (const item of items) {
         const li = document.createElement("li");
         li.textContent = item.description +
+          (item.item_code ? " · " + item.item_code : "") +
           (item.cost !== null ? " (" + moneyFormat.format(item.cost) + ")" : "");
         list.append(li);
       }
