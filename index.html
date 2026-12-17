@@ -23,10 +23,10 @@
   <!-- Name and icons for "Add to Home Screen" / installing as an app.
        The big icons are square: phones round the corners themselves. -->
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="styles.css?v=15">
+  <link rel="stylesheet" href="styles.css?v=17">
   <!-- Supabase library (loads window.supabase). "defer" runs scripts in order after the page loads. -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
-  <script src="app.js?v=15" defer></script>
+  <script src="app.js?v=17" defer></script>
 </head>
 <body class="ui-page">
   <a class="skip-link" href="#main">Skip to main content</a>
@@ -297,14 +297,14 @@
 
         <!-- Date range: leave both empty for the whole history -->
         <fieldset class="export-range no-print">
-          <legend>Dates to include <span class="optional">optional</span></legend>
+          <legend>Dates to include <span class="optional">(optional)</span></legend>
           <div class="ui-field">
             <label for="export-from">From</label>
-            <input id="export-from" type="date">
+            <span class="date-input"><input id="export-from" type="date"></span>
           </div>
           <div class="ui-field">
             <label for="export-to">To</label>
-            <input id="export-to" type="date">
+            <span class="date-input"><input id="export-to" type="date"></span>
           </div>
           <button type="button" id="export-range-clear" class="ui-button ui-button-secondary ui-button-small">All dates</button>
         </fieldset>
@@ -353,7 +353,7 @@
               <input id="vehicle-year" name="year" type="number" inputmode="numeric" required min="1900" step="1">
             </div>
             <div class="ui-field">
-              <label for="vehicle-mileage">Current mileage (km) <span class="optional">optional</span></label>
+              <label for="vehicle-mileage">Current mileage (km) <span class="optional">(optional)</span></label>
               <input id="vehicle-mileage" name="mileage_km" type="number" inputmode="numeric" min="0" step="1">
             </div>
           </fieldset>
@@ -366,15 +366,15 @@
               <input id="home-name" name="name" type="text" required autocomplete="off" placeholder="e.g. Furnace">
             </div>
             <div class="ui-field">
-              <label for="home-location">Location <span class="optional">optional</span></label>
+              <label for="home-location">Location <span class="optional">(optional)</span></label>
               <input id="home-location" name="location" type="text" autocomplete="off" placeholder="e.g. Basement">
             </div>
             <div class="ui-field">
-              <label for="home-brand">Brand <span class="optional">optional</span></label>
+              <label for="home-brand">Brand <span class="optional">(optional)</span></label>
               <input id="home-brand" name="brand" type="text" autocomplete="off">
             </div>
             <div class="ui-field">
-              <label for="home-model">Model <span class="optional">optional</span></label>
+              <label for="home-model">Model <span class="optional">(optional)</span></label>
               <input id="home-model" name="model" type="text" autocomplete="off">
             </div>
           </fieldset>
@@ -387,7 +387,7 @@
               <input id="other-name" name="name" type="text" required autocomplete="off" placeholder="e.g. Lawn mower">
             </div>
             <div class="ui-field">
-              <label for="other-notes">Notes <span class="optional">optional</span></label>
+              <label for="other-notes">Notes <span class="optional">(optional)</span></label>
               <textarea id="other-notes" name="notes" rows="3"></textarea>
             </div>
           </fieldset>
@@ -404,7 +404,7 @@
       <!-- Add maintenance record form (a pop-up dialog) -->
       <dialog id="record-dialog" aria-labelledby="record-dialog-heading">
         <form id="record-form" novalidate>
-          <h3 id="record-dialog-heading" tabindex="-1">Add record</h3>
+          <h3 id="record-dialog-heading" tabindex="-1" autofocus>Add record</h3>
 
           <!-- Only shown when confirming a receipt -->
           <p id="receipt-confirm-hint" class="ui-hint" hidden>
@@ -417,7 +417,7 @@
 
           <div class="ui-field">
             <label for="record-date">Date</label>
-            <input id="record-date" name="done_on" type="date" required>
+            <span class="date-input"><input id="record-date" name="done_on" type="date" required></span>
           </div>
           <div class="ui-field" id="record-description-field">
             <label for="record-description">What was done</label>
@@ -425,24 +425,24 @@
                    autocomplete="off" placeholder="e.g. Oil change">
           </div>
           <div class="ui-field" id="record-cost-field">
-            <label for="record-cost">Cost (CAD) <span class="optional">optional</span></label>
+            <label for="record-cost">Cost (CAD) <span class="optional">(optional)</span></label>
             <span class="money-input">
               <input id="record-cost" name="cost" type="number" inputmode="decimal"
                      min="0" step="0.01" placeholder="0.00">
             </span>
           </div>
           <div class="ui-field">
-            <label for="record-shop">Shop or person <span class="optional">optional</span></label>
+            <label for="record-shop">Shop or person <span class="optional">(optional)</span></label>
             <input id="record-shop" name="shop" type="text" autocomplete="off">
           </div>
           <!-- Only shown for vehicles -->
           <div class="ui-field" id="record-mileage-field">
-            <label for="record-mileage">Mileage (km) <span class="optional">optional</span></label>
+            <label for="record-mileage">Mileage (km) <span class="optional">(optional)</span></label>
             <input id="record-mileage" name="mileage_km" type="number" inputmode="numeric" min="0" step="1">
           </div>
           <!-- Shown when confirming a receipt or editing a record: one row per thing bought -->
           <fieldset id="line-items-field" class="ui-field" hidden disabled>
-            <legend>Line items <span class="optional">optional</span></legend>
+            <legend>Line items <span class="optional">(optional)</span></legend>
             <ol id="line-items-list" class="line-item-rows"></ol>
             <button type="button" id="add-line-item-btn" class="ui-button ui-button-secondary ui-button-small">Add item</button>
           </fieldset>
@@ -458,7 +458,7 @@
           </div>
 
           <div class="ui-field">
-            <label for="record-notes">Notes <span class="optional">optional</span></label>
+            <label for="record-notes">Notes <span class="optional">(optional)</span></label>
             <textarea id="record-notes" name="notes" rows="4"></textarea>
           </div>
 
@@ -501,7 +501,7 @@
           <!-- Adding: when was it last done? -->
           <div class="ui-field" id="reminder-last-done-field">
             <label for="reminder-last-done">Last done</label>
-            <input id="reminder-last-done" name="last_done_on" type="date" required>
+            <span class="date-input"><input id="reminder-last-done" name="last_done_on" type="date" required></span>
           </div>
           <!-- Only shown for vehicles -->
           <div class="ui-field" id="reminder-last-km-field">
@@ -512,7 +512,7 @@
           <!-- Editing: when is it next due? -->
           <div class="ui-field" id="reminder-next-due-field" hidden>
             <label for="reminder-next-due">Next due</label>
-            <input id="reminder-next-due" name="next_due_on" type="date" disabled>
+            <span class="date-input"><input id="reminder-next-due" name="next_due_on" type="date" disabled></span>
           </div>
           <!-- Only shown for vehicles -->
           <div class="ui-field" id="reminder-next-km-field" hidden>

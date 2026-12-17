@@ -1536,13 +1536,13 @@ function numberLineItemRows() {
     const n = index + 1;
     const labelled = [
       [".line-item-description", "line-item-", "Item"],
-      [".line-item-code", "line-item-code-", "Part or item number (optional)"],
+      [".line-item-code", "line-item-code-", "Part or item number", true],
       [".line-item-qty", "line-item-qty-", "Qty"],
       [".line-item-unit-price", "line-item-unit-", "Unit price"],
       [".line-item-cost", "line-item-cost-", "Total"],
       [".line-item-asset", "line-item-asset-", "Asset"],
     ];
-    for (const [selector, idPrefix, title] of labelled) {
+    for (const [selector, idPrefix, title, optional] of labelled) {
       const box = row.querySelector(selector);
       box.id = idPrefix + n;
       const label = box.closest(".line-item-field").querySelector("label");
@@ -1551,8 +1551,15 @@ function numberLineItemRows() {
       label.innerHTML = "";
       const hiddenNumber = document.createElement("span");
       hiddenNumber.className = "visually-hidden";
-      hiddenNumber.textContent = ", item " + n;
+      hiddenNumber.textContent = ", item " + n + " "; // space before "(optional)"
       label.append(title, hiddenNumber);
+      // "(optional)" sits at the far right, like the form's other labels.
+      if (optional) {
+        const tag = document.createElement("span");
+        tag.className = "optional";
+        tag.textContent = "(optional)";
+        label.append(tag);
+      }
     }
     row.querySelector("button").setAttribute("aria-label", "Remove item " + n);
   });
@@ -1616,10 +1623,10 @@ function openRecordForm(asset, record = null) {
     }
   }
 
+  // The heading has "autofocus", so the pop-up starts there instead of
+  // on the Date box (focusing a date box opens the calendar on phones).
+  // Screen readers also hear what opened.
   recordDialog.showModal();
-  // Start on the heading, not the Date box: focusing a date box opens
-  // the calendar on phones. Screen readers also hear what opened.
-  document.getElementById("record-dialog-heading").focus();
 }
 
 // Open the form as a confirm screen for an uploaded receipt.

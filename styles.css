@@ -404,20 +404,6 @@ fieldset {
   min-width: 0;                  /* by default a fieldset won't shrink below its contents */
 }
 
-/* iPhone Safari draws date boxes at a fixed minimum width and ignores
-   width: 100%, which pushed pop-ups sideways on small phones. */
-input[type="date"] {
-  -webkit-appearance: none;
-  appearance: none;
-  display: block;
-  min-width: 0;
-  max-width: 100%;
-}
-
-input[type="date"]::-webkit-date-and-time-value {
-  text-align: left;              /* Safari centres the date once appearance is off */
-}
-
 /* A pop-up never scrolls sideways: anything still too wide wraps or shrinks. */
 dialog {
   overflow-x: hidden;
@@ -1908,9 +1894,20 @@ body.exporting .ui-tabbar {
 }
 
 .ui-page .optional {
+  margin-left: auto;             /* pushed to the far right of the label */
   font-weight: 600;
   font-size: var(--text-small);
   color: var(--color-text-secondary);
+  white-space: nowrap;
+}
+
+/* A label with "(optional)": title on the left, "(optional)" on the right */
+.ui-page label:has(> .optional),
+.ui-page legend:has(> .optional) {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  width: 100%;
 }
 
 /* Radio choices (asset type) as one white grouped box */
@@ -2370,4 +2367,74 @@ body:has(#auth-screen:not([hidden])) .site-header {
 .money-input > input[type="number"],
 .ui-page .money-input > input[type="number"] {
   padding-left: 26px;
+}
+
+/* ---------- Date boxes ----------
+   iPhone Safari draws date boxes its own way: a fixed minimum width
+   (wider than the screen on small phones), centred text and no icon.
+   This turns its styling off so date boxes match the other boxes,
+   and leaves room for our calendar icon on the right (see .date-input).
+   (Kept at the end of the file so it wins over the general box style.) */
+.ui-page .ui-field input[type="date"] {
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  padding-right: 44px;           /* room for the icon */
+  text-align: left;
+}
+
+/* The calendar icon sits on a wrapper around the date box (like the "$"
+   on price boxes): Safari ignores background pictures on date boxes.
+   Grey, so it reads as a hint, not a button. Taps go through to the box. */
+.date-input {
+  position: relative;
+  display: block;
+}
+
+.date-input::after {
+  content: "";
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  width: 20px;
+  height: 20px;
+  transform: translateY(-50%);
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='%236C6C70' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='18' height='18' rx='2'/%3E%3Cpath d='M16 2v4M8 2v4M3 10h18'/%3E%3C/svg%3E") no-repeat center / 20px 20px;
+  pointer-events: none;
+}
+
+.date-input:has(input:disabled)::after {
+  opacity: 0.6;
+}
+
+/* Safari: the date text itself */
+.ui-page .ui-field input[type="date"]::-webkit-date-and-time-value {
+  text-align: left;
+  min-width: 0;
+}
+
+/* Chrome and Edge: hide their own small icon but keep it working, by
+   stretching it invisibly over the whole box (a tap anywhere opens the calendar). */
+.ui-page .ui-field input[type="date"] {
+  position: relative;
+}
+
+.ui-page .ui-field input[type="date"]::-webkit-calendar-picker-indicator {
+  position: absolute;
+  inset: 0;
+  width: auto;
+  height: auto;
+  margin: 0;
+  padding: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+/* Greyed-out date boxes (e.g. "Next due" before it's set) */
+.ui-page .ui-field input[type="date"]:disabled {
+  opacity: 0.6;
 }
