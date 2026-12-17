@@ -2111,30 +2111,50 @@ body:has(#auth-screen:not([hidden])) .site-header {
 }
 
 /* ---------- Welcome / What's new pop-up ---------- */
+/* Phones: the whole screen. Each slide is a big picture on a soft tint,
+   with a white sheet (rounded top corners) holding the words. The
+   buttons and dots sit below, on the same white. */
+.ui-page .welcome-dialog {
+  padding: 0;
+  background: var(--color-surface);
+}
+
 .welcome-dialog[open] {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  overflow: hidden;
 }
 
 .welcome-heading {
+  position: absolute;
+  top: calc(20px + env(safe-area-inset-top));
+  left: 24px;
+  z-index: 1;
   margin: 0;
-  font-size: 22px;
+  font-size: 17px;
   font-weight: 800;
-  text-align: center;
+}
+
+.carousel {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
 }
 
 /* ---------- Onboarding carousel ---------- */
 /* A row of slides that snaps to one at a time when you swipe. */
 .carousel-track {
+  flex: 1;
   display: flex;
+  min-height: 0;
   margin: 0;
   padding: 0;
   list-style: none;
   overflow-x: auto;
+  overflow-y: hidden;
   scroll-snap-type: x mandatory;
   scrollbar-width: none;           /* the dots show where you are instead */
-  border-radius: var(--radius-card);
 }
 
 .carousel-track::-webkit-scrollbar {
@@ -2146,30 +2166,85 @@ body:has(#auth-screen:not([hidden])) .site-header {
   scroll-snap-align: center;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  padding: 16px 20px;
   text-align: center;
-  background: var(--color-surface);
-  border-radius: var(--radius-card);
 }
 
-.carousel-slide img {
-  margin-bottom: 6px;
-  border-radius: 28px;
+/* Soft tints that match each picture */
+.tint-red   { --tint: #FCE3DF; }
+.tint-green { --tint: #DDF1E5; }
+.tint-blue  { --tint: #DDE9FA; }
+
+.carousel-art {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 180px;
+  padding: 64px 24px 48px;          /* room for the heading above, the sheet below */
+  background: linear-gradient(180deg, var(--tint, var(--color-bg)) 0%, #FFFFFF 140%);
+}
+
+.carousel-art img {
+  width: min(60vw, 220px);
+  height: auto;
+  border-radius: 48px;
+  box-shadow: 0 18px 40px rgba(27, 27, 31, 0.15);
+}
+
+/* The white sheet with the words, overlapping the picture's bottom edge */
+.carousel-text {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: -28px;
+  padding: 32px 28px 8px;
+  border-radius: 28px 28px 0 0;
+  background: var(--color-surface);
 }
 
 .carousel-slide h3 {
   margin: 0;
-  font-size: var(--text-section-title);
+  font-size: 26px;
   font-weight: 800;
+  line-height: 1.15;
 }
 
 .carousel-slide p {
+  min-height: 4.5em;               /* room for 3 lines, so every sheet lines up */
   margin: 0;
-  font-size: 15px;
-  line-height: 1.45;
+  font-size: 16px;
+  line-height: 1.5;
   color: var(--color-text-secondary);
+}
+
+.welcome-footer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 16px 24px calc(12px + env(safe-area-inset-bottom));
+  background: var(--color-surface);
+}
+
+/* Skip and Next side by side, the same width; one button fills the row. */
+.welcome-actions {
+  display: flex;
+  gap: 12px;
+  width: 100%;
+}
+
+.welcome-actions .ui-button {
+  flex: 1;
+}
+
+/* Tablet and desktop: a tall card in the middle of the screen */
+@media (min-width: 48rem) {
+  .ui-page .welcome-dialog {
+    width: min(100% - 4rem, 26rem);
+    height: min(100% - 4rem, 46rem);
+    padding: 0;
+    border-radius: 28px;
+  }
 }
 
 /* Dots: each is a real button with a 44px tap area around a small dot. */
@@ -2339,11 +2414,6 @@ body:has(#auth-screen:not([hidden])) .site-header {
   .household-screen > .profile-card {
     grid-column: 1 / -1;
   }
-}
-
-/* Phones: buttons at the bottom of the screen */
-.welcome-dialog .actions {
-  margin-top: auto;
 }
 
 /* ---------- Money boxes: a "$" inside the box, before the number ---------- */

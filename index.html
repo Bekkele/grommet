@@ -23,10 +23,10 @@
   <!-- Name and icons for "Add to Home Screen" / installing as an app.
        The big icons are square: phones round the corners themselves. -->
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="styles.css?v=18">
+  <link rel="stylesheet" href="styles.css?v=20">
   <!-- Supabase library (loads window.supabase). "defer" runs scripts in order after the page loads. -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
-  <script src="app.js?v=19" defer></script>
+  <script src="app.js?v=20" defer></script>
 </head>
 <body class="ui-page">
   <a class="skip-link" href="#main">Skip to main content</a>
@@ -537,33 +537,45 @@
            added for a new feature. data-version says which release added
            each slide; see showWelcomeIfNew() in app.js. -->
       <dialog id="welcome-dialog" class="welcome-dialog" aria-labelledby="welcome-heading">
+        <!-- Sits at the top left, over the first picture -->
         <h2 id="welcome-heading" class="welcome-heading">Welcome to Grommet</h2>
-        <!-- Swipe, scroll, or use the dots. It never moves by itself. -->
+        <!-- Swipe, scroll, or use the buttons and dots. It never moves by itself.
+             Each slide: a picture on a soft tint, then a white sheet with the words. -->
         <section class="carousel" aria-roledescription="carousel" aria-label="How Grommet works">
           <ul id="carousel-track" class="carousel-track" tabindex="0" aria-label="Slides (scroll sideways)">
-            <li class="carousel-slide" data-version="1" aria-roledescription="slide">
-              <img src="images/onboarding-scan.svg" alt="" width="120" height="120">
-              <h3>Snap a receipt</h3>
-              <p>Take a photo or upload a PDF. Grommet reads it and fills in the details for you to check.</p>
+            <li class="carousel-slide tint-red" data-version="1" aria-roledescription="slide">
+              <div class="carousel-art"><img src="images/onboarding-scan.svg" alt="" width="200" height="200"></div>
+              <div class="carousel-text">
+                <h3>Snap a receipt</h3>
+                <p>Take a photo or upload a PDF. Grommet reads it and fills in the details for you to check.</p>
+              </div>
             </li>
-            <li class="carousel-slide" data-version="1" aria-roledescription="slide">
-              <img src="images/onboarding-things.svg" alt="" width="120" height="120">
-              <h3>Every thing in one place</h3>
-              <p>Your car, furnace and appliances each keep their own history, receipts included.</p>
+            <li class="carousel-slide tint-green" data-version="1" aria-roledescription="slide">
+              <div class="carousel-art"><img src="images/onboarding-things.svg" alt="" width="200" height="200"></div>
+              <div class="carousel-text">
+                <h3>Every thing in one place</h3>
+                <p>Your car, furnace and appliances each keep their own history, receipts included.</p>
+              </div>
             </li>
-            <li class="carousel-slide" data-version="1" aria-roledescription="slide">
-              <img src="images/onboarding-remind.svg" alt="" width="120" height="120">
-              <h3>Reminded before it's due</h3>
-              <p>Grommet tells you when the oil change or furnace filter is coming up.</p>
+            <li class="carousel-slide tint-blue" data-version="1" aria-roledescription="slide">
+              <div class="carousel-art"><img src="images/onboarding-remind.svg" alt="" width="200" height="200"></div>
+              <div class="carousel-text">
+                <h3>Reminded before it's due</h3>
+                <p>Grommet tells you when the oil change or furnace filter is coming up.</p>
+              </div>
             </li>
           </ul>
-          <!-- One dot per slide, added by app.js -->
-          <div id="carousel-dots" class="carousel-dots"></div>
+          <!-- First slide: Continue only. Then Skip and Next side by side.
+               Last slide: Get started only (Skip would do the same). -->
+          <div class="welcome-footer">
+            <div class="welcome-actions">
+              <button type="button" id="welcome-skip-btn" class="ui-button ui-button-secondary">Skip</button>
+              <button type="button" id="welcome-next-btn" class="ui-button ui-button-primary">Next</button>
+            </div>
+            <!-- One dot per slide, added by app.js -->
+            <div id="carousel-dots" class="carousel-dots"></div>
+          </div>
         </section>
-        <div class="actions">
-          <button type="button" id="welcome-next-btn" class="ui-button ui-button-primary">Next</button>
-          <button type="button" id="welcome-skip-btn" class="ui-button ui-button-secondary">Skip</button>
-        </div>
       </dialog>
 
       <!-- Seasonal starter tasks (a pop-up dialog) -->

@@ -242,8 +242,8 @@ function goToSlide(index) {
   carouselTrack.scrollTo({ left: slide.offsetLeft - carouselTrack.offsetLeft, behavior: reduceMotion ? "auto" : "smooth" });
 }
 
-// Light up the dot for the slide in view, and turn Next into "Get started"
-// (or "Done") on the last slide.
+// Light up the dot for the slide in view, and set the buttons:
+// "Continue" on the first slide, "Get started" (or "Done") on the last.
 function updateCarousel() {
   const index = currentSlideIndex();
   const dots = carouselDotsBox.children;
@@ -251,8 +251,16 @@ function updateCarousel() {
     if (i === index) dots[i].setAttribute("aria-current", "true");
     else dots[i].removeAttribute("aria-current");
   }
-  const isLast = index === dots.length - 1;
-  welcomeNextBtn.textContent = isLast ? welcomeDialog.dataset.doneLabel : "Next";
+  const count = visibleSlides().length;
+  const isFirst = index === 0;
+  const isLast = index >= count - 1;
+  welcomeNextBtn.textContent = isLast ? welcomeDialog.dataset.doneLabel : isFirst ? "Continue" : "Next";
+  // Skip only on the middle slides: the first slide is short, and on
+  // the last one "Get started" does the same thing.
+  const skipBtn = document.getElementById("welcome-skip-btn");
+  const hideSkip = isFirst || isLast;
+  if (hideSkip && document.activeElement === skipBtn) welcomeNextBtn.focus();
+  skipBtn.hidden = hideSkip;
 }
 
 carouselTrack.addEventListener("scroll", updateCarousel);
