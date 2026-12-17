@@ -23,10 +23,10 @@
   <!-- Name and icons for "Add to Home Screen" / installing as an app.
        The big icons are square: phones round the corners themselves. -->
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="styles.css?v=9">
+  <link rel="stylesheet" href="styles.css?v=11">
   <!-- Supabase library (loads window.supabase). "defer" runs scripts in order after the page loads. -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
-  <script src="app.js?v=9" defer></script>
+  <script src="app.js?v=11" defer></script>
 </head>
 <body class="ui-page">
   <a class="skip-link" href="#main">Skip to main content</a>
@@ -407,8 +407,10 @@
           </div>
           <div class="ui-field" id="record-cost-field">
             <label for="record-cost">Cost (CAD) <span class="optional">optional</span></label>
-            <input id="record-cost" name="cost" type="number" inputmode="decimal"
-                   min="0" step="0.01" placeholder="0.00">
+            <span class="money-input">
+              <input id="record-cost" name="cost" type="number" inputmode="decimal"
+                     min="0" step="0.01" placeholder="0.00">
+            </span>
           </div>
           <div class="ui-field">
             <label for="record-shop">Shop or person <span class="optional">optional</span></label>
@@ -422,9 +424,6 @@
           <!-- Shown when confirming a receipt or editing a record: one row per thing bought -->
           <fieldset id="line-items-field" class="ui-field" hidden disabled>
             <legend>Line items <span class="optional">optional</span></legend>
-            <div class="line-item-headings" aria-hidden="true">
-              <span>Item</span><span>Cost (CAD)</span>
-            </div>
             <ol id="line-items-list" class="line-item-rows"></ol>
             <button type="button" id="add-line-item-btn" class="ui-button ui-button-secondary ui-button-small">Add item</button>
           </fieldset>

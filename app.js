@@ -1407,9 +1407,16 @@ function addLineItemRow(description = "", cost = null, itemCode = null) {
   const row = document.createElement("li");
   row.className = "line-item-row";
 
-  // Each box has its own label for screen readers ("Item 1", "Item 1 cost").
-  const descLabel = document.createElement("label");
-  descLabel.className = "visually-hidden";
+  // Each box sits in a small wrapper with a visible title above it.
+  // The title also says the row number to screen readers ("Cost (CAD), item 1").
+  function field(areaClass, box) {
+    const wrapper = document.createElement("div");
+    wrapper.className = "line-item-field " + areaClass;
+    const label = document.createElement("label");
+    wrapper.append(label, box);
+    return wrapper;
+  }
+
   const descInput = document.createElement("input");
   descInput.type = "text";
   descInput.required = true;
@@ -1418,31 +1425,28 @@ function addLineItemRow(description = "", cost = null, itemCode = null) {
   descInput.value = description;
 
   // The part number, SKU or barcode, kept apart from the name. Optional.
-  const codeLabel = document.createElement("label");
-  codeLabel.className = "visually-hidden";
   const codeInput = document.createElement("input");
   codeInput.type = "text";
   codeInput.autocomplete = "off";
   codeInput.maxLength = 100;
   codeInput.className = "line-item-code";
-  codeInput.placeholder = "Part or item number (optional)";
   codeInput.value = itemCode ?? "";
 
-  const costLabel = document.createElement("label");
-  costLabel.className = "visually-hidden";
   const costInput = document.createElement("input");
   costInput.type = "number";
   costInput.inputMode = "decimal";
   costInput.min = "0";
   costInput.step = "0.01";
   costInput.className = "line-item-cost";
-  costInput.placeholder = "Cost (CAD)";
+  costInput.placeholder = "0.00";
   costInput.value = cost ?? "";
   costInput.addEventListener("input", updateSplit); // keeps subtotals current
+  // The box shows a "$" in front (see .money-input in styles.css).
+  const moneyBox = document.createElement("span");
+  moneyBox.className = "money-input";
+  moneyBox.append(costInput);
 
   // Which asset this item is for. The default follows the main Asset dropdown.
-  const assetLabel = document.createElement("label");
-  assetLabel.className = "visually-hidden";
   const assetSelect = document.createElement("select");
   assetSelect.className = "line-item-asset";
   assetSelect.append(new Option("Same asset as above", ""));
@@ -1450,9 +1454,9 @@ function addLineItemRow(description = "", cost = null, itemCode = null) {
     assetSelect.append(new Option(assetTitle(asset), asset.id));
   }
   assetSelect.addEventListener("change", updateSplit);
+  const assetField = field("line-item-asset-box", assetSelect);
   // Only a new receipt can be split, so hide the dropdown when editing.
-  assetLabel.hidden = !lineItemsCanSplit;
-  assetSelect.hidden = !lineItemsCanSplit;
+  assetField.hidden = !lineItemsCanSplit;
   assetSelect.disabled = !lineItemsCanSplit;
 
   const removeBtn = document.createElement("button");
@@ -1469,27 +1473,39 @@ function addLineItemRow(description = "", cost = null, itemCode = null) {
     else addLineItemBtn.focus();
   });
 
-  row.append(descLabel, descInput, codeLabel, codeInput, costLabel, costInput, removeBtn, assetLabel, assetSelect);
+  row.append(
+    field("line-item-desc-box", descInput),
+    field("line-item-code-box", codeInput),
+    field("line-item-cost-box", moneyBox),
+    removeBtn,
+    assetField,
+  );
   lineItemsList.append(row);
   numberLineItemRows();
   return row;
 }
 
-// Give every box an id and a label with its row number (after adds and removes).
+// Give every box an id and a title with its row number (after adds and removes).
 function numberLineItemRows() {
   [...lineItemsList.children].forEach((row, index) => {
     const n = index + 1;
     const labelled = [
-      [".line-item-description", "line-item-", "Item " + n],
-      [".line-item-code", "line-item-code-", "Item " + n + " part or item number"],
-      [".line-item-cost", "line-item-cost-", "Item " + n + " cost (CAD)"],
-      [".line-item-asset", "line-item-asset-", "Item " + n + " asset"],
+      [".line-item-description", "line-item-", "Item"],
+      [".line-item-code", "line-item-code-", "Part or item number (optional)"],
+      [".line-item-cost", "line-item-cost-", "Cost (CAD)"],
+      [".line-item-asset", "line-item-asset-", "Asset"],
     ];
-    for (const [selector, idPrefix, labelText] of labelled) {
+    for (const [selector, idPrefix, title] of labelled) {
       const box = row.querySelector(selector);
       box.id = idPrefix + n;
-      box.previousElementSibling.htmlFor = box.id; // its label sits just before it
-      box.previousElementSibling.textContent = labelText;
+      const label = box.closest(".line-item-field").querySelector("label");
+      label.htmlFor = box.id;
+      // Visible title, plus the row number for screen readers only.
+      label.innerHTML = "";
+      const hiddenNumber = document.createElement("span");
+      hiddenNumber.className = "visually-hidden";
+      hiddenNumber.textContent = ", item " + n;
+      label.append(title, hiddenNumber);
     }
     row.querySelector("button").setAttribute("aria-label", "Remove item " + n);
   });

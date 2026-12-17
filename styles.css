@@ -513,13 +513,9 @@ select {
   margin-bottom: var(--space-2);
 }
 
-/* Line items on the confirm screen.
-   Phones: item on its own line, then cost and Remove below it.
-   Wider screens: item, cost and Remove side by side. */
-.line-item-headings {
-  display: none;                 /* only shown on wider screens */
-}
-
+/* Line items on the confirm screen. Every box has a small title above it.
+   Phones: item, then part number, then cost and Remove side by side.
+   Wider screens: item, cost and Remove on one line. */
 .line-item-rows {
   list-style: none;
   padding: 0;
@@ -535,7 +531,7 @@ select {
     "cost remove"
     "asset asset";
   gap: 0.5rem;
-  align-items: center;
+  align-items: end;              /* Remove lines up with the boxes, not the titles */
 }
 
 .line-item-row + .line-item-row {
@@ -544,38 +540,27 @@ select {
   border-top: 1px solid #dddddd;
 }
 
-.line-item-description { grid-area: desc; }
-.line-item-code        { grid-area: code; }
-.line-item-cost        { grid-area: cost; }
+.line-item-field label {
+  margin-bottom: 0.25rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--color-text-secondary);
+}
+
+.line-item-desc-box       { grid-area: desc; }
+.line-item-code-box       { grid-area: code; }
+.line-item-cost-box       { grid-area: cost; }
 .line-item-row .ui-button { grid-area: remove; }
-.line-item-asset       { grid-area: asset; }
+.line-item-asset-box      { grid-area: asset; }
 
 @media (min-width: 30rem) {
-  .line-item-headings,
   .line-item-row {
-    display: grid;
     grid-template-columns: 1fr 7rem auto;
     grid-template-areas:
       "desc cost remove"
       "code code code"
       "asset asset asset";
-    gap: 0.5rem;
   }
-
-  .line-item-headings {
-    grid-template-areas: "desc cost remove";
-  }
-
-  .line-item-headings {
-    font-size: 0.875rem;
-    color: var(--color-muted);
-    margin-bottom: 0.25rem;
-  }
-
-  /* line up the headings with the boxes below */
-  .line-item-headings span:first-child { grid-area: desc; }
-  .line-item-headings span:last-child  { grid-area: cost; }
-
 }
 
 /* Confirm screen: what a split receipt will save */
@@ -2236,4 +2221,27 @@ body:has(#auth-screen:not([hidden])) .site-header {
 /* Phones: buttons at the bottom of the screen */
 .welcome-dialog .actions {
   margin-top: auto;
+}
+
+/* ---------- Money boxes: a "$" inside the box, before the number ---------- */
+.money-input {
+  position: relative;
+  display: block;
+}
+
+.money-input::before {
+  content: "$";
+  content: "$" / "";             /* screen readers skip it: the label says CAD */
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-weight: 700;
+  color: var(--color-text-secondary);
+  pointer-events: none;          /* taps go through to the box */
+}
+
+.money-input > input[type="number"],
+.ui-page .money-input > input[type="number"] {
+  padding-left: 26px;
 }
