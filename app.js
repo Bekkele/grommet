@@ -1330,7 +1330,7 @@ function itemAssetId(row) {
 }
 
 // Group the line items by asset, keeping receipt order inside each group.
-// Returns [{ assetId, items: [{ description, item_code, cost, position }] }].
+// Returns [{ assetId, items: [{ description, item_code, quantity, unit_price, cost, position }] }].
 function groupLineItems() {
   const groups = new Map();
   for (const row of lineItemsList.children) {
@@ -1402,9 +1402,13 @@ function shortTitle(items) {
   return names.length > 1 ? first + " and " + (names.length - 1) + " more" : first;
 }
 
-// Add one editable row: item description, part number, cost and a Remove button.
-function addLineItemRow(description = "", cost = null, itemCode = null) {
+// Add one editable row: item, part number, quantity, unit price, total and
+// a Remove button. Pass a line item (from a receipt or a saved record) to
+// fill it in, or nothing for an empty row.
+function addLineItemRow(item = {}) {
   const row = document.createElement("li");
+  // Money as "17.50", not "17.5". Empty stays empty.
+  const asMoney = (amount) => (amount === null || amount === undefined || amount === "" ? "" : Number(amount).toFixed(2));
   row.className = "line-item-row";
 
   // Each box sits in a small wrapper with a visible title above it.
@@ -1422,7 +1426,7 @@ function addLineItemRow(description = "", cost = null, itemCode = null) {
   descInput.required = true;
   descInput.autocomplete = "off";
   descInput.className = "line-item-description";
-  descInput.value = description;
+  descInput.value = item.description ?? "";
 
   // The part number, SKU or barcode, kept apart from the name. Optional.
   const codeInput = document.createElement("input");
@@ -1430,7 +1434,29 @@ function addLineItemRow(description = "", cost = null, itemCode = null) {
   codeInput.autocomplete = "off";
   codeInput.maxLength = 100;
   codeInput.className = "line-item-code";
-  codeInput.value = itemCode ?? "";
+  codeInput.value = item.item_code ?? "";
+
+  // How many, and the price for one. Total = quantity × unit price.
+  const qtyInput = document.createElement("input");
+  qtyInput.type = "number";
+  qtyInput.inputMode = "decimal";
+  qtyInput.min = "0.001";
+  qtyInput.step = "any";         // allows e.g. 4.5 litres
+  qtyInput.required = true;
+  qtyInput.className = "line-item-qty";
+  qtyInput.value = item.quantity ?? 1;
+
+  const unitInput = document.createElement("input");
+  unitInput.type = "number";
+  unitInput.inputMode = "decimal";
+  unitInput.min = "0";
+  unitInput.step = "0.01";
+  unitInput.className = "line-item-unit-price";
+  unitInput.placeholder = "0.00";
+  unitInput.value = asMoney(item.unit_price);
+  const unitBox = document.createElement("span");
+  unitBox.className = "money-input";
+  unitBox.append(unitInput);
 
   const costInput = document.createElement("input");
   costInput.type = "number";
@@ -1439,8 +1465,19 @@ function addLineItemRow(description = "", cost = null, itemCode = null) {
   costInput.step = "0.01";
   costInput.className = "line-item-cost";
   costInput.placeholder = "0.00";
-  costInput.value = cost ?? "";
+  costInput.value = asMoney(item.cost);
   costInput.addEventListener("input", updateSplit); // keeps subtotals current
+
+  // Typing a quantity or unit price works out the total for you.
+  // You can still change the total by hand afterwards (e.g. a discount).
+  function updateTotal() {
+    const qty = Number(qtyInput.value);
+    if (qtyInput.value === "" || unitInput.value === "" || !(qty > 0)) return;
+    costInput.value = (Math.round(qty * Number(unitInput.value) * 100) / 100).toFixed(2);
+    updateSplit();
+  }
+  qtyInput.addEventListener("input", updateTotal);
+  unitInput.addEventListener("input", updateTotal);
   // The box shows a "$" in front (see .money-input in styles.css).
   const moneyBox = document.createElement("span");
   moneyBox.className = "money-input";
@@ -1476,6 +1513,8 @@ function addLineItemRow(description = "", cost = null, itemCode = null) {
   row.append(
     field("line-item-desc-box", descInput),
     field("line-item-code-box", codeInput),
+    field("line-item-qty-box", qtyInput),
+    field("line-item-unit-box", unitBox),
     field("line-item-cost-box", moneyBox),
     removeBtn,
     assetField,
@@ -1492,7 +1531,9 @@ function numberLineItemRows() {
     const labelled = [
       [".line-item-description", "line-item-", "Item"],
       [".line-item-code", "line-item-code-", "Part or item number (optional)"],
-      [".line-item-cost", "line-item-cost-", "Cost (CAD)"],
+      [".line-item-qty", "line-item-qty-", "Qty"],
+      [".line-item-unit-price", "line-item-unit-", "Unit price"],
+      [".line-item-cost", "line-item-cost-", "Total"],
       [".line-item-asset", "line-item-asset-", "Asset"],
     ];
     for (const [selector, idPrefix, title] of labelled) {
@@ -1521,9 +1562,13 @@ addLineItemBtn.addEventListener("click", () => {
 function readLineItem(row) {
   const costText = row.querySelector(".line-item-cost").value.trim();
   const codeText = row.querySelector(".line-item-code").value.trim();
+  const qtyText = row.querySelector(".line-item-qty").value.trim();
+  const unitText = row.querySelector(".line-item-unit-price").value.trim();
   return {
     description: row.querySelector(".line-item-description").value.trim(),
     item_code: codeText === "" ? null : codeText,
+    quantity: qtyText === "" ? 1 : Number(qtyText),
+    unit_price: unitText === "" ? null : Number(unitText),
     cost: costText === "" ? null : Number(costText),
   };
 }
@@ -1561,7 +1606,7 @@ function openRecordForm(asset, record = null) {
     // And its line items, one editable row each.
     showLineItems(true, false);
     for (const item of record.record_line_items || []) {
-      addLineItemRow(item.description, item.cost, item.item_code);
+      addLineItemRow(item);
     }
   }
 
@@ -1611,7 +1656,7 @@ function openReceiptConfirm(path, receipt) {
 
   // One editable row per line item on the receipt.
   for (const item of items) {
-    if (item.description) addLineItemRow(item.description, item.cost, item.item_code);
+    if (item.description) addLineItemRow(item);
   }
   updateSplit();
 
@@ -1756,6 +1801,8 @@ async function replaceLineItems(record, items) {
   const asData = (list) => JSON.stringify(list.map((item, index) => ({
     description: item.description,
     item_code: item.item_code ?? null,
+    quantity: Number(item.quantity ?? 1),
+    unit_price: item.unit_price === null || item.unit_price === undefined ? null : Number(item.unit_price),
     cost: item.cost === null ? null : Number(item.cost),
     position: index,
   })));
@@ -1835,15 +1882,40 @@ async function undoNewRecords(ids, error) {
 }
 
 // ---------- Export: print-friendly history ----------
-// A plain page with one asset's full history, newest first, that
-// prints cleanly or saves as a PDF. No buttons or menus are printed.
+// A plain page with one asset's full history, newest first, grouped by
+// year, that prints cleanly or saves as a PDF. No buttons or menus are printed.
 
 const exportView = document.getElementById("export-view");
 const exportTitle = document.getElementById("export-title");
+const exportFrom = document.getElementById("export-from");
+const exportTo = document.getElementById("export-to");
+
+// Which asset the date range was picked for. Opening another asset's
+// export starts again with all dates.
+let exportRangeAssetId = null;
 
 document.getElementById("print-btn").addEventListener("click", () => window.print());
 
+// Changing a date redraws the page with just that range.
+function rerenderExport() {
+  const asset = assetsById.get(routeExportId());
+  if (asset) renderExport(asset);
+}
+exportFrom.addEventListener("change", rerenderExport);
+exportTo.addEventListener("change", rerenderExport);
+document.getElementById("export-range-clear").addEventListener("click", () => {
+  exportFrom.value = "";
+  exportTo.value = "";
+  rerenderExport();
+});
+
 function renderExport(asset) {
+  if (exportRangeAssetId !== asset.id) {
+    exportRangeAssetId = asset.id;
+    exportFrom.value = "";
+    exportTo.value = "";
+  }
+
   document.getElementById("export-type").textContent = TYPE_LABELS[asset.type];
   exportTitle.textContent = assetTitle(asset);
   document.getElementById("export-details").replaceChildren(
@@ -1852,93 +1924,155 @@ function renderExport(asset) {
   document.getElementById("export-back").href = "#asset/" + asset.id;
   document.getElementById("export-back-label").textContent = "Back to " + assetTitle(asset);
 
-  const records = recordsFor(asset.id);
+  const allForAsset = recordsFor(asset.id);
   const summary = document.getElementById("export-summary");
   const history = document.getElementById("export-history");
 
-  if (records === null) {
+  if (allForAsset === null) {
     summary.textContent = "";
     history.replaceChildren(makeMeta("History couldn't load. Try refreshing the page."));
     return;
   }
 
+  // Only the records inside the date range (dates are YYYY-MM-DD, so
+  // comparing them as text puts them in date order).
+  const from = exportFrom.value;
+  const to = exportTo.value;
+  const records = allForAsset.filter((record) =>
+    (!from || record.done_on >= from) && (!to || record.done_on <= to)
+  );
+
   // e.g. "3 records from 2025-04-02 to 2026-12-10 · $412.50 in total · Exported 2026-12-14 from Grommet"
-  const parts = [plural(records.length, "record")];
-  if (records.length > 0) {
-    parts[0] += " from " + records.at(-1).done_on + " to " + records[0].done_on;
-    const total = subtotal(records);
-    if (total !== null) parts.push(moneyFormat.format(total) + " in total");
+  // With a range: "Showing 2026-01-01 to 2026-12-31 · 2 records · …"
+  const parts = [];
+  if (from || to) {
+    parts.push("Showing " + (from && to ? from + " to " + to : from ? "from " + from : "up to " + to));
+    parts.push(plural(records.length, "record"));
+  } else {
+    parts.push(plural(records.length, "record"));
+    if (records.length > 0) parts[0] += " from " + records.at(-1).done_on + " to " + records[0].done_on;
   }
+  const total = subtotal(records);
+  if (total !== null) parts.push(moneyFormat.format(total) + " in total");
   parts.push("Exported " + todayISO() + " from Grommet");
   summary.textContent = parts.join(" · ");
 
+  let empty = "No records yet.";
+  if (from && to && from > to) empty = "The From date is after the To date.";
+  else if (from || to) empty = "No records in these dates.";
   history.replaceChildren(
-    records.length === 0 ? makeMeta("No records yet.") : buildExportTable(asset, records)
+    records.length === 0 ? makeMeta(empty) : buildExportTable(asset, records)
   );
 }
 
-// One table row per record, newest first.
-// Columns: Date, Work done (with items and notes), Shop, Mileage (vehicles), Cost.
+// The table: one section per year, newest first. Each record has a row,
+// then a row per line item underneath, then the year's subtotal.
+// Columns: Date, Work done, Shop, Mileage (vehicles), Qty, Unit price, Total.
 function buildExportTable(asset, records) {
   const isVehicle = asset.type === "vehicle";
   const table = document.createElement("table");
   table.className = "export-table";
 
   const caption = document.createElement("caption");
-  caption.textContent = "Maintenance history, newest first";
+  caption.textContent = "Maintenance history by year, newest first";
   table.append(caption);
 
   const headings = ["Date", "Work done", "Shop"];
   if (isVehicle) headings.push("Mileage");
-  headings.push("Cost");
+  headings.push("Qty", "Unit price", "Total");
+  const numberColumns = ["Mileage", "Qty", "Unit price", "Total"];
   const headRow = document.createElement("tr");
   for (const text of headings) {
     const th = document.createElement("th");
     th.scope = "col";
     th.textContent = text;
-    if (text === "Mileage" || text === "Cost") th.className = "number";
+    if (numberColumns.includes(text)) th.className = "number";
     headRow.append(th);
   }
   table.createTHead().append(headRow);
 
-  const body = table.createTBody();
-  for (const record of records) {
-    const row = body.insertRow();
-    const cell = (text, className) => {
+  // Add one row of cells. A null value leaves the cell empty.
+  function addRow(section, className, values) {
+    const row = section.insertRow();
+    if (className) row.className = className;
+    headings.forEach((heading, i) => {
       const td = row.insertCell();
-      td.textContent = text;
-      if (className) td.className = className;
-      return td;
-    };
+      const value = values[i];
+      if (value instanceof Node) td.append(value);
+      else if (value !== null && value !== undefined) td.textContent = value;
+      if (numberColumns.includes(heading) || heading === "Date") td.classList.add("nowrap");
+      if (numberColumns.includes(heading)) td.classList.add("number");
+    });
+    return row;
+  }
+  const money = (amount) => (amount === null || amount === undefined ? null : moneyFormat.format(amount));
 
-    cell(record.done_on, "nowrap");
+  // A row that spans every column, e.g. the year heading or its subtotal.
+  function addSpanRow(section, className, label, amount) {
+    const row = section.insertRow();
+    row.className = className;
+    const th = document.createElement("th");
+    th.scope = amount === undefined ? "rowgroup" : "row";
+    th.colSpan = amount === undefined ? headings.length : headings.length - 1;
+    th.textContent = label;
+    row.append(th);
+    if (amount !== undefined) {
+      const td = row.insertCell();
+      td.className = "number nowrap";
+      td.textContent = money(amount) ?? "";
+    }
+  }
 
-    // Work done: the description, then items, notes and a receipt note.
-    const work = cell("");
-    const title = document.createElement("strong");
-    title.textContent = record.description;
-    work.append(title);
-    const items = record.record_line_items || [];
-    if (items.length > 0) {
-      const list = document.createElement("ul");
-      list.className = "export-items";
-      for (const item of items) {
-        const li = document.createElement("li");
-        li.textContent = item.description +
-          (item.item_code ? " · " + item.item_code : "") +
-          (item.cost !== null ? " (" + moneyFormat.format(item.cost) + ")" : "");
-        list.append(li);
+  // Records are newest first, so years come out newest first too.
+  const years = [];
+  for (const record of records) {
+    const year = record.done_on.slice(0, 4);
+    if (years.at(-1)?.year !== year) years.push({ year, records: [] });
+    years.at(-1).records.push(record);
+  }
+
+  for (const { year, records: yearRecords } of years) {
+    const section = table.createTBody();
+    addSpanRow(section, "export-year", year);
+
+    for (const record of yearRecords) {
+      // Work done: the description, then notes and a receipt note.
+      const work = document.createElement("div");
+      const title = document.createElement("strong");
+      title.textContent = record.description;
+      work.append(title);
+      if (record.notes) work.append(makeMeta(record.notes, "export-note"));
+      if (record.receipt_path) work.append(makeMeta("Receipt on file", "export-note"));
+
+      const values = [record.done_on, work, record.shop || null];
+      if (isVehicle) values.push(record.mileage_km !== null ? numberFormat.format(record.mileage_km) + " km" : null);
+      values.push(null, null, money(record.cost));
+      addRow(section, "export-record", values);
+
+      // One row per line item, indented under the record.
+      for (const item of record.record_line_items || []) {
+        const name = document.createElement("div");
+        name.textContent = item.description;
+        if (item.item_code) name.append(makeMeta(item.item_code, "export-note"));
+        const qty = Number(item.quantity ?? 1);
+        // Items saved before quantities existed have no unit price: with a
+        // quantity of 1, the price for one is the line's total.
+        const unitPrice = item.unit_price ?? (qty === 1 ? item.cost : null);
+
+        const itemValues = [null, name, null];
+        if (isVehicle) itemValues.push(null);
+        itemValues.push(numberFormat.format(qty), money(unitPrice), money(item.cost));
+        addRow(section, "export-item", itemValues);
       }
-      work.append(list);
     }
-    if (record.notes) work.append(makeMeta(record.notes, "export-note"));
-    if (record.receipt_path) work.append(makeMeta("Receipt on file", "export-note"));
 
-    cell(record.shop || "");
-    if (isVehicle) {
-      cell(record.mileage_km !== null ? numberFormat.format(record.mileage_km) + " km" : "", "number nowrap");
-    }
-    cell(record.cost !== null ? moneyFormat.format(record.cost) : "", "number nowrap");
+    addSpanRow(section, "export-subtotal", year + " total", subtotal(yearRecords));
+  }
+
+  // The grand total, when there's more than one year.
+  if (years.length > 1) {
+    const foot = table.createTFoot();
+    addSpanRow(foot, "export-grand-total", "Total, all years", subtotal(records));
   }
   return table;
 }
@@ -2757,7 +2891,7 @@ receiptInput.addEventListener("change", async () => {
   }
 
   // Now ask the read-receipt Edge Function what's on it.
-  showReceiptStatus("Receipt uploaded (" + sizeNote + "). Reading it… this can take a few seconds.");
+  showReceiptStatus("Receipt uploaded (" + sizeNote + "). Reading it… this usually takes under 30 seconds, but can take up to a minute and a half.");
   await readReceipt(path, sizeNote);
   uploadReceiptBtn.disabled = false;
 });

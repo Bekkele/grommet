@@ -514,8 +514,8 @@ select {
 }
 
 /* Line items on the confirm screen. Every box has a small title above it.
-   Phones: item, then part number, then cost and Remove side by side.
-   Wider screens: item, cost and Remove on one line. */
+   Phones: item, part number, then Qty / Unit price / Total side by side.
+   Wider screens: item and Remove on one line, part number and prices below. */
 .line-item-rows {
   list-style: none;
   padding: 0;
@@ -524,12 +524,13 @@ select {
 
 .line-item-row {
   display: grid;
-  grid-template-columns: 1fr auto;
+  grid-template-columns: 4rem 1fr 1fr;
   grid-template-areas:
-    "desc desc"
-    "code code"
-    "cost remove"
-    "asset asset";
+    "desc desc desc"
+    "code code code"
+    "qty unit cost"
+    "asset asset asset"
+    "remove remove remove";
   gap: 0.5rem;
   align-items: end;              /* Remove lines up with the boxes, not the titles */
 }
@@ -538,6 +539,10 @@ select {
   margin-top: 0.75rem;
   padding-top: 0.75rem;
   border-top: 1px solid #dddddd;
+}
+
+.line-item-field {
+  min-width: 0;                  /* lets boxes shrink to fit narrow columns */
 }
 
 .line-item-field label {
@@ -549,17 +554,26 @@ select {
 
 .line-item-desc-box       { grid-area: desc; }
 .line-item-code-box       { grid-area: code; }
+.line-item-qty-box        { grid-area: qty; }
+.line-item-unit-box       { grid-area: unit; }
 .line-item-cost-box       { grid-area: cost; }
-.line-item-row .ui-button { grid-area: remove; }
 .line-item-asset-box      { grid-area: asset; }
+.line-item-row .ui-button {
+  grid-area: remove;
+  justify-self: end;             /* phones: Remove sits at the right */
+}
 
 @media (min-width: 30rem) {
   .line-item-row {
-    grid-template-columns: 1fr 7rem auto;
+    grid-template-columns: 1fr 4.5rem 7rem 7rem;
     grid-template-areas:
-      "desc cost remove"
-      "code code code"
-      "asset asset asset";
+      "desc desc desc remove"
+      "code qty unit cost"
+      "asset asset asset asset";
+  }
+
+  .line-item-row .ui-button {
+    justify-self: stretch;
   }
 }
 
@@ -730,9 +744,91 @@ body.exporting #sign-out-btn {
   white-space: nowrap;
 }
 
-.export-items {
-  margin: 0.25rem 0 0;
+/* Date range picker above the export (not printed) */
+.export-range {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-1) var(--space-2);
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.export-range legend {
+  padding: 0;
+  margin-bottom: 0.25rem;
+  font-weight: 600;
+}
+
+.export-range .ui-field {
+  margin: 0;
+}
+
+/* Logo at the top of the printout. On screen the app's own header
+   already shows it, so it's only shown when printing. */
+.export-brand {
+  display: none;
+  align-items: center;
+  gap: 8px;
+  margin-top: var(--space-3);
+}
+
+.export-brand img {
+  width: 32px;
+  height: 32px;
+}
+
+.export-brand .wordmark {
+  font-size: 22px;
+}
+
+/* A year's heading row, e.g. "2026" */
+.export-table .export-year th {
+  padding-top: var(--space-2);
+  font-size: 1.0625rem;
+  border-bottom: 2px solid var(--legacy-text);
+}
+
+/* Line items sit indented under their record, without a line between */
+.export-table .export-record td {
+  border-bottom: none;
+}
+
+.export-table .export-item td {
+  padding-top: 0.125rem;
+  padding-bottom: 0.125rem;
+  border-bottom: none;
+  font-size: 0.875rem;
+}
+
+.export-table .export-item td:nth-child(2) {
   padding-left: 1.25rem;
+}
+
+/* A thin line after each record's last item */
+.export-table .export-record:has(+ .export-record) td,
+.export-table .export-item:has(+ .export-record) td,
+.export-table .export-item:has(+ .export-subtotal) td,
+.export-table .export-record:has(+ .export-subtotal) td {
+  border-bottom: 1px solid var(--color-border);
+  padding-bottom: 0.5rem;
+}
+
+/* Year subtotal and grand total */
+.export-table .export-subtotal th,
+.export-table .export-subtotal td,
+.export-table .export-grand-total th,
+.export-table .export-grand-total td {
+  text-align: right;
+  font-weight: 700;
+  border-bottom: none;
+}
+
+.export-table .export-grand-total th,
+.export-table .export-grand-total td {
+  border-top: 2px solid var(--legacy-text);
+  font-size: 1.0625rem;
 }
 
 .export-note {
@@ -766,7 +862,8 @@ body.exporting #sign-out-btn {
     padding: 0;
   }
 
-  .export-header {
+  .export-brand {
+    display: flex;
     margin-top: 0;
   }
 
@@ -788,6 +885,11 @@ body.exporting #sign-out-btn {
 
   .export-table tr {
     break-inside: avoid;
+  }
+
+  /* Keep a year's heading with its first record */
+  .export-table .export-year {
+    break-after: avoid;
   }
 }
 
