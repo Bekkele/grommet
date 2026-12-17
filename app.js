@@ -2372,12 +2372,46 @@ function dueBadgeClass(timing) {
   return "ui-badge ui-badge-later";
 }
 
-// Simple line icons for each asset type, drawn white on a coloured tile.
-const TYPE_ICONS = {
-  vehicle: '<path d="M3 15v-3l2-5h14l2 5v3H3Z"/><path d="M3 12h18"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/>',
-  home: '<path d="M3 11 12 4l9 7v9H3v-9Z"/><path d="M10 20v-5h4v5"/>',
-  other: '<path d="M4 8 12 4l8 4v8l-8 4-8-4V8Z"/><path d="m4 8 8 4 8-4M12 12v8"/>',
+// Each asset type's picture, drawn like Grommy (the logo): cream and warm
+// shapes with thick dark outlines, sitting on the coloured tile.
+// Drawn on a 32 × 32 grid. Colours: outline #1B1B1F, cream #FFF1DC,
+// window blue #CFE8FF, Grommy red #E4574A, gold #D99A2B and #F4CF7A.
+const TYPE_STICKERS = {
+  vehicle:
+    '<path d="M9 13.5 11.4 8h9.2l2.4 5.5Z" fill="#CFE8FF"/>' +
+    '<rect x="4" y="13.5" width="24" height="8" rx="3" fill="#FFF1DC"/>' +
+    '<circle cx="24.5" cy="17" r="1.4" fill="#F4CF7A" stroke="none"/>' +
+    '<circle cx="10" cy="22" r="3.2" fill="#1B1B1F"/><circle cx="22" cy="22" r="3.2" fill="#1B1B1F"/>' +
+    '<circle cx="10" cy="22" r="1.1" fill="#FFF1DC" stroke="none"/><circle cx="22" cy="22" r="1.1" fill="#FFF1DC" stroke="none"/>',
+  home:
+    '<rect x="7.5" y="14" width="17" height="12.5" fill="#FFF1DC"/>' +
+    '<path d="M4.5 15.5 16 5.5l11.5 10Z" fill="#E4574A"/>' +
+    '<rect x="13.5" y="18.5" width="5" height="8" fill="#D99A2B"/>' +
+    '<rect x="20" y="17.5" width="3" height="3" fill="#CFE8FF" stroke-width="1.6"/>',
+  other:
+    '<path d="M5 11 16 6l11 5-11 5Z" fill="#FFF6E6"/>' +
+    '<path d="M5 11 16 16v10.5L5 21.5Z" fill="#FFF1DC"/>' +
+    '<path d="M27 11 16 16v10.5l11-5Z" fill="#F4CF7A"/>' +
+    '<path d="M10.5 8.5 21.5 13.5v3.5" fill="none" stroke="#D99A2B" stroke-width="2"/>',
 };
+
+// A sticker picture (above) as an SVG. Every shape gets the dark outline
+// unless it says otherwise.
+function makeSticker(shapes, size) {
+  // Our own fixed shapes, never anything people typed, so innerHTML is safe here.
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("width", size);
+  svg.setAttribute("height", size);
+  svg.setAttribute("viewBox", "0 0 32 32");
+  svg.setAttribute("stroke", "#1B1B1F");
+  svg.setAttribute("stroke-width", "2.2");
+  svg.setAttribute("stroke-linecap", "round");
+  svg.setAttribute("stroke-linejoin", "round");
+  svg.setAttribute("aria-hidden", "true");
+  svg.setAttribute("focusable", "false");
+  svg.innerHTML = shapes;
+  return svg;
+}
 
 function makeIcon(paths, size) {
   // Our own fixed icon shapes, never anything people typed, so innerHTML is safe here.
@@ -2387,7 +2421,7 @@ function makeIcon(paths, size) {
   svg.setAttribute("viewBox", "0 0 24 24");
   svg.setAttribute("fill", "none");
   svg.setAttribute("stroke", "currentColor");
-  svg.setAttribute("stroke-width", "1.9");
+  svg.setAttribute("stroke-width", "2.4");     /* chunky, like the logo */
   svg.setAttribute("stroke-linecap", "round");
   svg.setAttribute("stroke-linejoin", "round");
   svg.setAttribute("aria-hidden", "true");
@@ -2400,7 +2434,7 @@ function makeIcon(paths, size) {
 function makeTile(asset, small = false) {
   const tile = document.createElement("span");
   tile.className = "ui-tile ui-tile-" + asset.type + (small ? " ui-tile-small" : "");
-  tile.append(makeIcon(TYPE_ICONS[asset.type], small ? 18 : 20));
+  tile.append(makeSticker(TYPE_STICKERS[asset.type], small ? 28 : 32));
   return tile;
 }
 
