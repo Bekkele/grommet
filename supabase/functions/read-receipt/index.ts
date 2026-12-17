@@ -10,7 +10,8 @@
 //   3. sends it to Gemini with the secret GEMINI_API_KEY,
 //   4. saves Gemini's token counts to the usage_log table,
 //   5. returns what Gemini read, as JSON:
-//      { title, vendor, date, total, mileage_km, line_items: [{ description, item_code, cost }] }
+//      { title, vendor, date, total, mileage_km,
+//        line_items: [{ description, item_code, quantity, unit_price, cost }] }
 //
 // The Gemini key is a Supabase secret. It never appears in this
 // file or in the browser.
@@ -22,6 +23,15 @@ import { encodeBase64 } from "jsr:@std/encoding@1/base64";
 // Which Gemini model to use. Change it without touching code by
 // setting a GEMINI_MODEL secret.
 const MODEL = Deno.env.get("GEMINI_MODEL") ?? "gemini-3.8-flash";
+
+// The model for the second try, e.g. a lighter one that's less likely
+// to be busy at the same time (we use gemini-3.5-flash-lite). Set with a GEMINI_FALLBACK_MODEL secret;
+// without it, the second try uses the same model.
+const FALLBACK_MODEL = Deno.env.get("GEMINI_FALLBACK_MODEL") ?? MODEL;
+
+// Stop waiting for Gemini after this long. Two tries plus the pause
+// stay well under Supabase's 150-second limit for a function.
+const TRY_TIME_LIMIT_MS = 40_000;
 
 // Lets the browser call this function from another address
 // (localhost while testing, GitHub Pages later).
@@ -50,12 +60,17 @@ Return only what is printed on the receipt. If something isn't shown, use null.
 - total: the final amount paid in dollars, including tax, as a number (e.g. 89.99).
 - mileage_km: the vehicle odometer reading if shown, as a whole number of kilometres.
   If it is shown in miles, convert to kilometres. Otherwise null.
-- line_items: each item or service bought, with its cost as a number.
+- line_items: each item or service bought.
   Don't include subtotal, tax, discount, total or payment lines.
   - description: the product or service name only, as printed, without any
     part number, SKU, UPC, barcode or other code.
   - item_code: the part number, SKU, UPC or barcode printed with that item,
     exactly as printed. null if there isn't one.
+  - quantity: how many were bought, as a number (can be a decimal, e.g. 4.5 litres).
+    Use 1 if no quantity is shown.
+  - unit_price: the price for one, as a number, if shown. Otherwise null.
+  - cost: the line's total (quantity × unit price, after any line discount),
+    as a number.
   Example: "15208AA21A ELEM CP-OIL FLTR" → description "ELEM CP-OIL FLTR",
   item_code "15208AA21A".`;
 
@@ -75,9 +90,11 @@ const RECEIPT_SCHEMA = {
         properties: {
           description: { type: "STRING" },
           item_code: { type: "STRING", nullable: true },
+          quantity: { type: "NUMBER", nullable: true },
+          unit_price: { type: "NUMBER", nullable: true },
           cost: { type: "NUMBER", nullable: true },
         },
-        required: ["description", "item_code", "cost"],
+        required: ["description", "item_code", "quantity", "unit_price", "cost"],
       },
     },
   },
@@ -129,15 +146,17 @@ Deno.serve(async (req) => {
 
   // ---------- 3–5. Ask Gemini, log usage, send back the answer ----------
   // If the first try fails for a reason that might fix itself (Gemini
-  // busy, a network hiccup, a garbled answer), wait a moment and try
-  // once more. A second failure goes back to the app as an error.
+  // busy or too slow, a network hiccup, a garbled answer), wait a moment
+  // and try once more with the fallback model. A second failure goes
+  // back to the app as an error, and the app opens the form to fill in by hand.
   let lastError = "";
   for (let attempt = 1; attempt <= 2; attempt++) {
     if (attempt === 2) {
       console.log("Trying Gemini again after:", lastError);
       await new Promise((resolve) => setTimeout(resolve, 2000));
     }
-    const result = await askGemini(apiKey, mimeType, fileBase64, supabase, path);
+    const model = attempt === 1 ? MODEL : FALLBACK_MODEL;
+    const result = await askGemini(model, apiKey, mimeType, fileBase64, supabase, path);
     if (result.receipt) return reply({ receipt: result.receipt, model: result.model });
     lastError = result.error;
     if (!result.worthRetrying) break;
@@ -148,6 +167,7 @@ Deno.serve(async (req) => {
 // One try at reading the receipt with Gemini. Returns either
 // { receipt, model } or { error, worthRetrying }.
 async function askGemini(
+  model: string,
   apiKey: string,
   mimeType: string,
   fileBase64: string,
@@ -157,11 +177,14 @@ async function askGemini(
   const busy = "The AI couldn't read this receipt. Try again in a moment.";
 
   let geminiResponse: Response;
+  let gemini;
   try {
     geminiResponse = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`,
+      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
       {
         method: "POST",
+        // Give up if Gemini takes too long (it can hang when it's busy).
+        signal: AbortSignal.timeout(TRY_TIME_LIMIT_MS),
         headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
         body: JSON.stringify({
           contents: [{
@@ -170,23 +193,32 @@ async function askGemini(
               { inline_data: { mime_type: mimeType, data: fileBase64 } },
             ],
           }],
-          generationConfig: {
-            temperature: 0, // same receipt → same answer
-            responseMimeType: "application/json",
-            responseSchema: RECEIPT_SCHEMA,
-            // Reading a receipt is simple, so ask for as little "thinking"
-            // as possible. It's what made reading slow (1–2 minutes).
-            thinkingConfig: { thinkingLevel: "low" },
-          },
+          generationConfig: model === MODEL
+            ? {
+              temperature: 0, // same receipt → same answer
+              responseMimeType: "application/json",
+              responseSchema: RECEIPT_SCHEMA,
+              // Reading a receipt is simple, so ask for as little "thinking"
+              // as possible. It's what made reading slow (1–2 minutes).
+              thinkingConfig: { thinkingLevel: "low" },
+            }
+            : {
+              // The fallback model (e.g. gemini-3.5-flash-lite) refuses
+              // temperature and "low" thinking, so it gets just the answer
+              // format. Its own default is already minimal thinking.
+              responseMimeType: "application/json",
+              responseSchema: RECEIPT_SCHEMA,
+            },
         }),
       },
     );
+    gemini = await geminiResponse.json().catch(() => null);
   } catch (err) {
-    // Couldn't reach Gemini at all (network problem).
-    console.error("Couldn't reach Gemini:", String(err));
+    // Too slow, or couldn't reach Gemini at all (network problem).
+    const tooSlow = err instanceof DOMException && err.name === "TimeoutError";
+    console.error(tooSlow ? `Gemini (${model}) took over ${TRY_TIME_LIMIT_MS / 1000} s` : "Couldn't reach Gemini:", String(err));
     return { error: busy, worthRetrying: true };
   }
-  const gemini = await geminiResponse.json().catch(() => null);
 
   // Log the token counts whenever Gemini reports usage, even if the
   // answer turns out to be unusable, because the call still costs money.
@@ -194,7 +226,7 @@ async function askGemini(
   if (usage) {
     const { error: logError } = await supabase.from("usage_log").insert({
       function_name: "read-receipt",
-      model: gemini.modelVersion ?? MODEL,
+      model: gemini.modelVersion ?? model,
       prompt_tokens: usage.promptTokenCount ?? 0,
       output_tokens: usage.candidatesTokenCount ?? 0,
       thinking_tokens: usage.thoughtsTokenCount ?? 0,
@@ -205,7 +237,7 @@ async function askGemini(
   }
 
   if (!geminiResponse.ok) {
-    console.error("Gemini error:", geminiResponse.status, JSON.stringify(gemini?.error ?? gemini));
+    console.error(`Gemini (${model}) error:`, geminiResponse.status, JSON.stringify(gemini?.error ?? gemini));
     // 429 = too many requests, 5xx = Gemini's own trouble: worth another try.
     // Anything else (e.g. 400, a bad request) would just fail again.
     const status = geminiResponse.status;
@@ -217,7 +249,7 @@ async function askGemini(
     .join("");
 
   try {
-    return { receipt: JSON.parse(text), model: gemini.modelVersion ?? MODEL, error: "", worthRetrying: false };
+    return { receipt: JSON.parse(text), model: gemini.modelVersion ?? model, error: "", worthRetrying: false };
   } catch {
     console.error("Gemini didn't return JSON:", text.slice(0, 500));
     return { error: "The AI's answer couldn't be read. Try again.", worthRetrying: true };
