@@ -12,8 +12,12 @@
   <!-- "?v=" makes browsers fetch a fresh copy after each release, instead of
        a cached old one (GitHub Pages lets them keep files for 10 minutes).
        Change the number on both lines whenever styles.css or app.js changes. -->
-  <!-- Tab icon: Grommy on the red tile. iPhones use the PNG for "Add to Home Screen"
+  <!-- Tab icon: Grommy on the red tile.
+       PNGs for Safari (it ignores SVG icons), SVG for browsers that use it.
+       iPhones use apple-touch-icon for "Add to Home Screen"
        (it's square because iOS rounds the corners itself). -->
+  <link rel="icon" href="images/favicon-32.png" type="image/png" sizes="32x32">
+  <link rel="icon" href="images/favicon-192.png" type="image/png" sizes="192x192">
   <link rel="icon" href="grommy.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="images/apple-touch-icon.png">
   <link rel="stylesheet" href="styles.css?v=6">
