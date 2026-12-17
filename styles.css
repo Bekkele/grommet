@@ -2353,6 +2353,17 @@ body:has(#auth-screen:not([hidden])) .site-header {
   min-width: 0;
 }
 
+/* Admins: Edit (the household name) at the right of the card */
+.profile-edit {
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+.copy-code-btn {
+  margin-left: 8px;
+  vertical-align: middle;
+}
+
 .profile-name {
   font-size: var(--text-section-title);
   font-weight: 800;

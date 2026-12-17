@@ -324,6 +324,7 @@ signOutBtn.addEventListener("click", async () => {
 // then show its name and how many people are in it.
 // The signed-in user's household id (receipts are saved in a folder named after it).
 let currentHouseholdId = null;
+let currentHouseholdName = "";
 
 async function loadHousehold() {
   householdInfo.textContent = "Loading household…";
@@ -364,6 +365,7 @@ async function loadHousehold() {
   detail.textContent = people + " · " + myRole;
   householdInfo.replaceChildren(name, detail);
 
+  currentHouseholdName = household.name;
   const initial = household.name.charAt(0).toUpperCase();
   document.getElementById("household-initial").textContent = initial;
   document.getElementById("household-pill-name").textContent = household.name;
@@ -416,7 +418,53 @@ function renderMembers(members) {
   // You can't leave if you're the only one in the household.
   leaveBtn.hidden = members.length < 2;
   resetInvitesBtn.hidden = !iAmAdmin;
+  renameHouseholdBtn.hidden = !iAmAdmin;
 }
+
+// ---------- Rename household (admins only, sql/016) ----------
+const renameHouseholdBtn = document.getElementById("rename-household-btn");
+const renameDialog = document.getElementById("rename-dialog");
+const renameForm = document.getElementById("rename-form");
+const householdNameInput = document.getElementById("household-name");
+const renameFormError = document.getElementById("rename-form-error");
+
+renameHouseholdBtn.addEventListener("click", () => {
+  householdNameInput.value = currentHouseholdName;
+  householdNameInput.removeAttribute("aria-invalid");
+  renameFormError.textContent = "";
+  renameDialog.showModal();
+});
+
+document.getElementById("cancel-rename-btn").addEventListener("click", () => renameDialog.close());
+
+renameForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const newName = householdNameInput.value.trim();
+  if (!newName) {
+    householdNameInput.setAttribute("aria-invalid", "true");
+    renameFormError.textContent = "Enter a name for your household.";
+    householdNameInput.focus();
+    return;
+  }
+
+  const saveBtn = document.getElementById("save-rename-btn");
+  saveBtn.disabled = true;
+  renameFormError.textContent = "";
+  // The database checks you're an admin and that the name is 1–40 characters.
+  const { error } = await db.rpc("rename_household", { new_name: newName });
+  saveBtn.disabled = false;
+
+  if (error) {
+    renameFormError.textContent = "Couldn't rename: " + error.message;
+    return;
+  }
+
+  renameDialog.close();
+  await loadHousehold();
+  assetsStatus.classList.remove("error");
+  assetsStatus.textContent = "Household renamed.";
+  renameHouseholdBtn.focus(); // back where the person started
+});
 
 // A small button that remembers which member it's for.
 function memberButton(label, action, member) {
@@ -523,8 +571,27 @@ inviteBtn.addEventListener("click", async () => {
   const codeEl = document.createElement("strong");
   codeEl.className = "code";
   codeEl.textContent = code;
-  inviteResult.append(codeEl);
+  inviteResult.append(codeEl, " ", makeCopyButton(code));
 });
+
+// A small "Copy code" button. It says "Copied" for a moment afterwards.
+function makeCopyButton(code) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "ui-button ui-button-secondary ui-button-small copy-code-btn";
+  button.textContent = "Copy code";
+  button.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(code);
+      button.textContent = "Copied";
+      setTimeout(() => { button.textContent = "Copy code"; }, 2000);
+    } catch {
+      // Some browsers block the clipboard; the code is still on screen.
+      button.textContent = "Couldn't copy";
+    }
+  });
+  return button;
+}
 
 // Join another household with a code.
 joinForm.addEventListener("submit", async (event) => {

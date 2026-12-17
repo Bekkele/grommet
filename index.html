@@ -23,10 +23,10 @@
   <!-- Name and icons for "Add to Home Screen" / installing as an app.
        The big icons are square: phones round the corners themselves. -->
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="styles.css?v=20">
+  <link rel="stylesheet" href="styles.css?v=21">
   <!-- Supabase library (loads window.supabase). "defer" runs scripts in order after the page loads. -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
-  <script src="app.js?v=20" defer></script>
+  <script src="app.js?v=21" defer></script>
 </head>
 <body class="ui-page">
   <a class="skip-link" href="#main">Skip to main content</a>
@@ -210,6 +210,8 @@
         <div class="ui-card profile-card">
           <span id="household-initial" class="ui-tile profile-tile" aria-hidden="true"></span>
           <p id="household-info" class="profile-text">Loading household…</p>
+          <!-- Admins only -->
+          <button type="button" id="rename-household-btn" class="ui-button ui-button-secondary ui-button-small profile-edit" hidden>Edit<span class="visually-hidden"> household name</span></button>
         </div>
 
         <section aria-labelledby="members-heading">
@@ -576,6 +578,26 @@
             <div id="carousel-dots" class="carousel-dots"></div>
           </div>
         </section>
+      </dialog>
+
+      <!-- Rename household (a pop-up dialog, admins only) -->
+      <dialog id="rename-dialog" aria-labelledby="rename-dialog-heading">
+        <form id="rename-form" novalidate>
+          <h3 id="rename-dialog-heading">Rename household</h3>
+          <div class="ui-field">
+            <label for="household-name">Household name</label>
+            <input id="household-name" name="name" type="text" required maxlength="40"
+                   autocomplete="off" aria-describedby="household-name-hint">
+            <p id="household-name-hint" class="ui-hint">Everyone in your household sees this name. Up to 40 characters.</p>
+          </div>
+
+          <p id="rename-form-error" class="message error" role="alert"></p>
+
+          <div class="actions">
+            <button type="submit" id="save-rename-btn" class="ui-button ui-button-primary">Save</button>
+            <button type="button" id="cancel-rename-btn" class="ui-button ui-button-secondary">Cancel</button>
+          </div>
+        </form>
       </dialog>
 
       <!-- Seasonal starter tasks (a pop-up dialog) -->
