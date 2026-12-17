@@ -16,7 +16,7 @@
 // file or in the browser.
 // ==========================================================
 
-import { createClient } from "jsr:@supabase/supabase-js@2";
+import { createClient, type SupabaseClient } from "jsr:@supabase/supabase-js@2";
 import { encodeBase64 } from "jsr:@std/encoding@1/base64";
 
 // Which Gemini model to use. Change it without touching code by
@@ -127,35 +127,69 @@ Deno.serve(async (req) => {
   const mimeType = path.endsWith(".pdf") ? "application/pdf" : "image/jpeg";
   const fileBase64 = encodeBase64(new Uint8Array(await file.arrayBuffer()));
 
-  // ---------- 3. Ask Gemini ----------
-  const geminiResponse = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`,
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
-      body: JSON.stringify({
-        contents: [{
-          parts: [
-            { text: PROMPT },
-            { inline_data: { mime_type: mimeType, data: fileBase64 } },
-          ],
-        }],
-        generationConfig: {
-          temperature: 0, // same receipt → same answer
-          responseMimeType: "application/json",
-          responseSchema: RECEIPT_SCHEMA,
-          // Reading a receipt is simple, so ask for as little "thinking"
-          // as possible. It's what made reading slow (1–2 minutes).
-          thinkingConfig: { thinkingLevel: "low" },
-        },
-      }),
-    },
-  );
+  // ---------- 3–5. Ask Gemini, log usage, send back the answer ----------
+  // If the first try fails for a reason that might fix itself (Gemini
+  // busy, a network hiccup, a garbled answer), wait a moment and try
+  // once more. A second failure goes back to the app as an error.
+  let lastError = "";
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    if (attempt === 2) {
+      console.log("Trying Gemini again after:", lastError);
+      await new Promise((resolve) => setTimeout(resolve, 2000));
+    }
+    const result = await askGemini(apiKey, mimeType, fileBase64, supabase, path);
+    if (result.receipt) return reply({ receipt: result.receipt, model: result.model });
+    lastError = result.error;
+    if (!result.worthRetrying) break;
+  }
+  return reply({ error: lastError }, 502);
+});
+
+// One try at reading the receipt with Gemini. Returns either
+// { receipt, model } or { error, worthRetrying }.
+async function askGemini(
+  apiKey: string,
+  mimeType: string,
+  fileBase64: string,
+  supabase: SupabaseClient,
+  path: string,
+): Promise<{ receipt?: unknown; model?: string; error: string; worthRetrying: boolean }> {
+  const busy = "The AI couldn't read this receipt. Try again in a moment.";
+
+  let geminiResponse: Response;
+  try {
+    geminiResponse = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+        body: JSON.stringify({
+          contents: [{
+            parts: [
+              { text: PROMPT },
+              { inline_data: { mime_type: mimeType, data: fileBase64 } },
+            ],
+          }],
+          generationConfig: {
+            temperature: 0, // same receipt → same answer
+            responseMimeType: "application/json",
+            responseSchema: RECEIPT_SCHEMA,
+            // Reading a receipt is simple, so ask for as little "thinking"
+            // as possible. It's what made reading slow (1–2 minutes).
+            thinkingConfig: { thinkingLevel: "low" },
+          },
+        }),
+      },
+    );
+  } catch (err) {
+    // Couldn't reach Gemini at all (network problem).
+    console.error("Couldn't reach Gemini:", String(err));
+    return { error: busy, worthRetrying: true };
+  }
   const gemini = await geminiResponse.json().catch(() => null);
 
-  // ---------- 4. Log the token counts ----------
-  // Logged whenever Gemini reports usage, even if the answer turns
-  // out to be unusable, because the call still costs money.
+  // Log the token counts whenever Gemini reports usage, even if the
+  // answer turns out to be unusable, because the call still costs money.
   const usage = gemini?.usageMetadata;
   if (usage) {
     const { error: logError } = await supabase.from("usage_log").insert({
@@ -172,19 +206,20 @@ Deno.serve(async (req) => {
 
   if (!geminiResponse.ok) {
     console.error("Gemini error:", geminiResponse.status, JSON.stringify(gemini?.error ?? gemini));
-    return reply({ error: "The AI couldn't read this receipt. Try again in a moment." }, 502);
+    // 429 = too many requests, 5xx = Gemini's own trouble: worth another try.
+    // Anything else (e.g. 400, a bad request) would just fail again.
+    const status = geminiResponse.status;
+    return { error: busy, worthRetrying: status === 429 || status >= 500 };
   }
 
-  // ---------- 5. Send back what Gemini read ----------
   const text = (gemini?.candidates?.[0]?.content?.parts ?? [])
     .map((part: { text?: string }) => part.text ?? "")
     .join("");
 
   try {
-    const receipt = JSON.parse(text);
-    return reply({ receipt, model: gemini.modelVersion ?? MODEL });
+    return { receipt: JSON.parse(text), model: gemini.modelVersion ?? MODEL, error: "", worthRetrying: false };
   } catch {
     console.error("Gemini didn't return JSON:", text.slice(0, 500));
-    return reply({ error: "The AI's answer couldn't be read. Try again." }, 502);
+    return { error: "The AI's answer couldn't be read. Try again.", worthRetrying: true };
   }
-});
+}
