@@ -1373,6 +1373,19 @@ function updateSplit() {
 
 // ---------- Line item rows (confirm screen only) ----------
 
+// A short name made from line items, for when the AI gave no title, or for
+// each part of a split receipt. Short lists are joined ("Oil change, Oil
+// filter"); long ones become the first item plus a count ("Oil change and 5 more").
+function shortTitle(items) {
+  const names = items.map((item) => item.description).filter(Boolean);
+  if (names.length === 0) return "";
+  const joined = names.join(", ");
+  if (joined.length <= 60) return joined;
+  let first = names[0];
+  if (first.length > 40) first = first.slice(0, 39).trimEnd() + "…";
+  return names.length > 1 ? first + " and " + (names.length - 1) + " more" : first;
+}
+
 // Add one editable row: item description, cost and a Remove button.
 function addLineItemRow(description = "", cost = null) {
   const row = document.createElement("li");
@@ -1532,9 +1545,10 @@ function openReceiptConfirm(path, receipt) {
   // A date the date box can't show (not YYYY-MM-DD) falls back to today.
   dateInput.value = /^\d{4}-\d{2}-\d{2}$/.test(r.date || "") ? r.date : todayISO();
 
-  // "What was done": the line items, e.g. "Oil change, Oil filter".
+  // "What was done": the AI's short title, e.g. "Oil change".
+  // If it didn't give one, a short name made from the line items.
   document.getElementById("record-description").value =
-    items.map((item) => item.description).filter(Boolean).join(", ");
+    (typeof r.title === "string" && r.title.trim()) || shortTitle(items);
   document.getElementById("record-cost").value = r.total ?? "";
   document.getElementById("record-shop").value = r.vendor ?? "";
   recordMileageInput.value = r.mileage_km ?? "";
@@ -1682,14 +1696,14 @@ function receiptRecords(row) {
     return [{ row: { ...row, asset_id: assetId }, items: groups.length === 1 ? groups[0].items : [] }];
   }
 
-  // Split: each asset gets its own items, a description made from them and
+  // Split: each asset gets its own items, a short name made from them and
   // their subtotal. Date, shop, notes and the receipt are shared. Mileage only
   // goes on the vehicle (updateSplit allows it only when there's one vehicle).
   return groups.map((group) => ({
     row: {
       ...row,
       asset_id: group.assetId,
-      description: group.items.map((item) => item.description).join(", "),
+      description: shortTitle(group.items),
       cost: subtotal(group.items),
       mileage_km: assetsById.get(group.assetId).type === "vehicle" ? row.mileage_km : null,
     },

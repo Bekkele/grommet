@@ -1094,6 +1094,17 @@ textarea.ui-input {
   font-size: var(--text-list-title);
 }
 
+/* Long record names stop after 2 lines with "…".
+   The full name is still in the Edit form. */
+.record-row .ui-row-title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
 .ui-row-subtitle {
   font-size: var(--text-secondary);
   color: var(--color-text-secondary);

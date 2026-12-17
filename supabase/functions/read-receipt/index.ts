@@ -10,7 +10,7 @@
 //   3. sends it to Gemini with the secret GEMINI_API_KEY,
 //   4. saves Gemini's token counts to the usage_log table,
 //   5. returns what Gemini read, as JSON:
-//      { vendor, date, total, mileage_km, line_items: [{ description, cost }] }
+//      { title, vendor, date, total, mileage_km, line_items: [{ description, cost }] }
 //
 // The Gemini key is a Supabase secret. It never appears in this
 // file or in the browser.
@@ -42,6 +42,9 @@ function reply(body: unknown, status = 200): Response {
 // What we ask Gemini to read from the receipt.
 const PROMPT = `You are reading a receipt for a Canadian household's maintenance log.
 Return only what is printed on the receipt. If something isn't shown, use null.
+- title: a short name for what was done, in plain words a homeowner would use,
+  at most 40 characters, in sentence case. No part numbers, codes or fees.
+  Examples: "Oil change", "Full service, brakes and battery", "Furnace filter".
 - vendor: the business name.
 - date: the purchase or service date as YYYY-MM-DD.
 - total: the final amount paid in dollars, including tax, as a number (e.g. 89.99).
@@ -54,6 +57,7 @@ Return only what is printed on the receipt. If something isn't shown, use null.
 const RECEIPT_SCHEMA = {
   type: "OBJECT",
   properties: {
+    title: { type: "STRING", nullable: true },
     vendor: { type: "STRING", nullable: true },
     date: { type: "STRING", nullable: true, description: "YYYY-MM-DD" },
     total: { type: "NUMBER", nullable: true },
@@ -70,7 +74,7 @@ const RECEIPT_SCHEMA = {
       },
     },
   },
-  required: ["vendor", "date", "total", "mileage_km", "line_items"],
+  required: ["title", "vendor", "date", "total", "mileage_km", "line_items"],
 };
 
 Deno.serve(async (req) => {
