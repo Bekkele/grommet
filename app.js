@@ -1617,6 +1617,9 @@ function openRecordForm(asset, record = null) {
   }
 
   recordDialog.showModal();
+  // Start on the heading, not the Date box: focusing a date box opens
+  // the calendar on phones. Screen readers also hear what opened.
+  document.getElementById("record-dialog-heading").focus();
 }
 
 // Open the form as a confirm screen for an uploaded receipt.
