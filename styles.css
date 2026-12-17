@@ -401,6 +401,30 @@ fieldset {
   border: none;
   padding: 0;
   margin: 0;
+  min-width: 0;                  /* by default a fieldset won't shrink below its contents */
+}
+
+/* iPhone Safari draws date boxes at a fixed minimum width and ignores
+   width: 100%, which pushed pop-ups sideways on small phones. */
+input[type="date"] {
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+}
+
+input[type="date"]::-webkit-date-and-time-value {
+  text-align: left;              /* Safari centres the date once appearance is off */
+}
+
+/* A pop-up never scrolls sideways: anything still too wide wraps or shrinks. */
+dialog {
+  overflow-x: hidden;
+}
+
+dialog select {
+  max-width: 100%;               /* long thing names in dropdowns */
 }
 
 legend {
