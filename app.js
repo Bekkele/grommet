@@ -1190,7 +1190,11 @@ async function viewReceipt(record) {
 // Delete an asset after asking first.
 async function deleteAsset(asset) {
   const name = assetTitle(asset);
-  if (!confirm("Delete " + name + " and all its maintenance records and reminders? This can't be undone.")) return;
+  if (!confirm("Delete " + name + " and all its maintenance records, receipts and reminders? This can't be undone.")) return;
+
+  // Note its receipts first: deleting the asset deletes its records,
+  // and then nothing would say which files were theirs.
+  const receiptPaths = (recordsFor(asset.id) || []).map((record) => record.receipt_path);
 
   const { error } = await db.from("assets").delete().eq("id", asset.id);
 
@@ -1199,6 +1203,8 @@ async function deleteAsset(asset) {
     assetsStatus.textContent = "Couldn't delete: " + error.message;
     return;
   }
+
+  await removeUnusedReceipts(receiptPaths);
 
   // If we were on this asset's page, go back to the Things tab.
   if (routeAssetId() === asset.id) history.replaceState(null, "", "#things");
@@ -1688,10 +1694,23 @@ async function receiptNotSaved() {
 }
 recordDialog.addEventListener("cancel", receiptNotSaved); // Escape key
 
+// After records are deleted, remove their receipt files from storage.
+// A split receipt is shared by several records: storage's security rule
+// refuses to delete a file that any record still points to, so it stays
+// until the last of those records is deleted. That's expected, not an error.
+async function removeUnusedReceipts(paths) {
+  const unique = [...new Set(paths.filter(Boolean))];
+  if (unique.length === 0) return;
+  const { error } = await db.storage.from("receipts").remove(unique);
+  // The record is already gone, so don't bother the user; just note it.
+  if (error) console.warn("Couldn't remove receipt files:", error.message);
+}
+
 // Delete a record after asking first.
 async function deleteRecord(record) {
   const label = '"' + record.description + '" on ' + record.done_on;
-  if (!confirm("Delete the record " + label + "? This can't be undone.")) return;
+  const what = record.receipt_path ? "the record " + label + " and its receipt" : "the record " + label;
+  if (!confirm("Delete " + what + "? This can't be undone.")) return;
 
   const { error } = await db.from("maintenance_records").delete().eq("id", record.id);
 
@@ -1700,6 +1719,8 @@ async function deleteRecord(record) {
     assetsStatus.textContent = "Couldn't delete: " + error.message;
     return;
   }
+
+  await removeUnusedReceipts([record.receipt_path]);
 
   await loadAssets();
   assetsStatus.classList.remove("error");
