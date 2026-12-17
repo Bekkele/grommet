@@ -1144,6 +1144,9 @@ homeScreen.addEventListener("click", (event) => {
     viewReceipt(recordsById.get(button.dataset.viewReceiptFor));
   } else if (button.dataset.doneReminderId) {
     markReminderDone(remindersById.get(button.dataset.doneReminderId));
+  } else if (button.dataset.editReminderId) {
+    const reminder = remindersById.get(button.dataset.editReminderId);
+    openReminderForm(assetsById.get(reminder.asset_id), reminder);
   } else if (button.dataset.deleteReminderId) {
     deleteReminder(remindersById.get(button.dataset.deleteReminderId));
   }
@@ -1847,6 +1850,9 @@ const reminderFormError = document.getElementById("reminder-form-error");
 const saveReminderBtn = document.getElementById("save-reminder-btn");
 const reminderKmField = document.getElementById("reminder-km-field");
 const reminderLastKmField = document.getElementById("reminder-last-km-field");
+const reminderLastDoneField = document.getElementById("reminder-last-done-field");
+const reminderNextDueField = document.getElementById("reminder-next-due-field");
+const reminderNextKmField = document.getElementById("reminder-next-km-field");
 
 // Turn a YYYY-MM-DD string into a local date (at midnight), and back.
 function parseISODate(text) {
@@ -1937,7 +1943,7 @@ function monthsText(months) {
 }
 
 // One reminder on an asset's page: title, how often, a status badge,
-// then Mark done and Delete.
+// then Mark done, Edit and Delete.
 function buildReminderItem(reminder) {
   const timing = reminderTiming(reminder);
   const li = document.createElement("li");
@@ -1965,6 +1971,7 @@ function buildReminderItem(reminder) {
   actions.className = "record-actions reminder-actions";
   actions.append(
     makeButton("Mark done", "ui-button-secondary", { doneReminderId: reminder.id }, "Mark done: " + reminder.title),
+    makeButton("Edit", "ui-button-secondary", { editReminderId: reminder.id }, "Edit reminder: " + reminder.title),
     makeButton("Delete", "ui-button-danger", { deleteReminderId: reminder.id }, "Delete reminder: " + reminder.title)
   );
   li.append(row, actions);
@@ -2192,35 +2199,51 @@ function buildAssetReminders(asset) {
   return list;
 }
 
-// ----- Add reminder form -----
+// ----- Add and edit reminder form -----
+// The same pop-up adds and edits. Adding asks when it was last done;
+// editing shows when it's next due, so you can change that directly.
 
-// Which asset the reminder form is for.
+// Which asset the reminder form is for, and which reminder (when editing).
 let reminderAssetId = null;
+let editingReminderId = null;
 
-// Show or hide the km boxes. Disabled boxes are skipped when saving.
-function showReminderKmFields(isVehicle) {
-  for (const field of [reminderKmField, reminderLastKmField]) {
-    field.hidden = !isVehicle;
-    field.querySelector("input").disabled = !isVehicle;
-  }
+// Show or hide a field. Disabled boxes are skipped when checking and saving.
+function setFieldShown(field, shown) {
+  field.hidden = !shown;
+  field.querySelector("input").disabled = !shown;
 }
 
-function openReminderForm(asset) {
+function openReminderForm(asset, reminder) {
   reminderAssetId = asset.id;
+  editingReminderId = reminder ? reminder.id : null;
   reminderForm.reset();
   reminderFormError.textContent = "";
   assetsStatus.textContent = "";
-  reminderDialogHeading.textContent = "Add reminder for " + assetTitle(asset);
-
-  const lastDone = document.getElementById("reminder-last-done");
-  lastDone.value = todayISO();
-  lastDone.max = todayISO();
+  reminderDialogHeading.textContent =
+    (reminder ? "Edit reminder for " : "Add reminder for ") + assetTitle(asset);
 
   const isVehicle = asset.type === "vehicle";
-  showReminderKmFields(isVehicle);
-  // Start from the car's current mileage, which is usually close enough.
-  if (isVehicle && asset.mileage_km !== null) {
-    document.getElementById("reminder-last-km").value = asset.mileage_km;
+  setFieldShown(reminderKmField, isVehicle);
+  setFieldShown(reminderLastDoneField, !reminder);
+  setFieldShown(reminderLastKmField, !reminder && isVehicle);
+  setFieldShown(reminderNextDueField, Boolean(reminder));
+  setFieldShown(reminderNextKmField, Boolean(reminder) && isVehicle);
+
+  if (reminder) {
+    // Fill in what's saved now.
+    document.getElementById("reminder-title").value = reminder.title;
+    document.getElementById("reminder-months").value = reminder.every_months ?? "";
+    document.getElementById("reminder-km").value = reminder.every_km ?? "";
+    document.getElementById("reminder-next-due").value = reminder.next_due_on ?? "";
+    document.getElementById("reminder-next-km").value = reminder.next_due_km ?? "";
+  } else {
+    const lastDone = document.getElementById("reminder-last-done");
+    lastDone.value = todayISO();
+    lastDone.max = todayISO();
+    // Start from the car's current mileage, which is usually close enough.
+    if (isVehicle && asset.mileage_km !== null) {
+      document.getElementById("reminder-last-km").value = asset.mileage_km;
+    }
   }
 
   reminderDialog.showModal();
@@ -2246,6 +2269,29 @@ function readReminderForm() {
   if (everyMonths === null && everyKm === null) {
     return { problem: "Fill in how often it repeats: months, kilometres or both." };
   }
+
+  // Editing: the next due date and km come straight from the form.
+  if (editingReminderId) {
+    const nextDueOn = form.get("next_due_on") || null;
+    const nextDueKm = number("next_due_km");
+    if (everyMonths !== null && nextDueOn === null) {
+      return { problem: "Enter the date it's next due." };
+    }
+    if (everyKm !== null && nextDueKm === null) {
+      return { problem: "Enter the mileage it's next due at." };
+    }
+    return {
+      row: {
+        title: form.get("title").trim(),
+        every_months: everyMonths,
+        every_km: everyKm,
+        // Only keep a due date or km if it still repeats that way.
+        next_due_on: everyMonths !== null ? nextDueOn : null,
+        next_due_km: everyKm !== null ? nextDueKm : null,
+      },
+    };
+  }
+
   if (everyKm !== null && lastDoneKm === null) {
     return { problem: "Enter the mileage when it was last done, so we can tell when it's next due." };
   }
@@ -2278,7 +2324,10 @@ reminderForm.addEventListener("submit", async (event) => {
   saveReminderBtn.disabled = true;
   reminderFormError.textContent = "";
   // household_id is filled in by the database, so we don't send it.
-  const { error } = await db.from("reminders").insert(row);
+  const editedId = editingReminderId;
+  const { error } = editedId
+    ? await db.from("reminders").update(row).eq("id", editedId)
+    : await db.from("reminders").insert(row);
   saveReminderBtn.disabled = false;
 
   if (error) {
@@ -2289,8 +2338,13 @@ reminderForm.addEventListener("submit", async (event) => {
   reminderDialog.close();
   await loadAssets();
   assetsStatus.classList.remove("error");
-  assetsStatus.textContent = "Reminder added.";
-  addReminderBtn.focus();
+  if (editedId) {
+    assetsStatus.textContent = "Reminder saved.";
+    focusInView(`[data-edit-reminder-id="${editedId}"]`); // back to its Edit button
+  } else {
+    assetsStatus.textContent = "Reminder added.";
+    addReminderBtn.focus();
+  }
 });
 
 // Mark a reminder done today: it moves on to its next due date and mileage.

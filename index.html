@@ -23,10 +23,10 @@
   <!-- Name and icons for "Add to Home Screen" / installing as an app.
        The big icons are square: phones round the corners themselves. -->
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="styles.css?v=6">
+  <link rel="stylesheet" href="styles.css?v=7">
   <!-- Supabase library (loads window.supabase). "defer" runs scripts in order after the page loads. -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
-  <script src="app.js?v=6" defer></script>
+  <script src="app.js?v=7" defer></script>
 </head>
 <body class="ui-page">
   <a class="skip-link" href="#main">Skip to main content</a>
@@ -190,7 +190,7 @@
       <div id="reminders-view" class="reminders-screen" hidden>
         <div>
           <h2 id="reminders-heading" class="ui-page-title" tabindex="-1">Reminders</h2>
-          <p class="ui-secondary">Open a thing to mark a reminder done, or to add one.</p>
+          <p class="ui-secondary">Open a thing to mark a reminder done, edit it, or add one.</p>
         </div>
         <div id="all-reminders"></div>
         <button type="button" id="starter-tasks-btn" class="ui-button ui-button-secondary ui-button-block">Add seasonal starter tasks</button>
@@ -480,7 +480,8 @@
             </div>
           </fieldset>
 
-          <div class="ui-field">
+          <!-- Adding: when was it last done? -->
+          <div class="ui-field" id="reminder-last-done-field">
             <label for="reminder-last-done">Last done</label>
             <input id="reminder-last-done" name="last_done_on" type="date" required>
           </div>
@@ -488,6 +489,17 @@
           <div class="ui-field" id="reminder-last-km-field">
             <label for="reminder-last-km">Mileage when last done (km)</label>
             <input id="reminder-last-km" name="last_done_km" type="number" inputmode="numeric" min="0" step="1">
+          </div>
+
+          <!-- Editing: when is it next due? -->
+          <div class="ui-field" id="reminder-next-due-field" hidden>
+            <label for="reminder-next-due">Next due</label>
+            <input id="reminder-next-due" name="next_due_on" type="date" disabled>
+          </div>
+          <!-- Only shown for vehicles -->
+          <div class="ui-field" id="reminder-next-km-field" hidden>
+            <label for="reminder-next-km">Next due at (km)</label>
+            <input id="reminder-next-km" name="next_due_km" type="number" inputmode="numeric" min="0" step="1" disabled>
           </div>
 
           <p id="reminder-form-error" class="message error" role="alert"></p>
