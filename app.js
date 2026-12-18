@@ -87,7 +87,41 @@ document.getElementById("year").textContent = new Date().getFullYear();
 function showMessage(text, isError = false) {
   authMessage.textContent = text;
   authMessage.classList.toggle("error", isError);
+  authMessage.classList.remove("check-email");
 }
+
+// After Create account: a red notice with Grommy that rattles, so people
+// notice they have to confirm their email before they can sign in.
+function showCheckEmail() {
+  const grommy = document.createElement("img");
+  grommy.src = "grommy.svg";
+  grommy.alt = "";
+  grommy.width = 48;
+  grommy.height = 48;
+  const text = document.createElement("span");
+  text.textContent = "Check your email for a link to confirm your account, then sign in here.";
+  authMessage.replaceChildren(grommy, text);
+  authMessage.classList.remove("error", "check-email");
+  void authMessage.offsetWidth; // restarts the rattle if it's shown again
+  authMessage.classList.add("check-email");
+}
+
+// ---------- Show / hide password ----------
+const passwordToggle = document.getElementById("password-toggle");
+
+function setPasswordVisible(isVisible) {
+  passwordInput.type = isVisible ? "text" : "password";
+  passwordToggle.textContent = isVisible ? "Hide" : "Show";
+  passwordToggle.setAttribute("aria-label", isVisible ? "Hide password" : "Show password");
+}
+
+passwordToggle.addEventListener("click", () => {
+  setPasswordVisible(passwordInput.type === "password");
+  passwordInput.focus();
+});
+
+// Hide it again when the form is cleared, so it isn't left showing.
+authForm.addEventListener("reset", () => setPasswordVisible(false));
 
 // Disable both buttons while we wait for Supabase, so people can't double-click.
 function setBusy(isBusy) {
@@ -178,7 +212,7 @@ signUpBtn.addEventListener("click", async () => {
     showMessage(error.message, true);
   } else if (!data.session) {
     // Supabase wants the person to confirm their email first.
-    showMessage("Check your email for a link to confirm your account, then sign in here.");
+    showCheckEmail();
     authForm.reset();
   } else {
     showMessage("");

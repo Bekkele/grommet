@@ -26,11 +26,11 @@
   <!-- Name and icons for "Add to Home Screen" / installing as an app.
        The big icons are square: phones round the corners themselves. -->
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="styles.css?v=33">
+  <link rel="stylesheet" href="styles.css?v=34">
   <!-- Supabase library (loads window.supabase). "defer" runs scripts in order after the page loads. -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
   <script src="vehicle-models.js?v=1" defer></script>
-  <script src="app.js?v=36" defer></script>
+  <script src="app.js?v=37" defer></script>
 </head>
 <body class="ui-page">
   <a class="skip-link" href="#main">Skip to main content</a>
@@ -117,12 +117,16 @@
             <svg class="input-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
             <input id="password" name="password" type="password" autocomplete="current-password"
                    minlength="6" required aria-describedby="password-hint">
+            <!-- Shows the password as plain text, and back (app.js) -->
+            <button type="button" id="password-toggle" class="password-toggle"
+                    aria-controls="password" aria-label="Show password">Show</button>
           </div>
           <p id="password-hint" class="ui-hint">At least 6 characters.</p>
         </div>
         <div class="actions">
-          <button type="submit" id="sign-in-btn" class="ui-button ui-button-primary">Sign in</button>
+          <!-- Create account first: people kept pressing Sign in to sign up -->
           <button type="button" id="sign-up-btn" class="ui-button ui-button-secondary">Create account</button>
+          <button type="submit" id="sign-in-btn" class="ui-button ui-button-primary">Sign in</button>
         </div>
       </form>
       <!-- role="status" makes screen readers announce messages here -->
