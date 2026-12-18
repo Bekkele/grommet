@@ -102,3 +102,26 @@ Only add or update. Never delete Notion content. Tell me in one line what you up
 - 2026-12-16: Edit record shows and saves line items (no asset dropdown: items can't move to another thing after saving). Saving adds the new items first, then removes the old ones, and takes the new ones out again if that fails. Unchanged items aren't touched. Changing items doesn't change "What was done" or Cost.
 - 2026-12-16: Deploying the Edge Function needs `--yes` when run by Claude, only after you OK it. Claude's terminal can't push to GitHub: push from GitHub Desktop.
 - 2026-12-16: Logo is the "App icon lockup": `grommy.svg` plus the Fredoka wordmark "gr◎mmet" (ring drawn inline). Icons: SVG plus PNG favicons (Safari ignores SVG), square `apple-touch-icon.png` and `manifest.webmanifest` with square 192/512 icons (phones round the corners).
+- 2026-12-17: Receipt reading retries once (after 2 s) if Gemini is busy (429), failing (5xx), unreachable, or not returning JSON. Each try stops after 40 s. The retry uses `GEMINI_FALLBACK_MODEL` (`gemini-3.5-flash-lite`), sent only the answer format. Every try is logged to `usage_log`.
+- 2026-12-17: Money boxes show a "$" inside. Each line item box has its own visible title.
+- 2026-12-17: Line items have `quantity` (default 1) and optional `unit_price` (`sql/015`); `cost` stays the line total, and typing Qty or Unit price fills it in.
+- 2026-12-17: Export: logo on top, From/To range, records grouped by year with totals and "Total, all years", one row per line item (Qty, Unit price, Total).
+- 2026-12-17: Deleting a record (or its thing) deletes its receipt file too; a split receipt stays until its last record is gone.
+- 2026-12-17: SQL audit found `sql/006`, `010` and `015` never applied; all three were run. Check with a read-only query that each new SQL file really reached the live database. The database is in us-west-2 (moving to Canada is a backlog idea).
+- 2026-12-17: The privacy page is kept in a git stash, on hold, not live.
+- 2026-12-17: Date boxes sit in a `.date-input` wrapper whose `::after` draws the calendar icon (Safari ignores backgrounds on date inputs). Pop-ups with a date box focus their heading (`autofocus`) so phones don't open the calendar. "(optional)" sits at the far right of field titles.
+- 2026-12-17: Home shows KPI cards: Spent (this year), Due soon (next 30 days), Overdue.
+- 2026-12-17: Welcome slides: picture on a coloured tint, white sheet with title and text, Skip and Next, dots below.
+- 2026-12-17: Admins rename the household with `rename_household` (`sql/016`, 1–40 characters). Invite codes have a Copy button.
+- 2026-12-17: Thing tiles use sticker-style pictures drawn like Grommy (`TYPE_STICKERS`); line icons are 2.4 stroke; the selected tab's icon is filled.
+- 2026-12-17: Search on History (what was done, shop, line items, part numbers, notes) and Things filters as you type; every word must match, accents ignored; results are announced to screen readers.
+- 2026-12-17: Plans are per household: `free` or `pro`, with optional `pro_until` (`sql/017`). Grommet admins are listed in `app_admins` (RLS on, no policies) and use the `#admin` screen to give Pro, with or without an end date and a private note. The owner's household is Pro with no end date.
+- 2026-12-17: Free plan: 10 receipt scans a month (Toronto time), counted as different receipt files in `usage_log`. The Edge Function enforces it before reading; re-reading the same receipt is free; if the check itself fails, the scan is allowed. The confirm screen still opens so people can type the details.
+- 2026-12-17: `favicon.ico` (16/32/48) is listed first and the PNG icon last, so Safari shows the logo.
+- 2026-12-17: Long line item names wrap (`min-width: 0`) so prices stay on screen. Stat values longer than 8 characters are a little smaller. On desktop, single screens are capped at 60rem.
+- 2026-12-17: Thing types are vehicle, home, electronics, pet, hobby and other (`sql/018`). Pets have `species` and `born_on`; electronics have brand, model, `serial_number` and `warranty_until`. Hobbies and pets use "expense" wording (Add expense, Expenses); the rest say "record". Seasonal starter tasks are only offered for homes and other things. New types only when they need different fields or behaviour.
+- 2026-12-17: Vehicle Make and Model use a `<datalist>` from `vehicle-models.js` (32 common makes in Canada): suggestions only, anything can be typed; a known make's capitals are tidied on leaving the box.
+- 2026-12-17: A thing's page has one primary button (Add record or Add expense) and a ⋯ menu with Edit, Export and Delete. Members' Make admin and Remove are in the same kind of ⋯ menu. Menus follow the menu button keyboard pattern.
+- 2026-12-17: People can set their own name (`sql/019`): a `profiles` table (RLS on, read your own row only, no direct writes), changed only with `set_my_name` (1–40 characters, empty clears). `list_members` returns names; members show by name with email underneath. The sidebar's household button shows your name (or email) on tablet and desktop.
+- 2026-12-17: The plan shows as a tag (blue Pro, grey Free). Opened records say "Scanned by …" or "Added by …" (from `created_by`). Who last edited is not tracked.
+- 2026-12-17: On tablet and desktop the sign-in is centred in the window and the Household screen is one column (up to 40rem).
