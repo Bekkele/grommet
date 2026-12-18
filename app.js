@@ -1162,6 +1162,7 @@ const MENU_ICONS = {
   more: '<circle cx="5" cy="12" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/>' +
     '<circle cx="19" cy="12" r="1.3" fill="currentColor"/>',
   edit: '<path d="M4 20h4L19 9l-4-4L4 16Z"/><path d="m13.5 6.5 4 4"/>',
+  add: '<path d="M12 5v14M5 12h14"/>',
   export: '<path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/>',
   delete: '<path d="M4 7h16"/><path d="M9 7V4.5h6V7"/><path d="M6.5 7 7.5 20h9l1-13"/><path d="M10 11v5.5M14 11v5.5"/>',
   // A shield with a tick
@@ -1170,14 +1171,22 @@ const MENU_ICONS = {
   remove: '<circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6"/><path d="M16 11h5"/>',
 };
 
-// The top of an asset's page: a big "Add record" button, then a ⋯
-// button that opens a menu with Edit, Export and Delete.
+// The top of an asset's page: "Scan a receipt" (main button), "Add manually"
+// (type the record in yourself), then a ⋯ button with Edit, Export and Delete.
+// Scanning here works like on Home, so people don't have to go back to Home.
 function assetActionButtons(asset) {
   const name = assetTitle(asset);
   const word = recordWord(asset);
-  const addRecord = makeButton("Add " + word, "ui-button-primary", { addRecordFor: asset.id }, "Add " + word + " for " + name);
-  addRecord.classList.remove("ui-button-small");
-  return [addRecord, makeAssetMenu(asset)];
+  const scan = makeButton("Scan a receipt", "ui-button-primary", { scanReceipt: asset.id }, "Scan a receipt for " + name);
+  scan.classList.remove("ui-button-small");
+  // Same scan icon as Home's button
+  scan.prepend(makeIcon('<path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="3"/>', 20));
+  scan.disabled = scanIsBusy; // still busy from a scan started earlier
+  const addManually = makeButton("Add manually", "ui-button-secondary", { addRecordFor: asset.id },
+    "Add " + word + " manually for " + name);
+  addManually.classList.remove("ui-button-small");
+  addManually.classList.add("add-manually-btn"); // phones: hidden, it's in the ⋯ menu instead
+  return [scan, addManually, makeAssetMenu(asset)];
 }
 
 // One row in the ⋯ menu: an icon and a word.
@@ -1217,6 +1226,10 @@ function makeMenu(toggleLabel, menuLabel, items) {
 
 function makeAssetMenu(asset) {
   const name = assetTitle(asset);
+  // Phones only (CSS hides it on wider screens, where the button shows instead)
+  const addManually = document.createElement("button");
+  addManually.type = "button";
+  addManually.dataset.addRecordFor = asset.id;
   const edit = document.createElement("button");
   edit.type = "button";
   edit.dataset.editId = asset.id;
@@ -1227,11 +1240,13 @@ function makeAssetMenu(asset) {
   del.type = "button";
   del.dataset.deleteId = asset.id;
   const items = [
+    makeMenuItem(addManually, "add", "Add manually"),
     makeMenuItem(edit, "edit", "Edit"),
     makeMenuItem(exportLink, "export", "Export"),
     makeMenuItem(del, "delete", "Delete"),
   ];
   del.classList.add("menu-item-danger");
+  addManually.classList.add("menu-item-phone-only");
 
   const wrapper = makeMenu("More actions for " + name, "Actions for " + name, items);
   wrapper.querySelector(".menu-toggle").dataset.menuFor = asset.id;
@@ -1242,8 +1257,10 @@ function makeAssetMenu(asset) {
 // Keyboard: Enter, Space or ↓ opens it on the first item; ↑ opens it
 // on the last. Inside it, ↑ ↓ Home End move, Escape closes and goes
 // back to ⋯, Tab closes. A click anywhere else closes it too.
+// Items hidden by CSS (like "Add manually" on wider screens) are skipped.
 function menuItems(menu) {
-  return [...menu.querySelectorAll('[role="menuitem"]')];
+  return [...menu.querySelectorAll('[role="menuitem"]')]
+    .filter((item) => getComputedStyle(item).display !== "none");
 }
 
 function openMenu(toggle, focusLast = false) {
@@ -1862,6 +1879,7 @@ function openAssetForm(asset = null) {
 
 addAssetBtn.addEventListener("click", () => openAssetForm());
 document.getElementById("home-add-asset-btn").addEventListener("click", () => openAssetForm());
+document.getElementById("home-add-thing-btn").addEventListener("click", () => openAssetForm());
 
 cancelAssetBtn.addEventListener("click", () => assetDialog.close());
 
@@ -1872,7 +1890,10 @@ homeScreen.addEventListener("click", (event) => {
   const button = event.target.closest("button");
   if (!button) return;
 
-  if (button.dataset.addRecordFor) {
+  if (button.dataset.scanReceipt) {
+    // Progress shows on this thing's page, and the confirm screen picks this thing
+    startScan(assetReceiptStatus, button.dataset.scanReceipt);
+  } else if (button.dataset.addRecordFor) {
     openRecordForm(assetsById.get(button.dataset.addRecordFor));
   } else if (button.dataset.editId) {
     openAssetForm(assetsById.get(button.dataset.editId));
@@ -2390,12 +2411,14 @@ function openReceiptConfirm(path, receipt) {
   document.getElementById("record-description").placeholder = "e.g. Oil change";
 
   // The asset dropdown: a "Choose" prompt, then every asset.
-  // Nothing is picked for you, so a record can't land on the wrong asset.
+  // Scanned from Home: nothing is picked, so a record can't land on the wrong asset.
+  // Scanned from a thing's page: that thing is picked (it can still be changed).
   const prompt = new Option("Choose an asset", "");
   recordAssetSelect.replaceChildren(prompt);
   for (const asset of allAssets) {
     recordAssetSelect.append(new Option(assetTitle(asset), asset.id));
   }
+  if (scanAssetId && assetsById.has(scanAssetId)) recordAssetSelect.value = scanAssetId;
   showMileageFor(null);
 
   const dateInput = document.getElementById("record-date");
@@ -2435,7 +2458,7 @@ async function receiptNotSaved() {
   const path = confirmingReceiptPath;
   confirmingReceiptPath = null;
   // Put focus back on the button that started it, once the form has closed.
-  setTimeout(() => uploadReceiptBtn.focus());
+  setTimeout(focusScanButton);
 
   showReceiptStatus("Not saved. Removing the uploaded receipt…");
   const { data, error } = await db.storage.from("receipts").remove([path]);
@@ -3621,9 +3644,39 @@ const MAX_RECEIPT_BYTES = 10 * 1024 * 1024; // 10 MB, same limit as the bucket
 const MAX_IMAGE_WIDTH = 1200;               // px
 
 // Show a receipt message. isError = true makes it red.
+// Scans can start on Home or on a thing's page. Progress shows under the
+// button that was pressed; these remember which one.
+const assetReceiptStatus = document.getElementById("asset-receipt-status");
+let activeReceiptStatus = receiptStatus;
+let scanIsBusy = false;
+let scanAssetId = null; // the thing whose page the scan started on (null = Home)
+
 function showReceiptStatus(text, isError = false) {
-  receiptStatus.textContent = text;
-  receiptStatus.classList.toggle("error", isError);
+  activeReceiptStatus.textContent = text;
+  activeReceiptStatus.classList.toggle("error", isError);
+}
+
+// Open the photo/file picker, and remember where to show progress
+// and which thing to pick on the confirm screen (none from Home).
+function startScan(statusElement, assetId = null) {
+  receiptStatus.textContent = "";
+  assetReceiptStatus.textContent = "";
+  activeReceiptStatus = statusElement;
+  scanAssetId = assetId;
+  receiptInput.click();
+}
+
+// Turn every Scan a receipt button off while a scan is running, and on again after.
+function setScanBusy(isBusy) {
+  scanIsBusy = isBusy;
+  uploadReceiptBtn.disabled = isBusy;
+  for (const button of document.querySelectorAll("[data-scan-receipt]")) button.disabled = isBusy;
+}
+
+// Put focus back on the Scan a receipt button that started the scan.
+function focusScanButton() {
+  if (activeReceiptStatus === assetReceiptStatus) focusInView("[data-scan-receipt]");
+  else uploadReceiptBtn.focus();
 }
 
 // e.g. 2,345,678 bytes → "2.2 MB"
@@ -3659,7 +3712,7 @@ async function resizeImage(file) {
 }
 
 // The button opens the hidden file picker.
-uploadReceiptBtn.addEventListener("click", () => receiptInput.click());
+uploadReceiptBtn.addEventListener("click", () => startScan(receiptStatus));
 
 // Runs when a file has been chosen.
 receiptInput.addEventListener("change", async () => {
@@ -3684,7 +3737,7 @@ receiptInput.addEventListener("change", async () => {
     return;
   }
 
-  uploadReceiptBtn.disabled = true;
+  setScanBusy(true);
 
   // Photos get resized; PDFs are uploaded as they are.
   let upload = file;
@@ -3710,14 +3763,14 @@ receiptInput.addEventListener("change", async () => {
         sizeNote = format + " converted to JPG, " + sizeNote;
       }
     } catch (error) {
-      uploadReceiptBtn.disabled = false;
+      setScanBusy(false);
       showReceiptStatus("This photo couldn't be read. Try a JPG or PNG.", true);
       return;
     }
   }
 
   if (upload.size > MAX_RECEIPT_BYTES) {
-    uploadReceiptBtn.disabled = false;
+    setScanBusy(false);
     showReceiptStatus("That file is over 10 MB. Try a smaller one.", true);
     return;
   }
@@ -3732,7 +3785,7 @@ receiptInput.addEventListener("change", async () => {
     .upload(path, upload, { contentType, upsert: false });
 
   if (error) {
-    uploadReceiptBtn.disabled = false;
+    setScanBusy(false);
     showReceiptStatus("Couldn't upload: " + error.message, true);
     return;
   }
@@ -3740,7 +3793,7 @@ receiptInput.addEventListener("change", async () => {
   // Now ask the read-receipt Edge Function what's on it.
   showReceiptStatus("Receipt uploaded (" + sizeNote + "). Reading it… this usually takes under 30 seconds, but can take up to a minute and a half.");
   await readReceipt(path, sizeNote);
-  uploadReceiptBtn.disabled = false;
+  setScanBusy(false);
 });
 
 // Ask the read-receipt Edge Function what's on the receipt,

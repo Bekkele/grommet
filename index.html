@@ -26,11 +26,11 @@
   <!-- Name and icons for "Add to Home Screen" / installing as an app.
        The big icons are square: phones round the corners themselves. -->
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="styles.css?v=34">
+  <link rel="stylesheet" href="styles.css?v=38">
   <!-- Supabase library (loads window.supabase). "defer" runs scripts in order after the page loads. -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
   <script src="vehicle-models.js?v=1" defer></script>
-  <script src="app.js?v=37" defer></script>
+  <script src="app.js?v=41" defer></script>
 </head>
 <body class="ui-page">
   <a class="skip-link" href="#main">Skip to main content</a>
@@ -141,18 +141,26 @@
       <!-- ===== Home tab ===== -->
       <div id="home-view" class="home">
         <div class="home-intro">
-          <p id="home-greeting" class="ui-eyebrow"></p>
-          <h2 id="home-heading" class="ui-page-title" tabindex="-1">Home</h2>
+          <p id="home-greeting" class="home-greeting"></p>
+          <h2 id="home-heading" class="ui-page-title" tabindex="-1" aria-describedby="home-description">Home</h2>
+          <p id="home-description" class="page-description">What&rsquo;s coming up, what you&rsquo;ve spent this year and the things you look after, at a glance.</p>
         </div>
 
         <!-- Scan a receipt. The real file picker is hidden; this button opens it.
              Phones: under the title. Tablet and desktop: top right, above the title. -->
         <div class="home-scan">
           <input type="file" id="receipt-input" accept="image/*,application/pdf" hidden>
-          <button type="button" id="upload-receipt-btn" class="ui-button ui-button-primary ui-button-big" aria-describedby="receipt-hint">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="3"/></svg>
-            Scan a receipt
-          </button>
+          <!-- Scan a receipt (main) and Add a thing (secondary), side by side -->
+          <div class="home-buttons">
+            <button type="button" id="upload-receipt-btn" class="ui-button ui-button-primary ui-button-big" aria-describedby="receipt-hint">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="3"/></svg>
+              Scan a receipt
+            </button>
+            <button type="button" id="home-add-thing-btn" class="ui-button ui-button-secondary ui-button-big">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14"/></svg>
+              Add a thing
+            </button>
+          </div>
           <p id="receipt-hint" class="ui-secondary home-receipt-hint">A photo or PDF, up to 10 MB. We fill in the details for you to check.</p>
           <p id="receipt-status" class="message" role="status" aria-live="polite"></p>
         </div>
@@ -185,7 +193,8 @@
       <div id="things-view" class="things-screen" hidden>
         <div>
           <p id="things-count" class="ui-eyebrow"></p>
-          <h2 id="assets-heading" class="ui-page-title" tabindex="-1">Your things</h2>
+          <h2 id="assets-heading" class="ui-page-title" tabindex="-1" aria-describedby="things-description">Your things</h2>
+          <p id="things-description" class="page-description">Everything your household looks after. Open one to see its records and reminders.</p>
         </div>
         <!-- Search: filters the list below as you type (nothing is sent anywhere) -->
         <div class="search-field" id="things-search-field" hidden>
@@ -204,8 +213,8 @@
       <!-- ===== History tab: every record, grouped by month ===== -->
       <div id="history-view" class="history-screen" hidden>
         <div>
-          <p class="ui-eyebrow">Every thing, newest first</p>
-          <h2 id="household-timeline-heading" class="ui-page-title" tabindex="-1">History</h2>
+          <h2 id="household-timeline-heading" class="ui-page-title" tabindex="-1" aria-describedby="history-description">History</h2>
+          <p id="history-description" class="page-description">Every repair, service and expense for all your things, newest first, grouped by month.</p>
         </div>
         <!-- Search: filters the list below as you type (nothing is sent anywhere) -->
         <div class="search-field" id="history-search-field" hidden>
@@ -223,7 +232,8 @@
       <div id="admin-view" class="admin-screen" hidden>
         <div>
           <p class="ui-eyebrow">Grommet admin</p>
-          <h2 id="admin-heading" class="ui-page-title" tabindex="-1">Households</h2>
+          <h2 id="admin-heading" class="ui-page-title" tabindex="-1" aria-describedby="admin-description">Households</h2>
+          <p id="admin-description" class="page-description">Every Grommet household and its plan. Give a household Pro here.</p>
         </div>
         <p id="admin-summary" class="ui-secondary" role="status" aria-live="polite"></p>
         <ul id="admin-list" class="admin-list"></ul>
@@ -232,8 +242,8 @@
       <!-- ===== Reminders tab ===== -->
       <div id="reminders-view" class="reminders-screen" hidden>
         <div>
-          <h2 id="reminders-heading" class="ui-page-title" tabindex="-1">Reminders</h2>
-          <p class="ui-secondary">Open a thing to mark a reminder done, edit it, or add one.</p>
+          <h2 id="reminders-heading" class="ui-page-title" tabindex="-1" aria-describedby="reminders-description">Reminders</h2>
+          <p id="reminders-description" class="page-description">Upkeep that&rsquo;s due, by date or km, for all your things. Open a thing to mark a reminder done, edit it or add one.</p>
         </div>
         <div id="all-reminders"></div>
         <button type="button" id="starter-tasks-btn" class="ui-button ui-button-secondary ui-button-block">Add seasonal starter tasks</button>
@@ -243,7 +253,8 @@
       <div id="household-view" class="household-screen" hidden>
         <div>
           <p class="ui-eyebrow">Settings</p>
-          <h2 id="household-heading" class="ui-page-title" tabindex="-1">Household</h2>
+          <h2 id="household-heading" class="ui-page-title" tabindex="-1" aria-describedby="household-description">Household</h2>
+          <p id="household-description" class="page-description">Your name, the people who share your things, invite codes and your plan.</p>
         </div>
 
         <!-- Your household's name and how many people are in it -->
@@ -316,7 +327,10 @@
           </div>
         </div>
 
+        <!-- Scan a receipt, Add manually and the ⋯ menu (app.js: assetActionButtons) -->
         <div id="asset-page-actions" class="asset-actions"></div>
+        <!-- Progress of a scan started on this page -->
+        <p id="asset-receipt-status" class="message" role="status" aria-live="polite"></p>
 
         <!-- Spent, Records and Next reminder -->
         <dl id="asset-page-stats" class="asset-stats"></dl>

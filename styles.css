@@ -1612,6 +1612,41 @@ body.exporting .ui-tabbar {
   gap: 4px;
 }
 
+/* One sentence under each page title saying what the page is for */
+.page-description {
+  margin: 6px 0 0;
+  max-width: 36rem;
+  font-size: 15px;
+  line-height: 1.4;
+  color: var(--color-text-secondary);
+}
+
+/* "Hi Bee" (or the date) above the Home title: big, but still lighter than the title */
+.home-greeting {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.15;
+  color: var(--color-text-secondary);
+}
+
+/* Scan a receipt and Add a thing, side by side.
+   Very narrow phones: they wrap onto two lines rather than squash. */
+.home-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.home-buttons .ui-button-big {
+  flex: 1 1 10rem;
+  width: auto;
+  padding: 0 10px;
+  gap: 6px;
+  font-size: 16px;
+  white-space: nowrap;             /* keep each label on one line */
+}
+
 #receipt-status:not(:empty) {
   margin-top: 8px;
 }
@@ -1628,13 +1663,19 @@ body.exporting .ui-tabbar {
   .home-scan {
     order: -1;                     /* shown first, though it comes after the title in the page */
     align-self: flex-end;
-    max-width: 22rem;
+    max-width: 30rem;              /* room for both buttons */
     text-align: right;
   }
 
-  .home .ui-button-big {
-    width: auto;
+  .home .home-buttons {
+    justify-content: flex-end;
+  }
+
+  .home .home-buttons .ui-button-big {
+    flex: 0 0 auto;
     padding: 0 28px;
+    gap: 10px;
+    font-size: 17px;
   }
 }
 
@@ -1806,8 +1847,30 @@ body.exporting .ui-tabbar {
   gap: 8px;
 }
 
+/* Phones: Scan a receipt fills the row beside the ⋯ button.
+   Add manually is inside the ⋯ menu instead. */
+.asset-actions .ui-button {
+  min-height: 48px;
+}
+
 .asset-actions .ui-button-primary {
-  flex: 1 1 auto;                  /* fills the row beside the ⋯ button */
+  flex: 1 1 auto;
+  gap: 8px;
+}
+
+.asset-actions .add-manually-btn {
+  display: none;
+}
+
+/* Tablet and desktop: the Add manually button shows, so the menu doesn't repeat it */
+@media (min-width: 48rem) {
+  .asset-actions .add-manually-btn {
+    display: inline-flex;
+  }
+
+  .menu .menu-item-phone-only {
+    display: none;
+  }
 }
 
 /* ---------- The ⋯ menu (Edit, Export, Delete) ---------- */
@@ -1917,8 +1980,10 @@ body.exporting .ui-tabbar {
   color: var(--color-text-secondary);
 }
 
+/* Tablet and desktop: all three on one row, at their natural width */
 @media (min-width: 48rem) {
-  .asset-actions .ui-button-primary {
+  .asset-actions .ui-button-primary,
+  .asset-actions > .ui-button-secondary {
     flex: none;
   }
 }
