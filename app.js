@@ -326,6 +326,9 @@ signOutBtn.addEventListener("click", async () => {
 let currentHouseholdId = null;
 let currentHouseholdName = "";
 
+// Each household member's id → how to show them ("you", a name or an email).
+let memberNames = new Map();
+
 async function loadHousehold() {
   householdInfo.textContent = "Loading household…";
 
@@ -351,6 +354,9 @@ async function loadHousehold() {
     householdInfo.textContent = "Couldn't load your household.";
     return;
   }
+
+  // Names for "Added by …" on records: "you", a name, or an email.
+  memberNames = new Map(members.map((m) => [m.user_id, m.is_me ? "you" : m.display_name || m.email]));
 
   const count = members.length;
   const people = count === 1 ? "1 member" : count + " members";
@@ -422,18 +428,17 @@ function renderMembers(members) {
       item.append(actions);
     }
 
+    // Admins get a ⋯ menu on everyone else's row: Make admin, Remove.
     if (iAmAdmin && !member.is_me) {
-      const actions = document.createElement("div");
-      actions.className = "record-actions reminder-actions";
-
+      const who = member.display_name || member.email;
+      const items = [];
       if (member.role !== "admin") {
-        actions.append(memberButton("Make admin", "make-admin", member));
+        items.push(makeMenuItem(memberButton("make-admin", member), "admin", "Make admin"));
       }
-      const removeBtn = memberButton("Remove", "remove", member);
-      removeBtn.classList.replace("ui-button-secondary", "ui-button-danger");
-      actions.append(removeBtn);
-
-      item.append(actions);
+      const removeItem = makeMenuItem(memberButton("remove", member), "remove", "Remove");
+      removeItem.classList.add("menu-item-danger");
+      items.push(removeItem);
+      row.append(makeMenu("More actions for " + who, "Actions for " + who, items));
     }
 
     memberList.append(item);
@@ -447,12 +452,23 @@ function renderMembers(members) {
 
 // ---------- Plans: Free and Pro (sql/017) ----------
 // What the Household screen says about the plan.
-function planText(plan) {
-  if (plan.is_pro) return plan.pro_until ? "Pro plan until " + plan.pro_until : "Pro plan";
-  if (plan.scans_this_month >= plan.scan_limit) {
-    return "Free plan · all " + plan.scan_limit + " scans used this month";
-  }
-  return "Free plan · " + plan.scans_this_month + " of " + plan.scan_limit + " scans this month";
+// The plan as a tag ("Pro" or "Free"), plus a few words beside it:
+// "until 2027-01-31", or "3 of 10 scans this month".
+function planTag(plan) {
+  const tag = document.createElement("span");
+  tag.className = "ui-badge " + (plan.is_pro ? "ui-badge-pro" : "ui-badge-plain");
+  tag.textContent = plan.is_pro ? "Pro" : "Free";
+  // Screen readers hear "Pro plan", not just "Pro".
+  const hidden = document.createElement("span");
+  hidden.className = "visually-hidden";
+  hidden.textContent = " plan";
+  tag.append(hidden);
+
+  let note = "";
+  if (plan.is_pro) note = plan.pro_until ? "until " + plan.pro_until : "";
+  else if (plan.scans_this_month >= plan.scan_limit) note = "all " + plan.scan_limit + " scans used this month";
+  else note = plan.scans_this_month + " of " + plan.scan_limit + " scans this month";
+  return note ? [tag, " " + note] : [tag];
 }
 
 // The hint under Scan a receipt, as written in index.html.
@@ -464,7 +480,7 @@ async function refreshPlan() {
   const { data } = await db.rpc("my_plan");
   const plan = data && data[0];
   const line = document.getElementById("household-plan");
-  if (line) line.textContent = plan ? planText(plan) : "";
+  if (line) line.replaceChildren(...(plan ? planTag(plan) : []));
 
   const hint = document.getElementById("receipt-hint");
   hint.textContent = RECEIPT_HINT;
@@ -511,7 +527,7 @@ async function loadAdmin() {
 function planBadge(h) {
   const badge = document.createElement("span");
   if (h.is_pro) {
-    badge.className = "ui-badge ui-badge-later";
+    badge.className = "ui-badge ui-badge-pro";
     badge.textContent = h.pro_until ? "Pro until " + h.pro_until : "Pro";
   } else {
     badge.className = "ui-badge ui-badge-plain";
@@ -700,15 +716,11 @@ document.getElementById("my-name-form").addEventListener("submit", async (event)
   document.getElementById("edit-my-name-btn")?.focus(); // back where the person started
 });
 
-// A small button that remembers which member it's for.
-function memberButton(label, action, member) {
+// A menu button that remembers which member it's for.
+function memberButton(action, member) {
   const button = document.createElement("button");
   button.type = "button";
-  button.className = "ui-button ui-button-secondary ui-button-small";
-  button.textContent = label;
-  // Screen readers hear "Remove Pat", not just "Remove".
   const who = member.display_name || member.email;
-  button.setAttribute("aria-label", label + " " + who);
   button.dataset.action = action;
   button.dataset.userId = member.user_id;
   button.dataset.email = who; // their name if set, else their email
@@ -1035,6 +1047,12 @@ function buildRecordRow(record, showAsset) {
 
   if (record.notes) body.append(makeMeta(record.notes, "ui-secondary"));
 
+  // Who added it: "Scanned by Bek" (from a receipt) or "Added by you".
+  if (record.created_by) {
+    const who = memberNames.get(record.created_by) || "a former member";
+    body.append(makeMeta((record.receipt_path ? "Scanned by " : "Added by ") + who, "ui-secondary record-added-by"));
+  }
+
   const label = record.description + " on " + record.done_on;
   const actions = document.createElement("div");
   actions.className = "record-actions";
@@ -1110,6 +1128,10 @@ const MENU_ICONS = {
   edit: '<path d="M4 20h4L19 9l-4-4L4 16Z"/><path d="m13.5 6.5 4 4"/>',
   export: '<path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/>',
   delete: '<path d="M4 7h16"/><path d="M9 7V4.5h6V7"/><path d="M6.5 7 7.5 20h9l1-13"/><path d="M10 11v5.5M14 11v5.5"/>',
+  // A shield with a tick
+  admin: '<path d="M12 3 5 6v5c0 4.5 3 8 7 10 4-2 7-5.5 7-10V6Z"/><path d="m9 12 2 2 4-4"/>',
+  // A person with a minus
+  remove: '<circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6"/><path d="M16 11h5"/>',
 };
 
 // The top of an asset's page: a big "Add record" button, then a ⋯
@@ -1133,16 +1155,15 @@ function makeMenuItem(element, icon, text) {
   return element;
 }
 
-function makeAssetMenu(asset) {
-  const name = assetTitle(asset);
+// A ⋯ button and its (closed) menu of items from makeMenuItem.
+function makeMenu(toggleLabel, menuLabel, items) {
   const wrapper = document.createElement("div");
   wrapper.className = "asset-menu";
 
   const toggle = document.createElement("button");
   toggle.type = "button";
   toggle.className = "ui-button ui-button-secondary menu-toggle";
-  toggle.dataset.menuFor = asset.id;
-  toggle.setAttribute("aria-label", "More actions for " + name);
+  toggle.setAttribute("aria-label", toggleLabel);
   toggle.setAttribute("aria-haspopup", "menu");
   toggle.setAttribute("aria-expanded", "false");
   toggle.append(makeIcon(MENU_ICONS.more, 22));
@@ -1150,9 +1171,16 @@ function makeAssetMenu(asset) {
   const menu = document.createElement("div");
   menu.className = "menu";
   menu.setAttribute("role", "menu");
-  menu.setAttribute("aria-label", "Actions for " + name);
+  menu.setAttribute("aria-label", menuLabel);
   menu.hidden = true;
+  menu.append(...items);
 
+  wrapper.append(toggle, menu);
+  return wrapper;
+}
+
+function makeAssetMenu(asset) {
+  const name = assetTitle(asset);
   const edit = document.createElement("button");
   edit.type = "button";
   edit.dataset.editId = asset.id;
@@ -1162,14 +1190,15 @@ function makeAssetMenu(asset) {
   const del = document.createElement("button");
   del.type = "button";
   del.dataset.deleteId = asset.id;
-  menu.append(
+  const items = [
     makeMenuItem(edit, "edit", "Edit"),
     makeMenuItem(exportLink, "export", "Export"),
     makeMenuItem(del, "delete", "Delete"),
-  );
+  ];
   del.classList.add("menu-item-danger");
 
-  wrapper.append(toggle, menu);
+  const wrapper = makeMenu("More actions for " + name, "Actions for " + name, items);
+  wrapper.querySelector(".menu-toggle").dataset.menuFor = asset.id;
   return wrapper;
 }
 

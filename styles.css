@@ -2688,3 +2688,17 @@ body:has(#auth-screen:not([hidden])) .site-header {
   background: var(--color-bg);
   color: var(--color-text-secondary);
 }
+
+/* Pro plan: blue tint, dark blue text (about 7:1 contrast) */
+.ui-badge-pro {
+  background: #E3EEFB;
+  color: #0B4A8F;
+}
+
+/* The plan line on Household: tag, then words beside it */
+#household-plan {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+}
