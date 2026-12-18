@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Grommet</title>
-  <meta name="description" content="Track maintenance on your car, home and other things you own.">
+  <meta name="description" content="Track maintenance and expenses on your car, home, hobbies and other things you own.">
   <!-- Inter, the design system's font (design/README.md) -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -26,10 +26,10 @@
   <!-- Name and icons for "Add to Home Screen" / installing as an app.
        The big icons are square: phones round the corners themselves. -->
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="styles.css?v=27">
+  <link rel="stylesheet" href="styles.css?v=29">
   <!-- Supabase library (loads window.supabase). "defer" runs scripts in order after the page loads. -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
-  <script src="app.js?v=27" defer></script>
+  <script src="app.js?v=29" defer></script>
 </head>
 <body class="ui-page">
   <a class="skip-link" href="#main">Skip to main content</a>
@@ -377,6 +377,9 @@
             <legend>Type</legend>
             <label class="radio"><input type="radio" name="type" value="vehicle" checked> Vehicle</label>
             <label class="radio"><input type="radio" name="type" value="home"> Home system or appliance</label>
+            <label class="radio"><input type="radio" name="type" value="electronics"> Electronics</label>
+            <label class="radio"><input type="radio" name="type" value="pet"> Pet</label>
+            <label class="radio"><input type="radio" name="type" value="hobby"> Hobby</label>
             <label class="radio"><input type="radio" name="type" value="other"> Other</label>
           </fieldset>
 
@@ -432,6 +435,69 @@
             <div class="ui-field">
               <label for="other-notes">Notes <span class="optional">(optional)</span></label>
               <textarea id="other-notes" name="notes" rows="3"></textarea>
+            </div>
+          </fieldset>
+
+          <!-- Hobby fields -->
+          <fieldset id="fields-hobby" class="type-fields" hidden disabled>
+            <legend class="visually-hidden">Hobby details</legend>
+            <div class="ui-field">
+              <label for="hobby-name">Name</label>
+              <input id="hobby-name" name="name" type="text" required autocomplete="off" placeholder="e.g. Cycling">
+            </div>
+            <div class="ui-field">
+              <label for="hobby-notes">Notes <span class="optional">(optional)</span></label>
+              <textarea id="hobby-notes" name="notes" rows="3"></textarea>
+            </div>
+          </fieldset>
+
+          <!-- Pet fields -->
+          <fieldset id="fields-pet" class="type-fields" hidden disabled>
+            <legend class="visually-hidden">Pet details</legend>
+            <div class="ui-field">
+              <label for="pet-name">Name</label>
+              <input id="pet-name" name="name" type="text" required autocomplete="off" placeholder="e.g. Biscuit">
+            </div>
+            <div class="ui-field">
+              <label for="pet-species">Kind <span class="optional">(optional)</span></label>
+              <input id="pet-species" name="species" type="text" maxlength="60" autocomplete="off" placeholder="e.g. Dog · Labrador">
+            </div>
+            <div class="ui-field">
+              <label for="pet-born">Born <span class="optional">(optional)</span></label>
+              <span class="date-input"><input id="pet-born" name="born_on" type="date" min="1950-01-01" max="2100-12-31"></span>
+            </div>
+            <div class="ui-field">
+              <label for="pet-notes">Notes <span class="optional">(optional)</span></label>
+              <textarea id="pet-notes" name="notes" rows="3"></textarea>
+            </div>
+          </fieldset>
+
+          <!-- Electronics fields -->
+          <fieldset id="fields-electronics" class="type-fields" hidden disabled>
+            <legend class="visually-hidden">Electronics details</legend>
+            <div class="ui-field">
+              <label for="electronics-name">Name</label>
+              <input id="electronics-name" name="name" type="text" required autocomplete="off" placeholder="e.g. Laptop">
+            </div>
+            <div class="ui-field">
+              <label for="electronics-brand">Brand <span class="optional">(optional)</span></label>
+              <input id="electronics-brand" name="brand" type="text" autocomplete="off">
+            </div>
+            <div class="ui-field">
+              <label for="electronics-model">Model <span class="optional">(optional)</span></label>
+              <input id="electronics-model" name="model" type="text" autocomplete="off">
+            </div>
+            <div class="ui-field">
+              <label for="electronics-serial">Serial number <span class="optional">(optional)</span></label>
+              <input id="electronics-serial" name="serial_number" type="text" maxlength="100" autocomplete="off">
+            </div>
+            <div class="ui-field">
+              <label for="electronics-warranty">Warranty ends <span class="optional">(optional)</span></label>
+              <span class="date-input"><input id="electronics-warranty" name="warranty_until" type="date" min="1990-01-01" max="2100-12-31"></span>
+            </div>
+            <div class="ui-field">
+              <label for="electronics-notes">Notes <span class="optional">(optional)</span></label>
+              <textarea id="electronics-notes" name="notes" rows="3"></textarea>
             </div>
           </fieldset>
 

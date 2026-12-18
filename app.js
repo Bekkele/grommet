@@ -812,6 +812,9 @@ const TYPE_LABELS = {
   vehicle: "Vehicle",
   home: "Home system or appliance",
   other: "Other",
+  hobby: "Hobby",
+  pet: "Pet",
+  electronics: "Electronics",
 };
 
 // Formats numbers the Canadian way, e.g. 84,500
@@ -852,6 +855,24 @@ function makeMeta(text, className = "record-meta") {
   return p;
 }
 
+// Things whose entries are "expenses" rather than maintenance "records".
+const EXPENSE_TYPES = ["hobby", "pet"];
+
+function hasExpenses(asset) {
+  return Boolean(asset) && EXPENSE_TYPES.includes(asset.type);
+}
+
+// What one entry is called for this thing: "expense" or "record".
+function recordWord(asset) {
+  return hasExpenses(asset) ? "expense" : "record";
+}
+
+// "Record" or "Expense", with a capital.
+function RecordWord(asset) {
+  const word = recordWord(asset);
+  return word.charAt(0).toUpperCase() + word.slice(1);
+}
+
 // The detail lines shown under an asset's name.
 function assetDetails(asset) {
   if (asset.type === "vehicle") {
@@ -859,6 +880,17 @@ function assetDetails(asset) {
   }
   if (asset.type === "home") {
     const parts = [asset.location, asset.brand, asset.model].filter(Boolean);
+    return parts.length ? [parts.join(" · ")] : [];
+  }
+  if (asset.type === "pet") {
+    // e.g. "Dog · Labrador · Born 2021-04-02"
+    const parts = [asset.species, asset.born_on && "Born " + asset.born_on].filter(Boolean);
+    return parts.length ? [parts.join(" · ")] : [];
+  }
+  if (asset.type === "electronics") {
+    // e.g. "Apple MacBook Air · Warranty until 2027-06-30"
+    const parts = [[asset.brand, asset.model].filter(Boolean).join(" "),
+      asset.warranty_until && "Warranty until " + asset.warranty_until].filter(Boolean);
     return parts.length ? [parts.join(" · ")] : [];
   }
   return asset.notes ? [asset.notes] : [];
@@ -1022,7 +1054,8 @@ function buildHistory(records) {
 // The Add record / Edit / Export / Delete buttons on an asset's page.
 function assetActionButtons(asset) {
   const name = assetTitle(asset);
-  const addRecord = makeButton("Add record", "ui-button-primary", { addRecordFor: asset.id }, "Add record for " + name);
+  const word = recordWord(asset);
+  const addRecord = makeButton("Add " + word, "ui-button-primary", { addRecordFor: asset.id }, "Add " + word + " for " + name);
   addRecord.classList.remove("ui-button-small");
   return [
     addRecord,
@@ -1059,7 +1092,7 @@ function buildAssetStats(asset) {
 
   const stats = [
     { value: spent, label: "Spent", note: "All time" },
-    { value: count, label: "Records", note: "On file" },
+    { value: count, label: RecordWord(asset) + "s", note: "On file" },
     next
       ? { value: dueBadgeText(next), label: "Next reminder", note: next.reminder.title }
       : { value: "—", label: "Next reminder", note: "None set" },
@@ -1270,7 +1303,8 @@ function recordSearchTexts(record) {
 
 // What a thing search looks in: its name and the details on its card.
 function assetSearchTexts(asset) {
-  return [assetTitle(asset), TYPE_LABELS[asset.type], asset.location, asset.brand, asset.model, asset.notes];
+  return [assetTitle(asset), TYPE_LABELS[asset.type], asset.location, asset.brand, asset.model, asset.notes,
+    asset.species, asset.serial_number];
 }
 
 // Tell screen readers how many matched (the list itself changes silently).
@@ -1342,6 +1376,8 @@ function renderAssetPage(asset) {
   // e.g. "Vehicle · 84,500 km" or "Home system or appliance · Basement"
   assetPageType.textContent = [TYPE_LABELS[asset.type], ...assetDetails(asset)].join(" · ");
   assetPageTitle.textContent = assetTitle(asset);
+  document.getElementById("asset-timeline-heading").textContent =
+    hasExpenses(asset) ? "Expenses" : "Service history";
   const tile = makeTile(asset);
   tile.classList.add("ui-tile-large");
   tile.firstChild.setAttribute("width", 34);
@@ -1352,7 +1388,7 @@ function renderAssetPage(asset) {
 
   const records = recordsFor(asset.id);
   if (records === null) assetTimeline.replaceChildren(makeMeta("History couldn't load. Try refreshing the page."));
-  else if (records.length === 0) assetTimeline.replaceChildren(makeEmptyCard("No records yet. Add one, or scan a receipt from Home."));
+  else if (records.length === 0) assetTimeline.replaceChildren(makeEmptyCard("No " + recordWord(asset) + "s yet. Add one, or scan a receipt from Home."));
   else assetTimeline.replaceChildren(buildRecordRows(records, false));
 
   // On wide screens the Things list stays beside this page.
@@ -1394,7 +1430,7 @@ function renderView(moveFocus) {
   if (onTab && tab === "admin") loadAdmin();
 
   // The title is also the file name the browser suggests when saving as PDF.
-  if (exportAsset) document.title = assetTitle(exportAsset) + " maintenance history";
+  if (exportAsset) document.title = assetTitle(exportAsset) + (hasExpenses(exportAsset) ? " expenses" : " maintenance history");
   else if (asset) document.title = assetTitle(asset) + " · Grommet";
   else document.title = TABS[tab].title;
 
@@ -1429,7 +1465,7 @@ function focusInView(selector) {
 // Show only the fields for the chosen type. "disabled" fields are
 // skipped by form checks and not sent, so hidden fields don't get in the way.
 function showFieldsForType(type) {
-  for (const t of ["vehicle", "home", "other"]) {
+  for (const t of Object.keys(TYPE_LABELS)) {
     const group = document.getElementById("fields-" + t);
     group.hidden = t !== type;
     group.disabled = t !== type;
@@ -1561,7 +1597,8 @@ async function deleteAsset(asset) {
 }
 
 // Every asset column the form can fill in.
-const ASSET_FIELDS = ["name", "make", "model", "year", "mileage_km", "location", "brand", "notes"];
+const ASSET_FIELDS = ["name", "make", "model", "year", "mileage_km", "location", "brand", "notes",
+  "species", "born_on", "serial_number", "warranty_until"];
 
 // Turn the form's values into a row for the database.
 // Empty boxes become null, number boxes become whole numbers.
@@ -1942,8 +1979,13 @@ function openRecordForm(asset, record = null) {
   assetsStatus.textContent = "";
 
   recordDialogHeading.textContent =
-    (record ? "Edit record for " : "Add record for ") + assetTitle(asset);
-  saveRecordBtn.textContent = record ? "Save changes" : "Save record";
+    (record ? "Edit " : "Add ") + recordWord(asset) + " for " + assetTitle(asset);
+  saveRecordBtn.textContent = record ? "Save changes" : "Save " + recordWord(asset);
+  // Expenses: "What was it" (e.g. Vet check-up); everything else: "What was done".
+  const expense = hasExpenses(asset);
+  document.querySelector('label[for="record-description"]').textContent = expense ? "What was it" : "What was done";
+  document.getElementById("record-description").placeholder =
+    asset.type === "pet" ? "e.g. Vet check-up" : expense ? "e.g. New bike tires" : "e.g. Oil change";
 
   // Default to today, and don't allow dates in the future.
   const dateInput = document.getElementById("record-date");
@@ -1987,6 +2029,9 @@ function openReceiptConfirm(path, receipt) {
 
   recordDialogHeading.textContent = "Confirm receipt";
   saveRecordBtn.textContent = "Save record";
+  // The receipt screen isn't tied to one thing yet, so the general words.
+  document.querySelector('label[for="record-description"]').textContent = "What was done";
+  document.getElementById("record-description").placeholder = "e.g. Oil change";
 
   // The asset dropdown: a "Choose" prompt, then every asset.
   // Nothing is picked for you, so a record can't land on the wrong asset.
@@ -2147,7 +2192,9 @@ recordForm.addEventListener("submit", async (event) => {
   const count = savedAssetIds.length;
   assetsStatus.classList.remove("error");
   assetsStatus.textContent =
-    editedId ? "Changes saved." : count > 1 ? count + " records added." : "Record added.";
+    editedId ? "Changes saved."
+      : count > 1 ? count + " records added."
+      : RecordWord(assetsById.get(savedAssetIds[0])) + " added.";
   if (fromReceipt) {
     const names = savedAssetIds.map((id) => assetTitle(assetsById.get(id)));
     showReceiptStatus(count > 1
@@ -2322,9 +2369,9 @@ function renderExport(asset) {
   const parts = [];
   if (from || to) {
     parts.push("Showing " + (from && to ? from + " to " + to : from ? "from " + from : "up to " + to));
-    parts.push(plural(records.length, "record"));
+    parts.push(plural(records.length, recordWord(asset)));
   } else {
-    parts.push(plural(records.length, "record"));
+    parts.push(plural(records.length, recordWord(asset)));
     if (records.length > 0) parts[0] += " from " + records.at(-1).done_on + " to " + records[0].done_on;
   }
   const total = subtotal(records);
@@ -2349,10 +2396,10 @@ function buildExportTable(asset, records) {
   table.className = "export-table";
 
   const caption = document.createElement("caption");
-  caption.textContent = "Maintenance history by year, newest first";
+  caption.textContent = (hasExpenses(asset) ? "Expenses" : "Maintenance history") + " by year, newest first";
   table.append(caption);
 
-  const headings = ["Date", "Work done", "Shop"];
+  const headings = ["Date", hasExpenses(asset) ? "Expense" : "Work done", "Shop"];
   if (isVehicle) headings.push("Mileage");
   headings.push("Qty", "Unit price", "Total");
   const numberColumns = ["Mileage", "Qty", "Unit price", "Total"];
@@ -2652,6 +2699,24 @@ const TYPE_STICKERS = {
     '<path d="M5 11 16 16v10.5L5 21.5Z" fill="#FFF1DC"/>' +
     '<path d="M27 11 16 16v10.5l11-5Z" fill="#F4CF7A"/>' +
     '<path d="M10.5 8.5 21.5 13.5v3.5" fill="none" stroke="#D99A2B" stroke-width="2"/>',
+  hobby:
+    '<path d="M16 5C9.4 5 4.5 9.8 4.5 15.6c0 5.6 4.6 10.4 10.6 10.4 2 0 2.9-1 2.9-2.3 0-1.8-1.6-2.4-1.6-3.9 0-1.3 1-2.2 2.5-2.2h3c3.8 0 6.6-2.4 6.6-6C28.5 9.4 22.9 5 16 5Z" fill="#FFF1DC"/>' +
+    '<circle cx="10.5" cy="15" r="2.1" fill="#E4574A"/>' +
+    '<circle cx="13" cy="9.8" r="2.1" fill="#F4CF7A"/>' +
+    '<circle cx="19" cy="9.3" r="2.1" fill="#34A06A"/>' +
+    '<circle cx="23.6" cy="13" r="2.1" fill="#0A66D6"/>',
+  pet:
+    // A paw print
+    '<ellipse cx="16" cy="21" rx="6.5" ry="5.5" fill="#FFF1DC"/>' +
+    '<ellipse cx="8" cy="14" rx="2.6" ry="3.2" fill="#D99A2B"/>' +
+    '<ellipse cx="12.6" cy="8.6" rx="2.6" ry="3.2" fill="#D99A2B"/>' +
+    '<ellipse cx="19.4" cy="8.6" rx="2.6" ry="3.2" fill="#D99A2B"/>' +
+    '<ellipse cx="24" cy="14" rx="2.6" ry="3.2" fill="#D99A2B"/>',
+  electronics:
+    // A laptop
+    '<rect x="7" y="7" width="18" height="13" rx="2" fill="#FFF1DC"/>' +
+    '<rect x="10" y="10" width="12" height="7" rx="1" fill="#CFE8FF" stroke-width="1.6"/>' +
+    '<path d="M4 23h24l-2 3.5H6Z" fill="#F4CF7A"/>',
 };
 
 // A sticker picture (above) as an SVG. Every shape gets the dark outline
@@ -2758,7 +2823,7 @@ function buildThingCard(asset) {
   const count = document.createElement("span");
   count.className = "ui-small";
   const records = recordsFor(asset.id);
-  count.textContent = records === null ? "History couldn't load" : plural(records.length, "record");
+  count.textContent = records === null ? "History couldn't load" : plural(records.length, recordWord(asset));
   text.append(name, count);
 
   link.append(makeTile(asset, true), text);
@@ -3128,7 +3193,7 @@ function openStarterTasks() {
     select.setAttribute("aria-describedby", schedule.id);
     select.append(new Option("Don't add", ""));
     for (const asset of allAssets) {
-      const fits = task.for === "vehicle" ? asset.type === "vehicle" : asset.type !== "vehicle";
+      const fits = task.for === "vehicle" ? asset.type === "vehicle" : asset.type === "home" || asset.type === "other";
       if (fits) select.append(new Option(assetTitle(asset), asset.id));
     }
 
