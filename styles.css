@@ -2539,3 +2539,59 @@ body:has(#auth-screen:not([hidden])) .site-header {
   width: 100%;
   padding-left: 42px;
 }
+
+/* ---------- Grommet admin ---------- */
+.admin-screen {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.admin-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.admin-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.admin-card-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+
+.admin-card-name {
+  font-size: var(--text-section-title);
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+
+.admin-card-emails {
+  margin: 0;
+  overflow-wrap: anywhere;          /* long email addresses wrap */
+}
+
+.admin-card .ui-small {
+  margin: 0;
+}
+
+.admin-card .ui-button {
+  margin-top: 6px;
+}
+
+/* A plain grey badge (Free) */
+.ui-badge-plain {
+  background: var(--color-bg);
+  color: var(--color-text-secondary);
+}

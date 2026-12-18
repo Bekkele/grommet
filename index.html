@@ -23,10 +23,10 @@
   <!-- Name and icons for "Add to Home Screen" / installing as an app.
        The big icons are square: phones round the corners themselves. -->
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="styles.css?v=24">
+  <link rel="stylesheet" href="styles.css?v=25">
   <!-- Supabase library (loads window.supabase). "defer" runs scripts in order after the page loads. -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
-  <script src="app.js?v=23" defer></script>
+  <script src="app.js?v=25" defer></script>
 </head>
 <body class="ui-page">
   <a class="skip-link" href="#main">Skip to main content</a>
@@ -207,6 +207,16 @@
         <div id="household-timeline"></div>
       </div>
 
+      <!-- ===== Grommet admin (#admin): every household and its plan ===== -->
+      <div id="admin-view" class="admin-screen" hidden>
+        <div>
+          <p class="ui-eyebrow">Grommet admin</p>
+          <h2 id="admin-heading" class="ui-page-title" tabindex="-1">Households</h2>
+        </div>
+        <p id="admin-summary" class="ui-secondary" role="status" aria-live="polite"></p>
+        <ul id="admin-list" class="admin-list"></ul>
+      </div>
+
       <!-- ===== Reminders tab ===== -->
       <div id="reminders-view" class="reminders-screen" hidden>
         <div>
@@ -263,6 +273,13 @@
             <button type="submit" id="join-btn" class="ui-button ui-button-secondary">Join household</button>
           </form>
           <p id="join-result" class="message" role="status" aria-live="polite"></p>
+        </section>
+
+        <!-- Only for the people who run Grommet (checked by the database) -->
+        <section id="admin-link-card" class="ui-card settings-card" aria-labelledby="admin-link-heading" hidden>
+          <h3 id="admin-link-heading" class="ui-section-title">Grommet admin</h3>
+          <p class="ui-hint">See every household and give Pro, with or without an end date.</p>
+          <a href="#admin" class="ui-button ui-button-secondary">Open admin</a>
         </section>
 
         <section class="ui-card settings-card" aria-labelledby="account-heading">
@@ -614,6 +631,50 @@
           <div class="actions">
             <button type="submit" id="save-rename-btn" class="ui-button ui-button-primary">Save</button>
             <button type="button" id="cancel-rename-btn" class="ui-button ui-button-secondary">Cancel</button>
+          </div>
+        </form>
+      </dialog>
+
+      <!-- Change a household's plan (a pop-up dialog, Grommet admins only) -->
+      <dialog id="plan-dialog" aria-labelledby="plan-dialog-heading">
+        <form id="plan-form" novalidate>
+          <h3 id="plan-dialog-heading">Change plan</h3>
+          <p id="plan-dialog-for" class="ui-hint"></p>
+
+          <fieldset class="ui-field">
+            <legend>Plan</legend>
+            <label class="radio"><input type="radio" name="plan" value="free"> Free (10 scans a month)</label>
+            <label class="radio"><input type="radio" name="plan" value="pro"> Pro (no scan limit)</label>
+          </fieldset>
+
+          <div class="ui-field" id="plan-length-field">
+            <label for="plan-length">How long</label>
+            <select id="plan-length">
+              <option value="none">No end date</option>
+              <option value="14">14 days</option>
+              <option value="30">30 days</option>
+              <option value="90">90 days</option>
+              <option value="date">Until a date I pick</option>
+            </select>
+          </div>
+
+          <div class="ui-field" id="plan-until-field" hidden>
+            <label for="plan-until">Last day of Pro</label>
+            <span class="date-input"><input id="plan-until" type="date"></span>
+          </div>
+
+          <div class="ui-field">
+            <label for="plan-note">Note <span class="optional">(optional)</span></label>
+            <input id="plan-note" type="text" maxlength="200" autocomplete="off"
+                   placeholder="e.g. Demo for Sam" aria-describedby="plan-note-hint">
+            <p id="plan-note-hint" class="ui-hint">Only Grommet admins see this.</p>
+          </div>
+
+          <p id="plan-form-error" class="message error" role="alert"></p>
+
+          <div class="actions">
+            <button type="submit" id="save-plan-btn" class="ui-button ui-button-primary">Save</button>
+            <button type="button" id="cancel-plan-btn" class="ui-button ui-button-secondary">Cancel</button>
           </div>
         </form>
       </dialog>

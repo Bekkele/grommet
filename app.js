@@ -363,7 +363,17 @@ async function loadHousehold() {
   const detail = document.createElement("span");
   detail.className = "ui-secondary";
   detail.textContent = people + " · " + myRole;
-  householdInfo.replaceChildren(name, detail);
+  // e.g. "Free plan · 3 of 10 scans this month" or "Pro until 2027-01-31"
+  const planLine = document.createElement("span");
+  planLine.className = "ui-secondary";
+  const { data: plans } = await db.rpc("my_plan");
+  planLine.textContent = plans && plans[0] ? planText(plans[0]) : "";
+  householdInfo.replaceChildren(name, detail, planLine);
+
+  // The Grommet admin link, for the people who run Grommet only.
+  // (Hiding it is for tidiness: the database refuses everyone else.)
+  const { data: isAdmin } = await db.rpc("is_app_admin");
+  document.getElementById("admin-link-card").hidden = !isAdmin;
 
   currentHouseholdName = household.name;
   const initial = household.name.charAt(0).toUpperCase();
@@ -420,6 +430,156 @@ function renderMembers(members) {
   resetInvitesBtn.hidden = !iAmAdmin;
   renameHouseholdBtn.hidden = !iAmAdmin;
 }
+
+// ---------- Plans: Free and Pro (sql/017) ----------
+// What the Household screen says about the plan.
+function planText(plan) {
+  if (plan.is_pro) return plan.pro_until ? "Pro until " + plan.pro_until : "Pro";
+  if (plan.scans_this_month >= plan.scan_limit) {
+    return "Free plan · all " + plan.scan_limit + " scans used this month";
+  }
+  return "Free plan · " + plan.scans_this_month + " of " + plan.scan_limit + " scans this month";
+}
+
+// ---------- Grommet admin: every household and its plan ----------
+// Only the people in the app_admins table can use this. The database
+// checks that on every call; the app only shows what it's given.
+const adminList = document.getElementById("admin-list");
+const adminSummary = document.getElementById("admin-summary");
+const planDialog = document.getElementById("plan-dialog");
+const planForm = document.getElementById("plan-form");
+const planLengthSelect = document.getElementById("plan-length");
+const planUntilField = document.getElementById("plan-until-field");
+const planUntilInput = document.getElementById("plan-until");
+const planNoteInput = document.getElementById("plan-note");
+const planFormError = document.getElementById("plan-form-error");
+let adminHouseholds = new Map(); // household id → its row
+let editingPlanFor = null;       // the household being changed
+
+async function loadAdmin() {
+  adminSummary.textContent = "Loading households…";
+  const { data, error } = await db.rpc("admin_list_households");
+  if (error) {
+    adminList.replaceChildren();
+    adminSummary.textContent = error.message; // e.g. "Only Grommet admins can see this."
+    return;
+  }
+  adminHouseholds = new Map(data.map((h) => [h.household_id, h]));
+  const pro = data.filter((h) => h.is_pro).length;
+  adminSummary.textContent = plural(data.length, "household") + " · " + pro + " on Pro";
+  adminList.replaceChildren(...data.map(buildAdminCard));
+}
+
+// The badge for a household's plan.
+function planBadge(h) {
+  const badge = document.createElement("span");
+  if (h.is_pro) {
+    badge.className = "ui-badge ui-badge-later";
+    badge.textContent = h.pro_until ? "Pro until " + h.pro_until : "Pro";
+  } else {
+    badge.className = "ui-badge ui-badge-plain";
+    badge.textContent = h.plan === "pro" ? "Free · Pro ended " + h.pro_until : "Free";
+  }
+  return badge;
+}
+
+// One household: name, plan, members, scans, note and Change plan.
+function buildAdminCard(h) {
+  const li = document.createElement("li");
+  li.className = "ui-card admin-card";
+
+  const top = document.createElement("div");
+  top.className = "admin-card-top";
+  const name = document.createElement("strong");
+  name.className = "admin-card-name";
+  name.textContent = h.name;
+  top.append(name, planBadge(h));
+
+  const members = makeMeta((h.member_emails || "No members") + " · " + plural(h.member_count, "member"), "ui-secondary admin-card-emails");
+  const usage = makeMeta(
+    "Since " + h.created_at.slice(0, 10) + " · " + plural(h.scans_this_month, "scan") + " this month" +
+      (h.last_scan_at ? " · last " + h.last_scan_at.slice(0, 10) : ""),
+    "ui-small");
+  li.append(top, members, usage);
+  if (h.plan_note) li.append(makeMeta("Note: " + h.plan_note, "ui-small"));
+
+  const change = makeButton("Change plan", "ui-button-secondary", { planFor: h.household_id }, "Change plan for " + h.name);
+  li.append(change);
+  return li;
+}
+
+adminList.addEventListener("click", (event) => {
+  const button = event.target.closest("[data-plan-for]");
+  if (button) openPlanForm(adminHouseholds.get(button.dataset.planFor));
+});
+
+// Show "How long" only for Pro, and the date box only for "a date I pick".
+function updatePlanFields() {
+  const isPro = planForm.elements.plan.value === "pro";
+  document.getElementById("plan-length-field").hidden = !isPro;
+  planUntilField.hidden = !isPro || planLengthSelect.value !== "date";
+}
+planForm.addEventListener("change", updatePlanFields);
+
+function openPlanForm(h) {
+  editingPlanFor = h;
+  document.getElementById("plan-dialog-for").textContent = h.name + " · " + (h.member_emails || "no members");
+  planForm.elements.plan.value = h.is_pro ? "pro" : "free";
+  // Pro already with an end date: keep that date. Otherwise suggest 30 days.
+  if (h.is_pro && h.pro_until) {
+    planLengthSelect.value = "date";
+    planUntilInput.value = h.pro_until;
+  } else {
+    planLengthSelect.value = h.is_pro ? "none" : "30";
+    planUntilInput.value = "";
+  }
+  planUntilInput.min = todayISO();
+  planNoteInput.value = h.plan_note || "";
+  planFormError.textContent = "";
+  updatePlanFields();
+  planDialog.showModal();
+}
+
+document.getElementById("cancel-plan-btn").addEventListener("click", () => planDialog.close());
+
+planForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const plan = planForm.elements.plan.value;
+  // The last day of Pro: none, today + N days, or the date picked.
+  let until = null;
+  if (plan === "pro" && planLengthSelect.value === "date") {
+    until = planUntilInput.value;
+    if (!until) {
+      planFormError.textContent = "Pick the last day of Pro.";
+      planUntilInput.focus();
+      return;
+    }
+  } else if (plan === "pro" && planLengthSelect.value !== "none") {
+    const end = parseISODate(todayISO());
+    end.setDate(end.getDate() + Number(planLengthSelect.value));
+    until = toISODate(end);
+  }
+
+  const saveBtn = document.getElementById("save-plan-btn");
+  saveBtn.disabled = true;
+  const { error } = await db.rpc("admin_set_plan", {
+    target_household: editingPlanFor.household_id,
+    new_plan: plan,
+    new_pro_until: until,
+    note: planNoteInput.value,
+  });
+  saveBtn.disabled = false;
+  if (error) {
+    planFormError.textContent = "Couldn't save: " + error.message;
+    return;
+  }
+
+  const householdId = editingPlanFor.household_id;
+  planDialog.close();
+  await loadAdmin();
+  adminSummary.textContent = "Plan saved for " + adminHouseholds.get(householdId).name + ".";
+  adminList.querySelector('[data-plan-for="' + householdId + '"]')?.focus();
+});
 
 // ---------- Rename household (admins only, sql/016) ----------
 const renameHouseholdBtn = document.getElementById("rename-household-btn");
@@ -995,6 +1155,7 @@ async function loadAssets() {
 //   index.html#history      → History (household timeline)
 //   index.html#reminders    → Reminders (all of them)
 //   index.html#household    → Household (from the household button)
+//   index.html#admin        → Grommet admin (only for the people who run Grommet)
 //   index.html#asset/<id>   → that asset's page
 //   index.html#export/<id>  → print-friendly history
 // Using the address means the browser's Back button works, and any
@@ -1005,6 +1166,7 @@ const thingsView = document.getElementById("things-view");
 const historyView = document.getElementById("history-view");
 const remindersView = document.getElementById("reminders-view");
 const householdView = document.getElementById("household-view");
+const adminView = document.getElementById("admin-view");
 const assetView = document.getElementById("asset-view");
 
 // Each screen: its view, the heading that gets focus when you open it,
@@ -1015,6 +1177,7 @@ const TABS = {
   history: { view: historyView, heading: "household-timeline-heading", title: "History · Grommet" },
   reminders: { view: remindersView, heading: "reminders-heading", title: "Reminders · Grommet" },
   household: { view: householdView, heading: "household-heading", title: "Household · Grommet" },
+  admin: { view: adminView, heading: "admin-heading", title: "Admin · Grommet" },
 };
 
 // Which tab the address asks for. Anything unknown means Home.
@@ -1203,6 +1366,7 @@ function renderView(moveFocus) {
   if (exportAsset) renderExport(exportAsset);
   else if (asset) renderAssetPage(asset);
   else renderTabs();
+  if (onTab && tab === "admin") loadAdmin();
 
   // The title is also the file name the browser suggests when saving as PDF.
   if (exportAsset) document.title = assetTitle(exportAsset) + " maintenance history";
@@ -3188,6 +3352,8 @@ function resetHouseholdUI() {
   historyView.hidden = true;
   remindersView.hidden = true;
   householdView.hidden = true;
+  adminView.hidden = true;
+  adminList.replaceChildren();
   assetView.hidden = true;
 }
 
