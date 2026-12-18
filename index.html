@@ -26,11 +26,11 @@
   <!-- Name and icons for "Add to Home Screen" / installing as an app.
        The big icons are square: phones round the corners themselves. -->
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="styles.css?v=42">
+  <link rel="stylesheet" href="styles.css?v=43">
   <!-- Supabase library (loads window.supabase). "defer" runs scripts in order after the page loads. -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
   <script src="vehicle-models.js?v=1" defer></script>
-  <script src="app.js?v=45" defer></script>
+  <script src="app.js?v=46" defer></script>
 </head>
 <body class="ui-page">
   <a class="skip-link" href="#main">Skip to main content</a>
@@ -71,7 +71,7 @@
     <a id="household-pill" class="household-pill" href="#household" hidden>
       <span id="household-pill-initial" class="household-pill-initial" aria-hidden="true"></span>
       <span class="household-pill-text">
-        <span id="household-pill-name">Household</span>
+        <span id="household-pill-name">Account</span>
         <!-- Tablet and desktop only: who's signed in -->
         <span class="household-pill-user"><span class="visually-hidden">Signed in as </span><span id="household-pill-user"></span></span>
       </span>
@@ -203,7 +203,7 @@
         <div>
           <p id="things-count" class="ui-eyebrow"></p>
           <h2 id="assets-heading" class="ui-page-title" tabindex="-1" aria-describedby="things-description">Your things</h2>
-          <p id="things-description" class="page-description">Everything your household looks after. Open one to see its records and reminders.</p>
+          <p id="things-description" class="page-description">Everything you look after. Open one to see its records and reminders.</p>
         </div>
         <!-- Scan a receipt here too, so people don't have to go back to Home -->
         <div class="things-scan">
@@ -289,44 +289,58 @@
         <div>
           <p class="ui-eyebrow">Settings</p>
           <h2 id="household-heading" class="ui-page-title" tabindex="-1" aria-describedby="household-description">Household</h2>
-          <p id="household-description" class="page-description">Your name, the people who share your things, invite codes and your plan.</p>
+          <!-- app.js changes this once a household is set up -->
+          <p id="household-description" class="page-description">Your name, your plan, and sharing Grommet with the people you live with.</p>
         </div>
 
-        <!-- Your household's name and how many people are in it -->
+        <!-- Just you: your name and plan. Set up: the household's name, who's in it and the plan. -->
         <div class="ui-card profile-card">
           <span id="household-initial" class="ui-tile profile-tile" aria-hidden="true"></span>
-          <p id="household-info" class="profile-text">Loading household…</p>
-          <!-- Admins only -->
+          <p id="household-info" class="profile-text">Loading…</p>
+          <!-- Set up, admins only -->
           <button type="button" id="rename-household-btn" class="ui-button ui-button-secondary ui-button-small profile-edit" hidden>Edit<span class="visually-hidden"> household name</span></button>
+          <!-- Just you -->
+          <button type="button" id="edit-my-name-top-btn" class="ui-button ui-button-secondary ui-button-small profile-edit" hidden>Edit<span class="visually-hidden"> your name</span></button>
         </div>
 
-        <section aria-labelledby="members-heading">
+        <!-- Just you: start a household -->
+        <section id="create-household-card" class="ui-card settings-card" aria-labelledby="create-household-heading" hidden>
+          <h3 id="create-household-heading" class="ui-section-title">Share with your household</h3>
+          <p class="ui-hint">Create a household to share your things, records, receipts and reminders with the people you live with. You&rsquo;ll name it, then invite them.</p>
+          <button type="button" id="create-household-btn" class="ui-button ui-button-primary">Create a household</button>
+        </section>
+
+        <!-- Shown once someone has joined -->
+        <section id="members-section" aria-labelledby="members-heading" hidden>
           <h3 id="members-heading" class="ui-section-title section-title-gap" tabindex="-1">Members</h3>
           <ul id="member-list" class="ui-list member-list"></ul>
           <p id="member-result" class="message" role="status" aria-live="polite"></p>
           <button type="button" id="leave-btn" class="ui-button ui-button-danger ui-button-block leave-button" hidden>Leave household</button>
         </section>
 
-        <section class="ui-card settings-card" aria-labelledby="invite-heading">
-          <h3 id="invite-heading" class="ui-section-title">Invite someone</h3>
-          <p class="ui-hint">Create a code and give it to the person you want to add. It works once and expires in 7 days.</p>
+        <!-- Set up: invite people -->
+        <section id="invite-card" class="ui-card settings-card" aria-labelledby="invite-heading" hidden>
+          <h3 id="invite-heading" class="ui-section-title" tabindex="-1">Invite people</h3>
+          <p class="ui-hint">Make a code, then send it by message or email, or read it out. Each code works once and expires in 7 days.</p>
           <div class="card-actions">
             <button type="button" id="invite-btn" class="ui-button ui-button-primary">Create invite code</button>
             <!-- Admins only -->
             <button type="button" id="reset-invites-btn" class="ui-button ui-button-secondary" hidden>Reset invite codes</button>
           </div>
-          <p id="invite-result" class="message" role="status" aria-live="polite"></p>
+          <!-- The code, then Copy, Share and Email (app.js: showInvite) -->
+          <div id="invite-result" class="invite-result" role="status" aria-live="polite"></div>
         </section>
 
-        <section class="ui-card settings-card" aria-labelledby="join-heading">
-          <h3 id="join-heading" class="ui-section-title">Join a household</h3>
+        <!-- Only while you're the only person in your space -->
+        <section id="join-card" class="ui-card settings-card" aria-labelledby="join-heading">
+          <h3 id="join-heading" class="ui-section-title">Have an invite code?</h3>
           <form id="join-form" novalidate>
             <div class="ui-field">
               <label for="invite-code">Invite code</label>
               <input id="invite-code" name="invite-code" type="text" required
                      autocomplete="off" autocapitalize="characters" spellcheck="false"
                      minlength="8" maxlength="8" aria-describedby="invite-code-hint">
-              <p id="invite-code-hint" class="ui-hint">8 letters and numbers. You'll leave your current household.</p>
+              <p id="invite-code-hint" class="ui-hint">8 letters and numbers. Your things come with you.</p>
             </div>
             <button type="submit" id="join-btn" class="ui-button ui-button-secondary">Join household</button>
           </form>
@@ -343,6 +357,11 @@
         <section class="ui-card settings-card" aria-labelledby="account-heading">
           <h3 id="account-heading" class="ui-section-title">Your account</h3>
           <p class="signed-in-as">Signed in as <strong id="user-email"></strong></p>
+          <!-- Set up: your name lives here (the top card shows the household) -->
+          <div id="account-name-row" class="account-name-row" hidden>
+            <p class="signed-in-as">Your name: <strong id="account-name"></strong></p>
+            <button type="button" id="edit-my-name-btn" class="ui-button ui-button-secondary ui-button-small">Edit name</button>
+          </div>
           <button type="button" id="sign-out-btn" class="ui-button ui-button-secondary">Sign out</button>
         </section>
       </div>
@@ -799,7 +818,7 @@
             <label for="my-name">Name</label>
             <input id="my-name" name="name" type="text" maxlength="40"
                    autocomplete="name" aria-describedby="my-name-hint">
-            <p id="my-name-hint" class="ui-hint">People in your household see this instead of your email. Up to 40 characters. Leave it empty to show your email.</p>
+            <p id="my-name-hint" class="ui-hint">Shown instead of your email, here and to anyone you share a household with. Up to 40 characters. Leave it empty to show your email.</p>
           </div>
 
           <p id="my-name-form-error" class="message error" role="alert"></p>

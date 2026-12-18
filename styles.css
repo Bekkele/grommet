@@ -2590,9 +2590,31 @@ body:has(#auth-screen:not([hidden])) .site-header {
   flex-shrink: 0;
 }
 
-.copy-code-btn {
-  margin-left: 8px;
-  vertical-align: middle;
+/* The invite code on its own line, then Copy, Share and Email */
+.invite-result:not(:empty) {
+  margin-top: var(--space-2);
+}
+
+.invite-code-line {
+  margin: 0;
+}
+
+.invite-result .ui-button {
+  text-decoration: none;
+}
+
+/* Your account: your name and its Edit button side by side */
+.account-name-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1);
+  margin-bottom: var(--space-2);
+}
+
+.account-name-row .signed-in-as {
+  margin: 0;
 }
 
 .profile-name {

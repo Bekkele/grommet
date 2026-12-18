@@ -364,13 +364,13 @@ let currentHouseholdName = "";
 let memberNames = new Map();
 
 async function loadHousehold() {
-  householdInfo.textContent = "Loading household…";
+  householdInfo.textContent = "Loading…";
 
   // "rpc" calls a function we wrote in the database (see sql/001_households.sql).
   // It returns the household's id.
   const { data: householdId, error: ensureError } = await db.rpc("ensure_household");
   if (ensureError) {
-    householdInfo.textContent = "Couldn't load your household: " + ensureError.message;
+    householdInfo.textContent = "Couldn't load your account: " + ensureError.message;
     return;
   }
   currentHouseholdId = householdId;
@@ -378,14 +378,14 @@ async function loadHousehold() {
   // Row-level security means these only return OUR household's rows.
   const { data: household, error: householdError } = await db
     .from("households")
-    .select("name")
+    .select("name, set_up_at")
     .single();
 
   // list_members (sql/013) also gives each person's email and role.
   const { data: members, error: membersError } = await db.rpc("list_members");
 
   if (householdError || membersError) {
-    householdInfo.textContent = "Couldn't load your household.";
+    householdInfo.textContent = "Couldn't load your account.";
     return;
   }
 
@@ -393,16 +393,25 @@ async function loadHousehold() {
   memberNames = new Map(members.map((m) => [m.user_id, m.is_me ? "you" : m.display_name || m.email]));
 
   const count = members.length;
-  const people = count === 1 ? "1 member" : count + " members";
   const me = members.find((member) => member.is_me);
-  const myRole = me && me.role === "admin" ? "You're an admin" : "You're a member";
-  // Name in bold on top, then e.g. "4 members · You're an admin"
+  const iAmAdmin = Boolean(me && me.role === "admin");
+  myDisplayName = me ? me.display_name || "" : "";
+  const myLabel = me ? me.display_name || me.email : "";
+  // A household is only "real" once it's named or someone joined (sql/022).
+  // Until then it's just your own space, and the app doesn't call it a household.
+  householdIsSetUp = Boolean(household.set_up_at) || count > 1;
+
+  // Top card. Just you: your name, "Just you". Set up: household name,
+  // e.g. "4 members · You're an admin" (or "Just you so far").
   const name = document.createElement("strong");
   name.className = "profile-name";
-  name.textContent = household.name;
+  name.textContent = householdIsSetUp ? household.name : myLabel;
   const detail = document.createElement("span");
   detail.className = "ui-secondary";
-  detail.textContent = people + " · " + myRole;
+  const myRole = iAmAdmin ? "You're an admin" : "You're a member";
+  detail.textContent = !householdIsSetUp ? "Just you"
+    : count === 1 ? "Just you so far · " + myRole
+    : count + " members · " + myRole;
   // e.g. "Free plan · 3 of 10 scans this month" or "Pro until 2027-01-31"
   const planLine = document.createElement("span");
   planLine.id = "household-plan";
@@ -417,13 +426,29 @@ async function loadHousehold() {
   if (isAdmin) checkNewSignups();
 
   currentHouseholdName = household.name;
-  const initial = household.name.charAt(0).toUpperCase();
+  const topName = householdIsSetUp ? household.name : myLabel;
+  const initial = topName.charAt(0).toUpperCase();
   document.getElementById("household-initial").textContent = initial;
-  document.getElementById("household-pill-name").textContent = household.name;
-  // Under it on tablet and desktop: your name, or your email if you haven't set one.
-  document.getElementById("household-pill-user").textContent = me ? me.display_name || me.email : "";
+  // The header button: the household's name once set up; before that,
+  // your name with "Invite your household" under it on tablet and desktop.
+  document.getElementById("household-pill-name").textContent = topName;
+  document.getElementById("household-pill-user").textContent = householdIsSetUp ? myLabel : "Invite your household";
   document.getElementById("household-pill-initial").textContent = initial;
+
+  // Which parts of the Household screen show
+  document.getElementById("household-description").textContent = householdIsSetUp
+    ? "Your household's name, the people who share your things, invite codes and your plan."
+    : "Your name, your plan, and sharing Grommet with the people you live with.";
+  document.getElementById("create-household-card").hidden = householdIsSetUp;
+  document.getElementById("invite-card").hidden = !householdIsSetUp;
+  document.getElementById("members-section").hidden = count < 2;
+  document.getElementById("join-card").hidden = count > 1;
+  document.getElementById("edit-my-name-top-btn").hidden = householdIsSetUp;
+  document.getElementById("account-name-row").hidden = !householdIsSetUp;
+  document.getElementById("account-name").textContent = myDisplayName || "Not set";
+  editMyNameBtn.textContent = myDisplayName ? "Edit name" : "Add your name";
   renderMembers(members);
+  fillPendingInvite();
 }
 
 // Draw the member list. Admins get Make admin and Remove buttons.
@@ -452,19 +477,6 @@ function renderMembers(members) {
     row.append(text);
     item.append(row);
 
-    if (member.is_me) {
-      myDisplayName = member.display_name || "";
-      const actions = document.createElement("div");
-      actions.className = "record-actions reminder-actions";
-      const editName = document.createElement("button");
-      editName.type = "button";
-      editName.id = "edit-my-name-btn";
-      editName.className = "ui-button ui-button-secondary ui-button-small";
-      editName.textContent = member.display_name ? "Edit name" : "Add your name";
-      actions.append(editName);
-      item.append(actions);
-    }
-
     // Admins get a ⋯ menu on everyone else's row: Make admin, Remove.
     if (iAmAdmin && !member.is_me) {
       const who = member.display_name || member.email;
@@ -484,7 +496,7 @@ function renderMembers(members) {
   // You can't leave if you're the only one in the household.
   leaveBtn.hidden = members.length < 2;
   resetInvitesBtn.hidden = !iAmAdmin;
-  renameHouseholdBtn.hidden = !iAmAdmin;
+  renameHouseholdBtn.hidden = !(iAmAdmin && householdIsSetUp);
 }
 
 // ---------- Plans: Free and Pro (sql/017) ----------
@@ -757,12 +769,25 @@ const renameForm = document.getElementById("rename-form");
 const householdNameInput = document.getElementById("household-name");
 const renameFormError = document.getElementById("rename-form-error");
 
-renameHouseholdBtn.addEventListener("click", () => {
-  householdNameInput.value = currentHouseholdName;
+let householdIsSetUp = false;
+let renameOpenedFrom = renameHouseholdBtn; // where focus goes back to
+
+// Edit (set up) and Create a household (just you) both open this pop-up.
+function openRenameDialog(isCreating) {
+  document.getElementById("rename-dialog-heading").textContent = isCreating ? "Name your household" : "Rename household";
+  document.getElementById("save-rename-btn").textContent = isCreating ? "Create household" : "Save";
+  // A new household starts empty, with a suggestion as the placeholder.
+  householdNameInput.value = isCreating ? "" : currentHouseholdName;
+  householdNameInput.placeholder = isCreating ? "e.g. The Hamilton household" : "";
   householdNameInput.removeAttribute("aria-invalid");
   renameFormError.textContent = "";
+  renameOpenedFrom = isCreating ? createHouseholdBtn : renameHouseholdBtn;
   renameDialog.showModal();
-});
+}
+
+const createHouseholdBtn = document.getElementById("create-household-btn");
+renameHouseholdBtn.addEventListener("click", () => openRenameDialog(false));
+createHouseholdBtn.addEventListener("click", () => openRenameDialog(true));
 
 document.getElementById("cancel-rename-btn").addEventListener("click", () => renameDialog.close());
 
@@ -788,11 +813,18 @@ renameForm.addEventListener("submit", async (event) => {
     return;
   }
 
+  const wasCreating = !householdIsSetUp;
   renameDialog.close();
   await loadHousehold();
+  if (wasCreating) {
+    // Next step: invite people. Focus goes to the invite card's heading.
+    inviteResult.replaceChildren(makeMeta(newName + " is ready. Now invite the people you live with.", "message"));
+    document.getElementById("invite-heading").focus();
+    return;
+  }
   assetsStatus.classList.remove("error");
   assetsStatus.textContent = "Household renamed.";
-  renameHouseholdBtn.focus(); // back where the person started
+  renameOpenedFrom.focus(); // back where the person started
 });
 
 // ---------- Your own name (sql/019) ----------
@@ -801,13 +833,18 @@ const myNameDialog = document.getElementById("my-name-dialog");
 const myNameInput = document.getElementById("my-name");
 const myNameFormError = document.getElementById("my-name-form-error");
 
-// The button is redrawn with the member list, so listen on the list.
-memberList.addEventListener("click", (event) => {
-  if (!event.target.closest("#edit-my-name-btn")) return;
-  myNameInput.value = myDisplayName;
-  myNameFormError.textContent = "";
-  myNameDialog.showModal();
-});
+// Just you: Edit on the top card. Set up: Edit name in Your account.
+const editMyNameBtn = document.getElementById("edit-my-name-btn");
+const editMyNameTopBtn = document.getElementById("edit-my-name-top-btn");
+let myNameOpenedFrom = editMyNameBtn;
+for (const button of [editMyNameBtn, editMyNameTopBtn]) {
+  button.addEventListener("click", () => {
+    myNameInput.value = myDisplayName;
+    myNameFormError.textContent = "";
+    myNameOpenedFrom = button;
+    myNameDialog.showModal();
+  });
+}
 
 document.getElementById("cancel-my-name-btn").addEventListener("click", () => myNameDialog.close());
 
@@ -828,8 +865,9 @@ document.getElementById("my-name-form").addEventListener("submit", async (event)
 
   myNameDialog.close();
   await loadHousehold();
-  showMemberMessage(myNameInput.value.trim() ? "Name saved." : "Name removed.");
-  document.getElementById("edit-my-name-btn")?.focus(); // back where the person started
+  assetsStatus.classList.remove("error");
+  assetsStatus.textContent = myNameInput.value.trim() ? "Name saved." : "Name removed.";
+  myNameOpenedFrom.focus(); // back where the person started
 });
 
 // A menu button that remembers which member it's for.
@@ -879,7 +917,7 @@ memberList.addEventListener("click", async (event) => {
 
 // Leave the household. You start again in a new, empty one.
 leaveBtn.addEventListener("click", async () => {
-  if (!confirm("Leave this household? You'll lose access to its things and records, and start a new, empty household.")) return;
+  if (!confirm("Leave this household? Its things and records stay with it, and you'll start again on your own.")) return;
 
   leaveBtn.disabled = true;
   const { error } = await db.rpc("leave_household");
@@ -890,10 +928,11 @@ leaveBtn.addEventListener("click", async () => {
     return;
   }
 
-  showMemberMessage("You left the household. This is your new one.");
   await loadHousehold();
   loadAssets();
-  membersHeading.focus();
+  assetsStatus.classList.remove("error");
+  assetsStatus.textContent = "You left the household. You're on your own again.";
+  document.getElementById("household-heading").focus();
 });
 
 // Admins: cancel every unused invite code.
@@ -929,13 +968,60 @@ inviteBtn.addEventListener("click", async () => {
     return;
   }
 
-  inviteResult.innerHTML = "";
-  inviteResult.append("Your code: ");
+  showInvite(code);
+});
+
+// The invite message, used by Share and Email. The link opens Grommet with
+// the code filled in (see fillPendingInvite).
+function inviteMessage(code) {
+  const link = location.origin + location.pathname + "#join/" + code;
+  return {
+    subject: "Join our household on Grommet",
+    text: "Join " + currentHouseholdName + " on Grommet, so we can keep track of our home, cars and other things together.\n\n" +
+      "Open this link: " + link + "\n\n" +
+      "Or sign in to Grommet, open Household and enter the code " + code + ".\n" +
+      "The code works once and expires in 7 days.",
+  };
+}
+
+// Show the code with Copy, Share (phones and some browsers) and Email.
+function showInvite(code) {
+  const line = document.createElement("p");
+  line.className = "invite-code-line";
   const codeEl = document.createElement("strong");
   codeEl.className = "code";
   codeEl.textContent = code;
-  inviteResult.append(codeEl, " ", makeCopyButton(code));
-});
+  line.append("Your code: ", codeEl);
+
+  const buttons = document.createElement("div");
+  buttons.className = "card-actions";
+  buttons.append(makeCopyButton(code));
+
+  const message = inviteMessage(code);
+  // The phone's own share menu (Messages, WhatsApp, Mail…), where there is one.
+  if (navigator.share) {
+    const share = document.createElement("button");
+    share.type = "button";
+    share.className = "ui-button ui-button-secondary ui-button-small";
+    share.textContent = "Share";
+    share.addEventListener("click", async () => {
+      try {
+        await navigator.share({ title: message.subject, text: message.text });
+      } catch {
+        // Closing the share menu counts as an error; nothing to do.
+      }
+    });
+    buttons.append(share);
+  }
+  // Opens your own email app with the invite written for you.
+  const email = document.createElement("a");
+  email.className = "ui-button ui-button-secondary ui-button-small";
+  email.href = "mailto:?subject=" + encodeURIComponent(message.subject) + "&body=" + encodeURIComponent(message.text);
+  email.textContent = "Email";
+  buttons.append(email);
+
+  inviteResult.replaceChildren(line, buttons);
+}
 
 // A small "Copy code" button. It says "Copied" for a moment afterwards.
 function makeCopyButton(code) {
@@ -981,10 +1067,38 @@ joinForm.addEventListener("submit", async (event) => {
   }
 
   joinForm.reset();
-  joinResult.textContent = "You've joined the household.";
+  joinResult.textContent = "";
   await loadHousehold();
   loadAssets();
+  assetsStatus.classList.remove("error");
+  assetsStatus.textContent = "You've joined " + currentHouseholdName + ". Your things came with you.";
+  document.getElementById("household-heading").focus();
 });
+
+// Invite links look like …/grommet/#join/ABCD1234. The code is kept for a
+// moment (even through signing in), then filled in on the Household screen.
+function rememberInviteFromLink() {
+  const match = location.hash.match(/^#join\/([A-Za-z0-9]{8})$/);
+  if (!match) return false;
+  sessionStorage.setItem("grommet-invite", match[1].toUpperCase());
+  history.replaceState(null, "", location.pathname + location.search + "#household");
+  return true;
+}
+rememberInviteFromLink();
+
+function fillPendingInvite() {
+  const code = sessionStorage.getItem("grommet-invite");
+  if (!code) return;
+  sessionStorage.removeItem("grommet-invite");
+  if (document.getElementById("join-card").hidden) {
+    joinResult.classList.add("error");
+    joinResult.textContent = "You already share a household, so you can't join another with that invite.";
+    return;
+  }
+  inviteCodeInput.value = code;
+  joinResult.classList.remove("error");
+  joinResult.textContent = "Invite code filled in. Check it, then tap Join household.";
+}
 
 // ---------- Assets ----------
 
@@ -3832,7 +3946,7 @@ receiptInput.addEventListener("change", async () => {
     return;
   }
   if (!currentHouseholdId) {
-    showReceiptStatus("Your household hasn't loaded yet. Try again in a moment.", true);
+    showReceiptStatus("Grommet is still loading. Try again in a moment.", true);
     return;
   }
 
