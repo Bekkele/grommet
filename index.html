@@ -30,7 +30,7 @@
   <!-- Supabase library (loads window.supabase). "defer" runs scripts in order after the page loads. -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
   <script src="vehicle-models.js?v=1" defer></script>
-  <script src="app.js?v=41" defer></script>
+  <script src="app.js?v=42" defer></script>
 </head>
 <body class="ui-page">
   <a class="skip-link" href="#main">Skip to main content</a>
@@ -230,6 +230,11 @@
 
       <!-- ===== Grommet admin (#admin): every household and its plan ===== -->
       <div id="admin-view" class="admin-screen" hidden>
+        <!-- Admin is opened from Household, so Back goes there -->
+        <a href="#household" class="back-button">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m15 18-6-6 6-6"/></svg>
+          <span class="visually-hidden">Back to Household</span>
+        </a>
         <div>
           <p class="ui-eyebrow">Grommet admin</p>
           <h2 id="admin-heading" class="ui-page-title" tabindex="-1" aria-describedby="admin-description">Households</h2>
@@ -251,6 +256,11 @@
 
       <!-- ===== Household (opened from the household button, not a tab) ===== -->
       <div id="household-view" class="household-screen" hidden>
+        <!-- Back to the page you opened Household from (app.js sets the address) -->
+        <a href="#" id="household-back" class="back-button">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m15 18-6-6 6-6"/></svg>
+          <span id="household-back-label" class="visually-hidden">Back to Home</span>
+        </a>
         <div>
           <p class="ui-eyebrow">Settings</p>
           <h2 id="household-heading" class="ui-page-title" tabindex="-1" aria-describedby="household-description">Household</h2>

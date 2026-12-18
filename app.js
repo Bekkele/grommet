@@ -1478,6 +1478,9 @@ const TABS = {
   admin: { view: adminView, heading: "admin-heading", title: "Admin · Grommet" },
 };
 
+// Names for "Back to …" on Household's back button
+const BACK_NAMES = { home: "Home", things: "Things", history: "History", reminders: "Reminders" };
+
 // Which tab the address asks for. Anything unknown means Home.
 function routeTab() {
   const name = location.hash.slice(1);
@@ -1663,6 +1666,15 @@ function renderView(moveFocus) {
   }
   if (onTab && tab === "household") householdPill.setAttribute("aria-current", "page");
   else householdPill.removeAttribute("aria-current");
+
+  // Remember the last page that isn't Household or admin,
+  // so Household's back button can return to it.
+  if (!(onTab && (tab === "household" || tab === "admin"))) {
+    const householdBack = document.getElementById("household-back");
+    householdBack.href = location.hash || "#";
+    document.getElementById("household-back-label").textContent =
+      "Back to " + (asset ? assetTitle(asset) : exportAsset ? "Export" : BACK_NAMES[tab]);
+  }
 
   if (exportAsset) renderExport(exportAsset);
   else if (asset) renderAssetPage(asset);
