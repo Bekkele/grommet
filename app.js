@@ -530,6 +530,7 @@ async function refreshPlan() {
   const plan = data && data[0];
   const line = document.getElementById("household-plan");
   if (line) line.replaceChildren(...(plan ? planTag(plan) : []));
+  showProIfNew(plan);
 
   const hint = document.getElementById("receipt-hint");
   hint.textContent = RECEIPT_HINT;
@@ -542,6 +543,48 @@ async function refreshPlan() {
     hint.textContent = RECEIPT_HINT + " " + plural(left, "free scan") + " left this month.";
   }
 }
+
+// ---------- "You're on Pro" pop-up ----------
+// Shown once, the next time someone opens Grommet after their household
+// gets Pro, or gets a new end date. What they've already seen is saved in
+// their own account as pro_seen, e.g. "pro:2027-01-31", "pro:forever" or "free".
+const proDialog = document.getElementById("pro-dialog");
+let proCheckedThisVisit = false;
+
+function proKey(plan) {
+  if (!plan || !plan.is_pro) return "free";
+  return "pro:" + (plan.pro_until || "forever");
+}
+
+async function showProIfNew(plan) {
+  if (proCheckedThisVisit || !plan) return;
+  proCheckedThisVisit = true;
+
+  const { data } = await db.auth.getUser();
+  if (!data.user) return;
+  const seen = (data.user.user_metadata || {}).pro_seen;
+  const key = proKey(plan);
+  if (seen === key) return;
+
+  // Remember it either way. Free → nothing to celebrate. And the very
+  // first check just notes the current plan, so people already on Pro
+  // before this pop-up existed aren't told again.
+  db.auth.updateUser({ data: { pro_seen: key } });
+  if (!plan.is_pro || seen === undefined) return;
+
+  document.getElementById("pro-text").textContent =
+    "Unlimited receipt scans for everyone in " + (householdIsSetUp ? currentHouseholdName : "your account") + ". " +
+    (plan.pro_until ? "Your Pro plan runs until " + plan.pro_until + "." : "No end date.");
+
+  // Wait for the welcome slides to close, if they're open.
+  if (welcomeDialog.open) {
+    welcomeDialog.addEventListener("close", () => proDialog.showModal(), { once: true });
+  } else {
+    proDialog.showModal();
+  }
+}
+
+document.getElementById("pro-done-btn").addEventListener("click", () => proDialog.close());
 
 // ---------- Grommet admin: every household and its plan ----------
 // Only the people in the app_admins table can use this. The database
@@ -4055,6 +4098,7 @@ function resetHouseholdUI() {
   memberList.replaceChildren();
   leaveBtn.hidden = true;
   resetInvitesBtn.hidden = true;
+  proCheckedThisVisit = false; // check again for whoever signs in next
   joinResult.textContent = "";
   joinForm.reset();
   currentHouseholdId = null;

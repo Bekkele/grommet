@@ -3008,3 +3008,81 @@ body:has(#auth-screen:not([hidden])) .site-header {
 #signups-status {
   margin-bottom: 8px;
 }
+
+/* ---------- "You're on Pro" pop-up ---------- */
+/* A centred card on every size (other pop-ups fill the screen on phones) */
+.ui-page .pro-dialog {
+  width: min(100% - 2rem, 24rem);
+  height: fit-content;           /* "auto" would stretch it to the full height */
+  max-height: calc(100% - 2rem);
+  margin: auto;
+  padding: 0;
+  border-radius: 20px;
+  background: var(--color-surface);
+  overflow: hidden;
+  text-align: center;
+}
+
+/* Grommy on a blue tint, with confetti falling behind */
+.pro-art {
+  position: relative;
+  display: grid;
+  place-items: center;
+  padding: 28px 0 20px;
+  background: linear-gradient(160deg, #DCEBFF, #F3E8FF);
+  overflow: hidden;
+}
+
+.pro-art img {
+  position: relative;
+  animation: pro-bounce 900ms ease-out both;
+}
+
+.confetti {
+  position: absolute;
+  top: -12px;
+  width: 8px;
+  height: 14px;
+  border-radius: 2px;
+  animation: confetti-fall 2.4s ease-in infinite;
+}
+
+.confetti:nth-child(1) { left: 8%;  background: var(--color-brand); animation-delay: 0s; }
+.confetti:nth-child(2) { left: 20%; background: var(--color-tile-blue); animation-delay: 0.6s; }
+.confetti:nth-child(3) { left: 32%; background: var(--color-tile-orange); animation-delay: 1.2s; }
+.confetti:nth-child(4) { left: 44%; background: var(--color-tile-green); animation-delay: 0.3s; }
+.confetti:nth-child(5) { left: 56%; background: var(--color-tile-purple); animation-delay: 0.9s; }
+.confetti:nth-child(6) { left: 68%; background: var(--color-tile-pink); animation-delay: 1.5s; }
+.confetti:nth-child(7) { left: 80%; background: var(--color-tile-teal); animation-delay: 0.45s; }
+.confetti:nth-child(8) { left: 90%; background: var(--color-brand); animation-delay: 1.05s; }
+.confetti:nth-child(9) { left: 14%; background: var(--color-tile-indigo); animation-delay: 1.8s; }
+
+@keyframes confetti-fall {
+  0%   { transform: translateY(0) rotate(0deg); opacity: 1; }
+  100% { transform: translateY(190px) rotate(540deg); opacity: 0; }
+}
+
+@keyframes pro-bounce {
+  0%   { transform: scale(0.6); }
+  60%  { transform: scale(1.1); }
+  100% { transform: scale(1); }
+}
+
+.pro-body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 20px 20px 24px;
+}
+
+.pro-heading {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 800;
+}
+
+.pro-text {
+  margin: 0 0 var(--space-1);
+  color: var(--color-muted);
+}

@@ -26,11 +26,11 @@
   <!-- Name and icons for "Add to Home Screen" / installing as an app.
        The big icons are square: phones round the corners themselves. -->
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="styles.css?v=43">
+  <link rel="stylesheet" href="styles.css?v=44">
   <!-- Supabase library (loads window.supabase). "defer" runs scripts in order after the page loads. -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
   <script src="vehicle-models.js?v=1" defer></script>
-  <script src="app.js?v=46" defer></script>
+  <script src="app.js?v=47" defer></script>
 </head>
 <body class="ui-page">
   <a class="skip-link" href="#main">Skip to main content</a>
@@ -748,6 +748,22 @@
            Opens after sign-in the first time, and again when a slide is
            added for a new feature. data-version says which release added
            each slide; see showWelcomeIfNew() in app.js. -->
+      <!-- "You're on Pro": shown once after an upgrade or a new end date (app.js: showProIfNew) -->
+      <dialog id="pro-dialog" class="pro-dialog" aria-labelledby="pro-heading" aria-describedby="pro-text">
+        <div class="pro-art" aria-hidden="true">
+          <span class="confetti"></span><span class="confetti"></span><span class="confetti"></span>
+          <span class="confetti"></span><span class="confetti"></span><span class="confetti"></span>
+          <span class="confetti"></span><span class="confetti"></span><span class="confetti"></span>
+          <img src="grommy.svg" alt="" width="120" height="120">
+        </div>
+        <div class="pro-body">
+          <span class="ui-badge ui-badge-pro">Pro</span>
+          <h2 id="pro-heading" class="pro-heading">You&rsquo;re on Grommet Pro!</h2>
+          <p id="pro-text" class="pro-text"></p>
+          <button type="button" id="pro-done-btn" class="ui-button ui-button-primary ui-button-block" autofocus>Start scanning</button>
+        </div>
+      </dialog>
+
       <dialog id="welcome-dialog" class="welcome-dialog" aria-labelledby="welcome-heading">
         <!-- Sits at the top left, over the first picture -->
         <h2 id="welcome-heading" class="welcome-heading">Welcome to Grommet</h2>
