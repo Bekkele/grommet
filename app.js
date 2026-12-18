@@ -776,7 +776,7 @@ memberList.addEventListener("click", async (event) => {
   const { action, userId, email } = button.dataset;
 
   if (action === "remove") {
-    if (!confirm("Remove " + email + " from the household? They'll lose access to its assets and records.")) return;
+    if (!confirm("Remove " + email + " from the household? They'll lose access to its things and records.")) return;
   } else {
     if (!confirm("Make " + email + " an admin? They'll be able to remove people, including you.")) return;
   }
@@ -799,7 +799,7 @@ memberList.addEventListener("click", async (event) => {
 
 // Leave the household. You start again in a new, empty one.
 leaveBtn.addEventListener("click", async () => {
-  if (!confirm("Leave this household? You'll lose access to its assets and records, and start a new, empty household.")) return;
+  if (!confirm("Leave this household? You'll lose access to its things and records, and start a new, empty household.")) return;
 
   leaveBtn.disabled = true;
   const { error } = await db.rpc("leave_household");
@@ -915,6 +915,7 @@ const TYPE_LABELS = {
   hobby: "Hobby",
   pet: "Pet",
   electronics: "Electronics",
+  medical: "Medical",
 };
 
 // Formats numbers the Canadian way, e.g. 84,500
@@ -956,7 +957,7 @@ function makeMeta(text, className = "record-meta") {
 }
 
 // Things whose entries are "expenses" rather than maintenance "records".
-const EXPENSE_TYPES = ["hobby", "pet"];
+const EXPENSE_TYPES = ["hobby", "pet", "medical"];
 
 function hasExpenses(asset) {
   return Boolean(asset) && EXPENSE_TYPES.includes(asset.type);
@@ -986,6 +987,10 @@ function assetDetails(asset) {
     // e.g. "Dog · Labrador · Born 2021-04-02"
     const parts = [asset.species, asset.born_on && "Born " + asset.born_on].filter(Boolean);
     return parts.length ? [parts.join(" · ")] : [];
+  }
+  if (asset.type === "medical") {
+    // e.g. "Born 1985-03-14"
+    return asset.born_on ? ["Born " + asset.born_on] : [];
   }
   if (asset.type === "electronics") {
     // e.g. "Apple MacBook Air · Warranty until 2027-06-30"
@@ -1393,7 +1398,7 @@ async function loadAssets() {
 
   if (error) {
     assetsStatus.classList.add("error");
-    assetsStatus.textContent = "Couldn't load assets: " + error.message;
+    assetsStatus.textContent = "Couldn't load your things: " + error.message;
     return;
   }
 
@@ -1624,7 +1629,7 @@ function renderAssetPage(asset) {
 
   const records = recordsFor(asset.id);
   if (records === null) assetTimeline.replaceChildren(makeMeta("History couldn't load. Try refreshing the page."));
-  else if (records.length === 0) assetTimeline.replaceChildren(makeEmptyCard("No " + recordWord(asset) + "s yet. Add one, or scan a receipt from Home."));
+  else if (records.length === 0) assetTimeline.replaceChildren(makeEmptyCard("No " + recordWord(asset) + "s yet. Scan a receipt, or use ⋯ to add one manually."));
   else assetTimeline.replaceChildren(buildRecordRows(records, false));
 
   // On wide screens the Things list stays beside this page.
@@ -1862,8 +1867,8 @@ function openAssetForm(asset = null) {
   assetFormError.textContent = "";
   assetsStatus.textContent = "";
 
-  assetDialogHeading.textContent = asset ? "Edit asset" : "Add asset";
-  saveAssetBtn.textContent = asset ? "Save changes" : "Save asset";
+  assetDialogHeading.textContent = asset ? "Edit thing" : "Add a thing";
+  saveAssetBtn.textContent = asset ? "Save changes" : "Save thing";
 
   const type = asset ? asset.type : "vehicle";
   assetForm.elements.type.value = type;
@@ -2026,7 +2031,7 @@ assetForm.addEventListener("submit", async (event) => {
   assetDialog.close();
   await loadAssets();
   assetsStatus.classList.remove("error");
-  assetsStatus.textContent = editedId ? "Changes saved." : "Asset added.";
+  assetsStatus.textContent = editedId ? "Changes saved." : "Thing added.";
 
   // The page was redrawn, so put focus back on the asset's Edit button.
   if (editedId) focusInView(`[data-menu-for="${editedId}"]`);
@@ -2149,7 +2154,7 @@ function updateSplit() {
     const count = group.items.length + (group.items.length === 1 ? " item" : " items");
     const total = subtotal(group.items);
     const li = document.createElement("li");
-    li.textContent = (asset ? assetTitle(asset) : "No asset chosen") + ": " + count +
+    li.textContent = (asset ? assetTitle(asset) : "No thing chosen") + ": " + count +
       (total === null ? "" : ", " + moneyFormat.format(total));
     splitSummaryList.append(li);
   }
@@ -2255,7 +2260,7 @@ function addLineItemRow(item = {}) {
   // Which asset this item is for. The default follows the main Asset dropdown.
   const assetSelect = document.createElement("select");
   assetSelect.className = "line-item-asset";
-  assetSelect.append(new Option("Same asset as above", ""));
+  assetSelect.append(new Option("Same thing as above", ""));
   for (const asset of allAssets) {
     assetSelect.append(new Option(assetTitle(asset), asset.id));
   }
@@ -2303,7 +2308,7 @@ function numberLineItemRows() {
       [".line-item-qty", "line-item-qty-", "Qty"],
       [".line-item-unit-price", "line-item-unit-", "Unit price"],
       [".line-item-cost", "line-item-cost-", "Total"],
-      [".line-item-asset", "line-item-asset-", "Asset"],
+      [".line-item-asset", "line-item-asset-", "Thing"],
     ];
     for (const [selector, idPrefix, title, optional] of labelled) {
       const box = row.querySelector(selector);
@@ -2367,7 +2372,9 @@ function openRecordForm(asset, record = null) {
   const expense = hasExpenses(asset);
   document.querySelector('label[for="record-description"]').textContent = expense ? "What was it" : "What was done";
   document.getElementById("record-description").placeholder =
-    asset.type === "pet" ? "e.g. Vet check-up" : expense ? "e.g. New bike tires" : "e.g. Oil change";
+    asset.type === "pet" ? "e.g. Vet check-up"
+      : asset.type === "medical" ? "e.g. New glasses"
+      : expense ? "e.g. New bike tires" : "e.g. Oil change";
 
   // Default to today, and don't allow dates in the future.
   const dateInput = document.getElementById("record-date");
@@ -2418,7 +2425,7 @@ function openReceiptConfirm(path, receipt) {
   // The asset dropdown: a "Choose" prompt, then every asset.
   // Scanned from Home: nothing is picked, so a record can't land on the wrong asset.
   // Scanned from a thing's page: that thing is picked (it can still be changed).
-  const prompt = new Option("Choose an asset", "");
+  const prompt = new Option("Choose a thing", "");
   recordAssetSelect.replaceChildren(prompt);
   for (const asset of allAssets) {
     recordAssetSelect.append(new Option(assetTitle(asset), asset.id));
@@ -3101,6 +3108,11 @@ const TYPE_STICKERS = {
     '<rect x="7" y="7" width="18" height="13" rx="2" fill="#FFF1DC"/>' +
     '<rect x="10" y="10" width="12" height="7" rx="1" fill="#CFE8FF" stroke-width="1.6"/>' +
     '<path d="M4 23h24l-2 3.5H6Z" fill="#F4CF7A"/>',
+  medical:
+    // A first-aid kit with a red cross
+    '<rect x="11.5" y="5.5" width="9" height="5" rx="1.5" fill="none"/>' +
+    '<rect x="4.5" y="9.5" width="23" height="17" rx="3" fill="#FFF1DC"/>' +
+    '<path d="M14 13h4v3.5h3.5v4H18V24h-4v-3.5h-3.5v-4H14Z" fill="#E4574A" stroke-width="1.6"/>',
 };
 
 // A sticker picture (above) as an SVG. Every shape gets the dark outline
@@ -3616,8 +3628,8 @@ starterForm.addEventListener("submit", async (event) => {
 
   if (rows.length === 0) {
     starterFormError.textContent = alreadyThere > 0
-      ? "Those assets already have these tasks. Pick others, or tap Cancel."
-      : "Pick an asset for at least one task, or tap Cancel.";
+      ? "Those things already have these tasks. Pick others, or tap Cancel."
+      : "Pick a thing for at least one task, or tap Cancel.";
     return;
   }
 
@@ -3635,7 +3647,7 @@ starterForm.addEventListener("submit", async (event) => {
   await loadAssets();
   assetsStatus.classList.remove("error");
   assetsStatus.textContent = plural(rows.length, "reminder") + " added." +
-    (alreadyThere > 0 ? " Skipped " + alreadyThere + " the asset already had." : "");
+    (alreadyThere > 0 ? " Skipped " + alreadyThere + " the thing already had." : "");
   starterTasksBtn.focus();
 });
 
@@ -3745,7 +3757,7 @@ receiptInput.addEventListener("change", async () => {
   }
 
   if (allAssets.length === 0) {
-    showReceiptStatus("Add an asset first, so the receipt has somewhere to go.", true);
+    showReceiptStatus("Add a thing first, so the receipt has somewhere to go.", true);
     return;
   }
 

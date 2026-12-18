@@ -26,11 +26,11 @@
   <!-- Name and icons for "Add to Home Screen" / installing as an app.
        The big icons are square: phones round the corners themselves. -->
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="styles.css?v=39">
+  <link rel="stylesheet" href="styles.css?v=40">
   <!-- Supabase library (loads window.supabase). "defer" runs scripts in order after the page loads. -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
   <script src="vehicle-models.js?v=1" defer></script>
-  <script src="app.js?v=43" defer></script>
+  <script src="app.js?v=44" defer></script>
 </head>
 <body class="ui-page">
   <a class="skip-link" href="#main">Skip to main content</a>
@@ -412,14 +412,15 @@
       <!-- Add asset form (a pop-up dialog) -->
       <dialog id="asset-dialog" aria-labelledby="asset-dialog-heading">
         <form id="asset-form" novalidate>
-          <h3 id="asset-dialog-heading">Add asset</h3>
+          <h3 id="asset-dialog-heading">Add a thing</h3>
 
           <fieldset class="ui-field">
-            <legend>Type</legend>
+            <legend>Category</legend>
             <label class="radio"><input type="radio" name="type" value="vehicle" checked> Vehicle</label>
             <label class="radio"><input type="radio" name="type" value="home"> Home system or appliance</label>
             <label class="radio"><input type="radio" name="type" value="electronics"> Electronics</label>
             <label class="radio"><input type="radio" name="type" value="pet"> Pet</label>
+            <label class="radio"><input type="radio" name="type" value="medical"> Medical (one per person)</label>
             <label class="radio"><input type="radio" name="type" value="hobby"> Hobby</label>
             <label class="radio"><input type="radio" name="type" value="other"> Other</label>
           </fieldset>
@@ -479,7 +480,7 @@
 
           <!-- Other fields -->
           <fieldset id="fields-other" class="type-fields" hidden disabled>
-            <legend class="visually-hidden">Other asset details</legend>
+            <legend class="visually-hidden">Other details</legend>
             <div class="ui-field">
               <label for="other-name">Name</label>
               <input id="other-name" name="name" type="text" required autocomplete="off" placeholder="e.g. Lawn mower">
@@ -524,6 +525,23 @@
             </div>
           </fieldset>
 
+          <!-- Medical fields: one thing per person -->
+          <fieldset id="fields-medical" class="type-fields" hidden disabled>
+            <legend class="visually-hidden">Medical details</legend>
+            <div class="ui-field">
+              <label for="medical-name">Person&rsquo;s name</label>
+              <input id="medical-name" name="name" type="text" required autocomplete="off" placeholder="e.g. Bekkele">
+            </div>
+            <div class="ui-field">
+              <label for="medical-born">Born <span class="optional">(optional)</span></label>
+              <span class="date-input"><input id="medical-born" name="born_on" type="date" min="1900-01-01" max="2100-12-31"></span>
+            </div>
+            <div class="ui-field">
+              <label for="medical-notes">Notes <span class="optional">(optional)</span></label>
+              <textarea id="medical-notes" name="notes" rows="3"></textarea>
+            </div>
+          </fieldset>
+
           <!-- Electronics fields -->
           <fieldset id="fields-electronics" class="type-fields" hidden disabled>
             <legend class="visually-hidden">Electronics details</legend>
@@ -556,7 +574,7 @@
           <p id="asset-form-error" class="message error" role="alert"></p>
 
           <div class="actions">
-            <button type="submit" id="save-asset-btn" class="ui-button ui-button-primary">Save asset</button>
+            <button type="submit" id="save-asset-btn" class="ui-button ui-button-primary">Save thing</button>
             <button type="button" id="cancel-asset-btn" class="ui-button ui-button-secondary">Cancel</button>
           </div>
         </form>
@@ -572,7 +590,7 @@
             Filled in from your receipt. Check each field, then tap Save.
           </p>
           <div class="ui-field" id="record-asset-field" hidden>
-            <label for="record-asset">Asset</label>
+            <label for="record-asset">Which thing?</label>
             <select id="record-asset" name="asset_id" required disabled></select>
           </div>
 
@@ -824,7 +842,7 @@
       <dialog id="starter-dialog" aria-labelledby="starter-dialog-heading">
         <form id="starter-form" novalidate>
           <h3 id="starter-dialog-heading">Seasonal starter tasks</h3>
-          <p class="ui-hint">Pick an asset for each task you want. Tasks left on "Don't add" are skipped.</p>
+          <p class="ui-hint">Pick a thing for each task you want. Tasks left on "Don't add" are skipped.</p>
           <ul id="starter-list" class="starter-list"></ul>
 
           <p id="starter-form-error" class="message error" role="alert"></p>

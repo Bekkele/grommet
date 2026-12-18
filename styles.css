@@ -948,6 +948,7 @@ body.exporting #sign-out-btn {
   --color-tile-purple: #8E5BD8;       /* hobbies */
   --color-tile-teal: #2BA39B;         /* pets */
   --color-tile-indigo: #4F5BD5;       /* electronics */
+  --color-tile-pink: #C2477A;         /* medical */
   --color-brand: #E4574A;             /* Grommy's tile */
 
   /* Status badges: each pair is about 7:1 or better */
@@ -1266,6 +1267,7 @@ textarea.ui-input {
 .ui-tile-hobby { background: var(--color-tile-purple); }
 .ui-tile-pet { background: var(--color-tile-teal); }
 .ui-tile-electronics { background: var(--color-tile-indigo); }
+.ui-tile-medical { background: var(--color-tile-pink); }
 
 /* ---------- Status badges ---------- */
 .ui-badge {

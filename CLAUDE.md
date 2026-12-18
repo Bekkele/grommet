@@ -126,3 +126,5 @@ Only add or update. Never delete Notion content. Tell me in one line what you up
 - 2026-12-17: The plan shows as a tag (blue Pro, grey Free). Opened records say "Scanned by …" or "Added by …" (from `created_by`). Who last edited is not tracked.
 - 2026-12-17: On tablet and desktop the sign-in is centred in the window and the Household screen is one column (up to 40rem).
 - 2026-12-18: A thing's page has Scan a receipt (primary) and the ⋯ menu, whose first item is Add manually. The Things tab also has a Scan a receipt button under its title (no thing preselected, like Home). Scanning from a thing's page preselects that thing on the confirm screen (it can be changed). Scan progress shows under whichever Scan button was pressed.
+- 2026-12-18: People see "thing", never "asset" (Add a thing, Save thing, "Which thing?", "Choose a thing"); the thing's type is called "Category". Code and database names still say asset.
+- 2026-12-18: Medical things (`sql/020`): one per person, with a name and optional `born_on` (now allowed back to 1900 for every type). They use expense wording, a pink tile and a first-aid kit sticker.
