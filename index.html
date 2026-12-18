@@ -26,11 +26,11 @@
   <!-- Name and icons for "Add to Home Screen" / installing as an app.
        The big icons are square: phones round the corners themselves. -->
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="styles.css?v=31">
+  <link rel="stylesheet" href="styles.css?v=32">
   <!-- Supabase library (loads window.supabase). "defer" runs scripts in order after the page loads. -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
   <script src="vehicle-models.js?v=1" defer></script>
-  <script src="app.js?v=34" defer></script>
+  <script src="app.js?v=35" defer></script>
 </head>
 <body class="ui-page">
   <a class="skip-link" href="#main">Skip to main content</a>
@@ -70,7 +70,11 @@
     <!-- Signed in: your household's name. Opens the Household screen. -->
     <a id="household-pill" class="household-pill" href="#household" hidden>
       <span id="household-pill-initial" class="household-pill-initial" aria-hidden="true"></span>
-      <span id="household-pill-name">Household</span>
+      <span class="household-pill-text">
+        <span id="household-pill-name">Household</span>
+        <!-- Tablet and desktop only: who's signed in -->
+        <span class="household-pill-user"><span class="visually-hidden">Signed in as </span><span id="household-pill-user"></span></span>
+      </span>
     </a>
   </div>
 

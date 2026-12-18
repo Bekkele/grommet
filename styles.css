@@ -1491,6 +1491,17 @@ body.signed-in .tagline {
   text-decoration: none;
 }
 
+.household-pill-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* Who's signed in: only shown in the sidebar (tablet and desktop) */
+.household-pill-user {
+  display: none;
+}
+
 .household-pill[aria-current="page"] {
   border-color: var(--color-accent);
   color: var(--color-accent);
@@ -1563,6 +1574,15 @@ body.exporting .ui-tabbar {
 
   body.signed-in .household-pill:hover {
     background: var(--color-bg);
+  }
+
+  body.signed-in .household-pill-user {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;         /* a long email ends in "…" */
+    white-space: nowrap;
+    color: var(--color-text-secondary);
+    font-weight: 400;
   }
 
   body.signed-in main,
@@ -2192,6 +2212,33 @@ body:has(#auth-screen:not([hidden])) .site-header {
   padding-top: 16px;
 }
 
+/* Tablet and desktop: the sign-in sits in the middle of the window,
+   with the footer at the bottom. */
+@media (min-width: 48rem) {
+  body:has(#auth-screen:not([hidden])) {
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+    min-height: 100dvh;
+  }
+
+  body:has(#auth-screen:not([hidden])) main {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    width: 100%;
+  }
+
+  body:has(#auth-screen:not([hidden])) .auth-screen {
+    width: 100%;
+    padding-top: 0;
+  }
+
+  body:has(#auth-screen:not([hidden])) .site-footer {
+    width: 100%;
+  }
+}
+
 .auth-brand {
   display: flex;
   align-items: center;
@@ -2519,16 +2566,10 @@ body:has(#auth-screen:not([hidden])) .site-header {
   background: var(--color-bg);
 }
 
-@media (min-width: 64rem) {
+/* Tablet and desktop: one column, no wider than a comfortable read. */
+@media (min-width: 48rem) {
   .household-screen {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    align-items: start;
-  }
-
-  .household-screen > div:first-child,
-  .household-screen > .profile-card {
-    grid-column: 1 / -1;
+    max-width: 40rem;
   }
 }
 

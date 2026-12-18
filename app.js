@@ -385,6 +385,8 @@ async function loadHousehold() {
   const initial = household.name.charAt(0).toUpperCase();
   document.getElementById("household-initial").textContent = initial;
   document.getElementById("household-pill-name").textContent = household.name;
+  // Under it on tablet and desktop: your name, or your email if you haven't set one.
+  document.getElementById("household-pill-user").textContent = me ? me.display_name || me.email : "";
   document.getElementById("household-pill-initial").textContent = initial;
   renderMembers(members);
 }
