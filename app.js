@@ -1464,6 +1464,34 @@ function focusInView(selector) {
 
 // Show only the fields for the chosen type. "disabled" fields are
 // skipped by form checks and not sent, so hidden fields don't get in the way.
+// ---------- Make and model suggestions (list in vehicle-models.js) ----------
+const vehicleMakeInput = document.getElementById("vehicle-make");
+const vehicleModelOptions = document.getElementById("vehicle-model-options");
+
+// Every make, once, when the page loads.
+document.getElementById("vehicle-make-options").append(
+  ...Object.keys(VEHICLE_MODELS).map((make) => new Option(make))
+);
+
+// The model list follows the make box. "honda" finds Honda too.
+// An unknown make just gets no model suggestions.
+function updateModelSuggestions() {
+  const typed = vehicleMakeInput.value.trim().toLowerCase();
+  const make = Object.keys(VEHICLE_MODELS).find((m) => m.toLowerCase() === typed);
+  vehicleModelOptions.replaceChildren(
+    ...(make ? VEHICLE_MODELS[make] : []).map((model) => new Option(model))
+  );
+}
+
+vehicleMakeInput.addEventListener("input", updateModelSuggestions);
+
+// Leaving the box: "subaru" becomes "Subaru", so names stay consistent.
+vehicleMakeInput.addEventListener("change", () => {
+  const typed = vehicleMakeInput.value.trim().toLowerCase();
+  const make = Object.keys(VEHICLE_MODELS).find((m) => m.toLowerCase() === typed);
+  if (make) vehicleMakeInput.value = make;
+});
+
 function showFieldsForType(type) {
   for (const t of Object.keys(TYPE_LABELS)) {
     const group = document.getElementById("fields-" + t);
@@ -1501,6 +1529,7 @@ function openAssetForm(asset = null) {
     }
   }
 
+  updateModelSuggestions(); // models for the saved make, or none
   assetDialog.showModal(); // opens as a pop-up; Escape closes it
 }
 

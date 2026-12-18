@@ -29,7 +29,8 @@
   <link rel="stylesheet" href="styles.css?v=29">
   <!-- Supabase library (loads window.supabase). "defer" runs scripts in order after the page loads. -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
-  <script src="app.js?v=29" defer></script>
+  <script src="vehicle-models.js?v=1" defer></script>
+  <script src="app.js?v=31" defer></script>
 </head>
 <body class="ui-page">
   <a class="skip-link" href="#main">Skip to main content</a>
@@ -388,11 +389,15 @@
             <legend class="visually-hidden">Vehicle details</legend>
             <div class="ui-field">
               <label for="vehicle-make">Make</label>
-              <input id="vehicle-make" name="make" type="text" required autocomplete="off" placeholder="e.g. Honda">
+              <input id="vehicle-make" name="make" type="text" required autocomplete="off" placeholder="e.g. Honda"
+                     list="vehicle-make-options">
+              <datalist id="vehicle-make-options"></datalist>
             </div>
             <div class="ui-field">
               <label for="vehicle-model">Model</label>
-              <input id="vehicle-model" name="model" type="text" required autocomplete="off" placeholder="e.g. Civic">
+              <input id="vehicle-model" name="model" type="text" required autocomplete="off" placeholder="e.g. Civic"
+                     list="vehicle-model-options">
+              <datalist id="vehicle-model-options"></datalist>
             </div>
             <div class="ui-field">
               <label for="vehicle-year">Year</label>
