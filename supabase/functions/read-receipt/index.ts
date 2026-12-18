@@ -101,6 +101,30 @@ const RECEIPT_SCHEMA = {
   required: ["title", "vendor", "date", "total", "mileage_km", "line_items"],
 };
 
+// Returns a message if this household has used all its free scans
+// this month, or null if the scan can go ahead.
+async function scanLimitReached(supabase: SupabaseClient, path: string): Promise<string | null> {
+  const { data: plans, error } = await supabase.rpc("my_plan");
+  if (error || !plans || !plans[0]) {
+    console.log("Couldn't check the plan, letting the scan through:", error?.message);
+    return null;
+  }
+  const plan = plans[0];
+  if (plan.is_pro || plan.scans_this_month < plan.scan_limit) return null;
+
+  // Reading the same receipt again (e.g. after a timeout) is free.
+  const { data: earlier } = await supabase
+    .from("usage_log")
+    .select("id")
+    .eq("function_name", "read-receipt")
+    .eq("receipt_path", path)
+    .limit(1);
+  if (earlier && earlier.length > 0) return null;
+
+  return `You've used all ${plan.scan_limit} free scans this month, so this receipt wasn't read. ` +
+    "Scans reset on the 1st.";
+}
+
 Deno.serve(async (req) => {
   // The browser asks "may I call you?" first. Always say yes.
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
@@ -125,7 +149,7 @@ Deno.serve(async (req) => {
   const { data: userData, error: userError } = await supabase.auth.getUser(token);
   if (userError || !userData.user) return reply({ error: "You need to be signed in." }, 401);
 
-  // ---------- 2. Download the receipt ----------
+  // ---------- 2. Which receipt ----------
   let path: unknown;
   try {
     ({ path } = await req.json());
@@ -136,6 +160,13 @@ Deno.serve(async (req) => {
     return reply({ error: "Send the receipt's path, e.g. { \"path\": \"…/receipt.jpg\" }." }, 400);
   }
 
+  // ---------- 3. Free plan: at most 10 scans a month (sql/017) ----------
+  // Pro households have no limit. A receipt already read this month
+  // doesn't count again. If the check itself fails we let the scan
+  // through, so a hiccup never blocks someone.
+  const limitMessage = await scanLimitReached(supabase, path);
+  if (limitMessage) return reply({ error: limitMessage, code: "scan_limit" }, 403);
+
   const { data: file, error: downloadError } = await supabase.storage.from("receipts").download(path);
   if (downloadError || !file) {
     return reply({ error: "Receipt not found, or it isn't in your household." }, 404);
@@ -144,7 +175,7 @@ Deno.serve(async (req) => {
   const mimeType = path.endsWith(".pdf") ? "application/pdf" : "image/jpeg";
   const fileBase64 = encodeBase64(new Uint8Array(await file.arrayBuffer()));
 
-  // ---------- 3–5. Ask Gemini, log usage, send back the answer ----------
+  // ---------- 4–6. Ask Gemini, log usage, send back the answer ----------
   // If the first try fails for a reason that might fix itself (Gemini
   // busy or too slow, a network hiccup, a garbled answer), wait a moment
   // and try once more with the fallback model. A second failure goes

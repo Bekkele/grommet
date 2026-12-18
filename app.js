@@ -365,10 +365,10 @@ async function loadHousehold() {
   detail.textContent = people + " · " + myRole;
   // e.g. "Free plan · 3 of 10 scans this month" or "Pro until 2027-01-31"
   const planLine = document.createElement("span");
+  planLine.id = "household-plan";
   planLine.className = "ui-secondary";
-  const { data: plans } = await db.rpc("my_plan");
-  planLine.textContent = plans && plans[0] ? planText(plans[0]) : "";
   householdInfo.replaceChildren(name, detail, planLine);
+  await refreshPlan();
 
   // The Grommet admin link, for the people who run Grommet only.
   // (Hiding it is for tidiness: the database refuses everyone else.)
@@ -439,6 +439,29 @@ function planText(plan) {
     return "Free plan · all " + plan.scan_limit + " scans used this month";
   }
   return "Free plan · " + plan.scans_this_month + " of " + plan.scan_limit + " scans this month";
+}
+
+// The hint under Scan a receipt, as written in index.html.
+const RECEIPT_HINT = document.getElementById("receipt-hint").textContent;
+
+// Fetch my household's plan, then update the Household line and the
+// hint under Scan a receipt (it warns when the free scans run low).
+async function refreshPlan() {
+  const { data } = await db.rpc("my_plan");
+  const plan = data && data[0];
+  const line = document.getElementById("household-plan");
+  if (line) line.textContent = plan ? planText(plan) : "";
+
+  const hint = document.getElementById("receipt-hint");
+  hint.textContent = RECEIPT_HINT;
+  if (!plan || plan.is_pro) return;
+  const left = Math.max(plan.scan_limit - plan.scans_this_month, 0);
+  if (left === 0) {
+    hint.textContent = "You've used this month's " + plan.scan_limit + " free scans. " +
+      "You can still attach a receipt and fill in the details yourself. Scans reset on the 1st.";
+  } else if (left <= 3) {
+    hint.textContent = RECEIPT_HINT + " " + plural(left, "free scan") + " left this month.";
+  }
 }
 
 // ---------- Grommet admin: every household and its plan ----------
@@ -3306,20 +3329,29 @@ async function readReceipt(path, sizeNote) {
   if (error) {
     // The function's own error message, if it sent one.
     let message = error.message;
+    let code = null;
     try {
       const body = await error.context.json();
       if (body && body.error) message = body.error;
+      if (body && body.code) code = body.code;
     } catch {
       // keep the general message
     }
     // Still open the confirm screen, empty, so it can be typed in by hand.
-    showReceiptStatus("Uploaded (" + sizeNote + "), but couldn't read it: " + message + " Fill in the details yourself.", true);
+    if (code === "scan_limit") {
+      // Free plan, all scans used: the receipt is still attached.
+      showReceiptStatus(message + " Fill in the details yourself; the receipt is still attached.", true);
+    } else {
+      showReceiptStatus("Uploaded (" + sizeNote + "), but couldn't read it: " + message + " Fill in the details yourself.", true);
+    }
     openReceiptConfirm(path, null);
+    refreshPlan();
     return;
   }
 
   showReceiptStatus("Receipt read. Check the details and tap Save.");
   openReceiptConfirm(path, data.receipt);
+  refreshPlan(); // one more scan used
 }
 
 // Clear old household messages, e.g. after signing out.
