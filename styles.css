@@ -2940,3 +2940,49 @@ body:has(#auth-screen:not([hidden])) .site-header {
     padding: 0 28px;
   }
 }
+
+/* ---------- New sign-ups (Grommet admins only) ---------- */
+/* Home: words on the left, "See who joined" button on the right */
+.signup-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  padding: 14px 16px;
+  box-shadow: inset 4px 0 0 var(--color-accent);   /* blue edge, not colour alone */
+}
+
+.signup-notice-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+}
+
+.signup-notice-title {
+  font-weight: 800;
+  color: var(--color-accent);
+}
+
+.signup-notice .ui-button {
+  text-decoration: none;
+}
+
+/* Admin: one row per new account, with the New badge on the right */
+.signup-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 0;
+}
+
+.signup-row strong {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+#signups-status {
+  margin-bottom: 8px;
+}

@@ -26,11 +26,11 @@
   <!-- Name and icons for "Add to Home Screen" / installing as an app.
        The big icons are square: phones round the corners themselves. -->
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="styles.css?v=40">
+  <link rel="stylesheet" href="styles.css?v=42">
   <!-- Supabase library (loads window.supabase). "defer" runs scripts in order after the page loads. -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
   <script src="vehicle-models.js?v=1" defer></script>
-  <script src="app.js?v=44" defer></script>
+  <script src="app.js?v=45" defer></script>
 </head>
 <body class="ui-page">
   <a class="skip-link" href="#main">Skip to main content</a>
@@ -146,6 +146,15 @@
           <p id="home-description" class="page-description">What&rsquo;s coming up, what you&rsquo;ve spent this year and the things you look after, at a glance.</p>
         </div>
 
+        <!-- Grommet admins only: new people signed up since you last opened admin -->
+        <div id="signup-notice" class="ui-card signup-notice" hidden>
+          <p class="signup-notice-text">
+            <span id="signup-notice-text" class="signup-notice-title"></span>
+            <span class="ui-secondary">since you last checked</span>
+          </p>
+          <a href="#admin" class="ui-button ui-button-secondary ui-button-small">See who joined</a>
+        </div>
+
         <!-- Scan a receipt. The real file picker is hidden; this button opens it.
              Phones: under the title. Tablet and desktop: top right, above the title. -->
         <div class="home-scan">
@@ -248,6 +257,14 @@
           <h2 id="admin-heading" class="ui-page-title" tabindex="-1" aria-describedby="admin-description">Households</h2>
           <p id="admin-description" class="page-description">Every Grommet household and its plan. Give a household Pro here.</p>
         </div>
+        <!-- The 50 newest accounts; ones since your last visit say New -->
+        <section aria-labelledby="signups-heading">
+          <h3 id="signups-heading" class="ui-section-title section-title-gap">Recent sign-ups</h3>
+          <p id="signups-status" class="ui-secondary" role="status" aria-live="polite"></p>
+          <ul id="signup-list" class="ui-list signup-list"></ul>
+        </section>
+
+        <h3 class="ui-section-title">Households</h3>
         <p id="admin-summary" class="ui-secondary" role="status" aria-live="polite"></p>
         <ul id="admin-list" class="admin-list"></ul>
       </div>

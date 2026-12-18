@@ -414,6 +414,7 @@ async function loadHousehold() {
   // (Hiding it is for tidiness: the database refuses everyone else.)
   const { data: isAdmin } = await db.rpc("is_app_admin");
   document.getElementById("admin-link-card").hidden = !isAdmin;
+  if (isAdmin) checkNewSignups();
 
   currentHouseholdName = household.name;
   const initial = household.name.charAt(0).toUpperCase();
@@ -545,7 +546,86 @@ const planFormError = document.getElementById("plan-form-error");
 let adminHouseholds = new Map(); // household id → its row
 let editingPlanFor = null;       // the household being changed
 
+// ---------- New sign-ups (Grommet admins only) ----------
+// When you last opened the admin screen, saved in your own account
+// (like welcome_seen). Sign-ups after this are "new".
+const signupNotice = document.getElementById("signup-notice");
+let signupsSeenAt = null;
+
+async function getSignupsSeenAt() {
+  const { data } = await db.auth.getUser();
+  return (data.user && data.user.user_metadata || {}).signups_seen_at || null;
+}
+
+// Did this person sign up after "seen"? (Compared as dates: the database
+// and the browser write times in slightly different formats.)
+function signedUpAfter(signup, seen) {
+  return Boolean(seen) && new Date(signup.signed_up_at) > new Date(seen);
+}
+
+async function markSignupsSeen() {
+  signupsSeenAt = new Date().toISOString();
+  signupNotice.hidden = true;
+  const { error } = await db.auth.updateUser({ data: { signups_seen_at: signupsSeenAt } });
+  if (error) console.error("Couldn't save that sign-ups were seen:", error.message);
+}
+
+// Home: "2 new sign-ups" if anyone joined since you last opened admin.
+async function checkNewSignups() {
+  const { data, error } = await db.rpc("admin_list_signups");
+  if (error) return; // the notice is a nice-to-have; stay quiet
+  signupsSeenAt = await getSignupsSeenAt();
+  if (!signupsSeenAt) {
+    // First time: start counting from now, so old accounts don't all show as new.
+    await markSignupsSeen();
+    return;
+  }
+  const count = data.filter((s) => signedUpAfter(s, signupsSeenAt)).length;
+  document.getElementById("signup-notice-text").textContent = plural(count, "new sign-up");
+  signupNotice.hidden = count === 0;
+}
+
+// Admin: the 50 newest accounts, with "New" on ones since your last visit.
+async function loadSignups() {
+  const status = document.getElementById("signups-status");
+  const list = document.getElementById("signup-list");
+  status.textContent = "Loading sign-ups…";
+  const { data, error } = await db.rpc("admin_list_signups");
+  if (error) {
+    list.replaceChildren();
+    status.textContent = error.message;
+    return;
+  }
+  if (signupsSeenAt === null) signupsSeenAt = await getSignupsSeenAt();
+  const seen = signupsSeenAt;
+  const newCount = data.filter((s) => signedUpAfter(s, seen)).length;
+  status.textContent = newCount ? plural(newCount, "new sign-up") + " since your last visit" : "No new sign-ups since your last visit";
+
+  list.replaceChildren(...data.map((s) => {
+    const li = document.createElement("li");
+    li.className = "signup-row";
+    const text = document.createElement("div");
+    const who = document.createElement("strong");
+    who.textContent = s.display_name || s.email;
+    // e.g. "bee@example.com · 2026-12-18 · Hamilton household"
+    const details = [s.display_name ? s.email : null, s.signed_up_at.slice(0, 10), s.household_name || "No household yet"];
+    text.append(who, makeMeta(details.filter(Boolean).join(" · "), "ui-secondary"));
+    li.append(text);
+    if (signedUpAfter(s, seen)) {
+      const badge = document.createElement("span");
+      badge.className = "ui-badge ui-badge-pro";
+      badge.textContent = "New";
+      li.append(badge);
+    }
+    return li;
+  }));
+
+  // You've seen them now: the Home notice goes away until someone else joins.
+  await markSignupsSeen();
+}
+
 async function loadAdmin() {
+  loadSignups();
   adminSummary.textContent = "Loading households…";
   const { data, error } = await db.rpc("admin_list_households");
   if (error) {
