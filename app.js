@@ -434,7 +434,7 @@ function renderMembers(members) {
 // ---------- Plans: Free and Pro (sql/017) ----------
 // What the Household screen says about the plan.
 function planText(plan) {
-  if (plan.is_pro) return plan.pro_until ? "Pro until " + plan.pro_until : "Pro";
+  if (plan.is_pro) return plan.pro_until ? "Pro plan until " + plan.pro_until : "Pro plan";
   if (plan.scans_this_month >= plan.scan_limit) {
     return "Free plan · all " + plan.scan_limit + " scans used this month";
   }
@@ -1079,6 +1079,8 @@ function buildStatItems(stats) {
     dt.textContent = label;
     const dd = document.createElement("dd");
     dd.className = "asset-stat-value";
+    // Long values such as a date shrink a little, so they stay on one line.
+    if (String(value).length > 8) dd.classList.add("asset-stat-value-long");
     dd.textContent = value;
     const noteDd = document.createElement("dd");
     noteDd.className = "ui-small";

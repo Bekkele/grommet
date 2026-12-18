@@ -619,6 +619,18 @@ select {
   gap: var(--space-1);
 }
 
+/* A long item name wraps (even one long word, e.g. a part number),
+   so the price never gets pushed off the screen. */
+.record-line-items li > span:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.record-line-items li > span + span {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
 /* A line item's part number, under its name */
 .line-item-code-text {
   display: block;
@@ -1553,6 +1565,12 @@ body.exporting .ui-tabbar {
     padding-left: 40px;
     padding-right: 40px;
   }
+
+  /* One screen at a time: keep lines and cards a comfortable length. */
+  body.signed-in:not(.asset-open) main,
+  body.signed-in:not(.asset-open) .site-footer {
+    max-width: 60rem;
+  }
 }
 
 /* ---------- Home ---------- */
@@ -1795,6 +1813,18 @@ body.exporting .ui-tabbar {
   font-weight: 700;
   line-height: 1.1;
   overflow-wrap: anywhere;
+}
+
+.asset-stat .asset-stat-value-long {
+  font-size: 16px;
+}
+
+/* One line on most phones. The very smallest (320px) let it wrap,
+   rather than push the page sideways. */
+@media (min-width: 22rem) {
+  .asset-stat .asset-stat-value-long {
+    white-space: nowrap;
+  }
 }
 
 .asset-stat dt {
