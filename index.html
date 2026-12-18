@@ -26,11 +26,11 @@
   <!-- Name and icons for "Add to Home Screen" / installing as an app.
        The big icons are square: phones round the corners themselves. -->
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="styles.css?v=32">
+  <link rel="stylesheet" href="styles.css?v=33">
   <!-- Supabase library (loads window.supabase). "defer" runs scripts in order after the page loads. -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
   <script src="vehicle-models.js?v=1" defer></script>
-  <script src="app.js?v=35" defer></script>
+  <script src="app.js?v=36" defer></script>
 </head>
 <body class="ui-page">
   <a class="skip-link" href="#main">Skip to main content</a>
@@ -393,15 +393,22 @@
             <legend class="visually-hidden">Vehicle details</legend>
             <div class="ui-field">
               <label for="vehicle-make">Make</label>
-              <input id="vehicle-make" name="make" type="text" required autocomplete="off" placeholder="e.g. Honda"
-                     list="vehicle-make-options">
-              <datalist id="vehicle-make-options"></datalist>
+              <!-- Type anything, or pick a suggestion (app.js: setUpSuggestions) -->
+              <div class="suggest">
+                <input id="vehicle-make" name="make" type="text" required autocomplete="off" placeholder="e.g. Honda"
+                       role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="vehicle-make-options">
+                <button type="button" class="suggest-toggle" tabindex="-1" aria-label="Show makes"></button>
+                <ul id="vehicle-make-options" class="suggest-list" role="listbox" aria-label="Makes" hidden></ul>
+              </div>
             </div>
             <div class="ui-field">
               <label for="vehicle-model">Model</label>
-              <input id="vehicle-model" name="model" type="text" required autocomplete="off" placeholder="e.g. Civic"
-                     list="vehicle-model-options">
-              <datalist id="vehicle-model-options"></datalist>
+              <div class="suggest">
+                <input id="vehicle-model" name="model" type="text" required autocomplete="off" placeholder="e.g. Civic"
+                       role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="vehicle-model-options">
+                <button type="button" class="suggest-toggle" tabindex="-1" aria-label="Show models"></button>
+                <ul id="vehicle-model-options" class="suggest-list" role="listbox" aria-label="Models" hidden></ul>
+              </div>
             </div>
             <div class="ui-field">
               <label for="vehicle-year">Year</label>

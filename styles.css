@@ -2743,3 +2743,73 @@ body:has(#auth-screen:not([hidden])) .site-header {
   gap: 6px;
   margin-top: 4px;
 }
+
+/* ---------- Suggestion box (Make and Model) ----------
+   A text box with a ▾ button and our own list underneath (app.js: setUpSuggestions). */
+.suggest {
+  position: relative;
+}
+
+.suggest input {
+  padding-right: 44px;               /* room for the ▾ button */
+}
+
+.suggest-toggle {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 44px;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+/* Chevron drawn with a mask so it takes the text colour */
+.suggest-toggle::before {
+  content: "";
+  display: block;
+  width: 14px;
+  height: 14px;
+  margin: auto;
+  background: var(--color-text-secondary);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") center / contain no-repeat;
+          mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.suggest input[aria-expanded="true"] + .suggest-toggle::before {
+  transform: rotate(180deg);
+}
+
+.suggest-list {
+  position: absolute;
+  z-index: 10;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  max-height: 15rem;                 /* about 5 rows, then it scrolls */
+  overflow-y: auto;
+  margin: 0;
+  padding: 4px 0;
+  list-style: none;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-nav);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+}
+
+.suggest-list li {
+  min-height: var(--touch-target);
+  display: flex;
+  align-items: center;
+  padding: 0 12px;
+  font-size: 16px;
+  color: var(--color-text);
+  cursor: pointer;
+}
+.suggest-list li:hover,
+.suggest-list li[aria-selected="true"] {
+  background: var(--color-bg);
+}
+.suggest-list li[aria-selected="true"] {
+  box-shadow: inset 3px 0 0 var(--color-accent);   /* not colour alone */
+}

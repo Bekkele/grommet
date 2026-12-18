@@ -1654,30 +1654,134 @@ function focusInView(selector) {
 // Show only the fields for the chosen type. "disabled" fields are
 // skipped by form checks and not sent, so hidden fields don't get in the way.
 // ---------- Make and model suggestions (list in vehicle-models.js) ----------
+// The browser's own suggestion list (<datalist>) doesn't show on some phones
+// and has no arrow on desktop, so we draw our own: a text box with a ▾ button
+// and a list underneath. People can still type anything.
 const vehicleMakeInput = document.getElementById("vehicle-make");
-const vehicleModelOptions = document.getElementById("vehicle-model-options");
 
-// Every make, once, when the page loads.
-document.getElementById("vehicle-make-options").append(
-  ...Object.keys(VEHICLE_MODELS).map((make) => new Option(make))
+// "honda" finds Honda. Unknown makes return undefined.
+function knownMake(text) {
+  const typed = text.trim().toLowerCase();
+  return Object.keys(VEHICLE_MODELS).find((m) => m.toLowerCase() === typed);
+}
+
+// Makes one suggestion box. getOptions() returns every suggestion for now.
+// Returns a function that shows or hides the ▾ button (hidden when there's nothing to suggest).
+function setUpSuggestions(input, getOptions) {
+  const toggle = input.parentElement.querySelector(".suggest-toggle");
+  const list = document.getElementById(input.getAttribute("aria-controls"));
+  let shown = [];     // suggestions in the open list
+  let active = -1;    // which one the arrow keys are on (-1 = none)
+
+  function open(showAll) {
+    const typed = showAll ? "" : input.value.trim().toLowerCase();
+    const all = getOptions();
+    // Names that start with what was typed come first, then ones that contain it
+    shown = [
+      ...all.filter((o) => o.toLowerCase().startsWith(typed)),
+      ...all.filter((o) => !o.toLowerCase().startsWith(typed) && o.toLowerCase().includes(typed)),
+    ];
+    active = -1;
+    list.replaceChildren(...shown.map((option, i) => {
+      const li = document.createElement("li");
+      li.id = list.id + "-" + i;
+      li.setAttribute("role", "option");
+      li.setAttribute("aria-selected", "false");
+      li.textContent = option;
+      return li;
+    }));
+    const isOpen = shown.length > 0;
+    list.hidden = !isOpen;
+    input.setAttribute("aria-expanded", String(isOpen));
+    input.removeAttribute("aria-activedescendant");
+  }
+
+  function close() {
+    list.hidden = true;
+    input.setAttribute("aria-expanded", "false");
+    input.removeAttribute("aria-activedescendant");
+    active = -1;
+  }
+
+  function highlight(index) {
+    const items = list.children;
+    if (active >= 0) items[active].setAttribute("aria-selected", "false");
+    active = index;
+    items[active].setAttribute("aria-selected", "true");
+    items[active].scrollIntoView({ block: "nearest" });
+    input.setAttribute("aria-activedescendant", items[active].id);
+  }
+
+  function choose(index) {
+    input.value = shown[index];
+    close();
+    // Tell the rest of the form the value changed (e.g. Model follows Make)
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+  }
+
+  input.addEventListener("input", (event) => {
+    if (event.isTrusted) open(false); // only for real typing, not choose()
+  });
+  input.addEventListener("click", () => {
+    if (list.hidden) open(false);
+  });
+  input.addEventListener("blur", close);
+
+  input.addEventListener("keydown", (event) => {
+    const isOpen = !list.hidden;
+    if (event.key === "ArrowDown") {
+      event.preventDefault();
+      if (!isOpen) open(event.altKey);
+      else highlight(Math.min(active + 1, shown.length - 1));
+    } else if (event.key === "ArrowUp" && isOpen) {
+      event.preventDefault();
+      highlight(Math.max(active - 1, 0));
+    } else if (event.key === "Enter" && isOpen && active >= 0) {
+      event.preventDefault(); // pick the suggestion, don't submit the form
+      choose(active);
+    } else if (event.key === "Escape" && isOpen) {
+      event.preventDefault(); // close the list, not the whole pop-up
+      event.stopPropagation();
+      close();
+    }
+  });
+
+  // mousedown + preventDefault keeps focus (and the phone keyboard) in the box
+  toggle.addEventListener("mousedown", (event) => event.preventDefault());
+  toggle.addEventListener("click", () => {
+    if (list.hidden) open(true);
+    else close();
+    input.focus();
+  });
+  list.addEventListener("mousedown", (event) => event.preventDefault());
+  list.addEventListener("click", (event) => {
+    const li = event.target.closest("li");
+    if (li) choose([...list.children].indexOf(li));
+  });
+
+  return function refresh() {
+    toggle.hidden = getOptions().length === 0;
+    close();
+  };
+}
+
+setUpSuggestions(vehicleMakeInput, () => Object.keys(VEHICLE_MODELS))();
+
+// Model suggestions follow the make. An unknown make gets none.
+const refreshModelSuggestions = setUpSuggestions(
+  document.getElementById("vehicle-model"),
+  () => VEHICLE_MODELS[knownMake(vehicleMakeInput.value)] || []
 );
-
-// The model list follows the make box. "honda" finds Honda too.
-// An unknown make just gets no model suggestions.
 function updateModelSuggestions() {
-  const typed = vehicleMakeInput.value.trim().toLowerCase();
-  const make = Object.keys(VEHICLE_MODELS).find((m) => m.toLowerCase() === typed);
-  vehicleModelOptions.replaceChildren(
-    ...(make ? VEHICLE_MODELS[make] : []).map((model) => new Option(model))
-  );
+  refreshModelSuggestions();
 }
 
 vehicleMakeInput.addEventListener("input", updateModelSuggestions);
 
 // Leaving the box: "subaru" becomes "Subaru", so names stay consistent.
 vehicleMakeInput.addEventListener("change", () => {
-  const typed = vehicleMakeInput.value.trim().toLowerCase();
-  const make = Object.keys(VEHICLE_MODELS).find((m) => m.toLowerCase() === typed);
+  const make = knownMake(vehicleMakeInput.value);
   if (make) vehicleMakeInput.value = make;
 });
 
