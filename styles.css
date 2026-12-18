@@ -1787,7 +1787,64 @@ body.exporting .ui-tabbar {
 }
 
 .asset-actions .ui-button-primary {
-  flex: 1 1 100%;                  /* full width on phones */
+  flex: 1 1 auto;                  /* fills the row beside the ⋯ button */
+}
+
+/* ---------- The ⋯ menu (Edit, Export, Delete) ---------- */
+.asset-menu {
+  position: relative;
+}
+
+.menu-toggle {
+  width: 48px;
+  height: 100%;
+  min-height: 48px;
+  padding: 0;
+}
+
+.menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 20;
+  min-width: 200px;
+  padding: 6px;
+  background: #fff;
+  border-radius: 14px;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.16), 0 0 0 1px rgba(0, 0, 0, 0.06);
+}
+
+.menu-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 600;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.menu-item:hover,
+.menu-item:focus-visible {
+  background: var(--color-bg);
+}
+
+.menu-item:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
+}
+
+.menu-item-danger {
+  color: var(--color-danger);
 }
 
 /* Spent, Records, Next reminder */

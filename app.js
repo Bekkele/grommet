@@ -398,15 +398,29 @@ function renderMembers(members) {
     row.className = "ui-row";
     const text = document.createElement("div");
     text.className = "ui-row-text";
-    const email = document.createElement("span");
-    email.className = "ui-row-title member-email";
-    email.textContent = member.email + (member.is_me ? " (you)" : "");
+    // Their name on top if they've set one, else their email.
+    const title = document.createElement("span");
+    title.className = "ui-row-title member-email";
+    title.textContent = (member.display_name || member.email) + (member.is_me ? " (you)" : "");
     const role = document.createElement("span");
     role.className = "ui-row-subtitle";
-    role.textContent = member.role === "admin" ? "Admin" : "Member";
-    text.append(email, role);
+    role.textContent = (member.display_name ? member.email + " · " : "") + (member.role === "admin" ? "Admin" : "Member");
+    text.append(title, role);
     row.append(text);
     item.append(row);
+
+    if (member.is_me) {
+      myDisplayName = member.display_name || "";
+      const actions = document.createElement("div");
+      actions.className = "record-actions reminder-actions";
+      const editName = document.createElement("button");
+      editName.type = "button";
+      editName.id = "edit-my-name-btn";
+      editName.className = "ui-button ui-button-secondary ui-button-small";
+      editName.textContent = member.display_name ? "Edit name" : "Add your name";
+      actions.append(editName);
+      item.append(actions);
+    }
 
     if (iAmAdmin && !member.is_me) {
       const actions = document.createElement("div");
@@ -649,17 +663,55 @@ renameForm.addEventListener("submit", async (event) => {
   renameHouseholdBtn.focus(); // back where the person started
 });
 
+// ---------- Your own name (sql/019) ----------
+let myDisplayName = "";
+const myNameDialog = document.getElementById("my-name-dialog");
+const myNameInput = document.getElementById("my-name");
+const myNameFormError = document.getElementById("my-name-form-error");
+
+// The button is redrawn with the member list, so listen on the list.
+memberList.addEventListener("click", (event) => {
+  if (!event.target.closest("#edit-my-name-btn")) return;
+  myNameInput.value = myDisplayName;
+  myNameFormError.textContent = "";
+  myNameDialog.showModal();
+});
+
+document.getElementById("cancel-my-name-btn").addEventListener("click", () => myNameDialog.close());
+
+document.getElementById("my-name-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const saveBtn = document.getElementById("save-my-name-btn");
+  saveBtn.disabled = true;
+  myNameFormError.textContent = "";
+  // The database trims it and checks it's 40 characters or fewer.
+  // Empty clears the name, so your email shows again.
+  const { error } = await db.rpc("set_my_name", { new_name: myNameInput.value });
+  saveBtn.disabled = false;
+
+  if (error) {
+    myNameFormError.textContent = "Couldn't save your name: " + error.message;
+    return;
+  }
+
+  myNameDialog.close();
+  await loadHousehold();
+  showMemberMessage(myNameInput.value.trim() ? "Name saved." : "Name removed.");
+  document.getElementById("edit-my-name-btn")?.focus(); // back where the person started
+});
+
 // A small button that remembers which member it's for.
 function memberButton(label, action, member) {
   const button = document.createElement("button");
   button.type = "button";
   button.className = "ui-button ui-button-secondary ui-button-small";
   button.textContent = label;
-  // Screen readers hear "Remove pat@example.com", not just "Remove".
-  button.setAttribute("aria-label", label + " " + member.email);
+  // Screen readers hear "Remove Pat", not just "Remove".
+  const who = member.display_name || member.email;
+  button.setAttribute("aria-label", label + " " + who);
   button.dataset.action = action;
   button.dataset.userId = member.user_id;
-  button.dataset.email = member.email;
+  button.dataset.email = who; // their name if set, else their email
   return button;
 }
 
@@ -1051,30 +1103,136 @@ function buildHistory(records) {
   return wrapper;
 }
 
-// The Add record / Edit / Export / Delete buttons on an asset's page.
+// Small line icons for the ⋯ menu (24×24, drawn with makeIcon).
+const MENU_ICONS = {
+  more: '<circle cx="5" cy="12" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/>' +
+    '<circle cx="19" cy="12" r="1.3" fill="currentColor"/>',
+  edit: '<path d="M4 20h4L19 9l-4-4L4 16Z"/><path d="m13.5 6.5 4 4"/>',
+  export: '<path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/>',
+  delete: '<path d="M4 7h16"/><path d="M9 7V4.5h6V7"/><path d="M6.5 7 7.5 20h9l1-13"/><path d="M10 11v5.5M14 11v5.5"/>',
+};
+
+// The top of an asset's page: a big "Add record" button, then a ⋯
+// button that opens a menu with Edit, Export and Delete.
 function assetActionButtons(asset) {
   const name = assetTitle(asset);
   const word = recordWord(asset);
   const addRecord = makeButton("Add " + word, "ui-button-primary", { addRecordFor: asset.id }, "Add " + word + " for " + name);
   addRecord.classList.remove("ui-button-small");
-  return [
-    addRecord,
-    makeButton("Edit", "ui-button-secondary", { editId: asset.id }, "Edit " + name),
-    makeExportLink(asset),
-    makeButton("Delete", "ui-button-danger", { deleteId: asset.id }, "Delete " + name),
-  ];
+  return [addRecord, makeAssetMenu(asset)];
 }
 
-// "Export" goes to a new page (the print-friendly history), so it's a
-// link styled like a button rather than a real button.
-function makeExportLink(asset) {
-  const link = document.createElement("a");
-  link.className = "ui-button ui-button-small ui-button-secondary";
-  link.href = "#export/" + asset.id;
-  link.textContent = "Export";
-  link.setAttribute("aria-label", "Export history of " + assetTitle(asset));
-  return link;
+// One row in the ⋯ menu: an icon and a word.
+function makeMenuItem(element, icon, text) {
+  element.setAttribute("role", "menuitem");
+  element.className = "menu-item";
+  element.tabIndex = -1; // reached with the arrow keys, not Tab
+  const label = document.createElement("span");
+  label.textContent = text;
+  element.append(makeIcon(MENU_ICONS[icon], 20), label);
+  return element;
 }
+
+function makeAssetMenu(asset) {
+  const name = assetTitle(asset);
+  const wrapper = document.createElement("div");
+  wrapper.className = "asset-menu";
+
+  const toggle = document.createElement("button");
+  toggle.type = "button";
+  toggle.className = "ui-button ui-button-secondary menu-toggle";
+  toggle.dataset.menuFor = asset.id;
+  toggle.setAttribute("aria-label", "More actions for " + name);
+  toggle.setAttribute("aria-haspopup", "menu");
+  toggle.setAttribute("aria-expanded", "false");
+  toggle.append(makeIcon(MENU_ICONS.more, 22));
+
+  const menu = document.createElement("div");
+  menu.className = "menu";
+  menu.setAttribute("role", "menu");
+  menu.setAttribute("aria-label", "Actions for " + name);
+  menu.hidden = true;
+
+  const edit = document.createElement("button");
+  edit.type = "button";
+  edit.dataset.editId = asset.id;
+  // "Export" goes to a new page (the print-friendly history), so it's a link.
+  const exportLink = document.createElement("a");
+  exportLink.href = "#export/" + asset.id;
+  const del = document.createElement("button");
+  del.type = "button";
+  del.dataset.deleteId = asset.id;
+  menu.append(
+    makeMenuItem(edit, "edit", "Edit"),
+    makeMenuItem(exportLink, "export", "Export"),
+    makeMenuItem(del, "delete", "Delete"),
+  );
+  del.classList.add("menu-item-danger");
+
+  wrapper.append(toggle, menu);
+  return wrapper;
+}
+
+// ---------- Opening and closing the ⋯ menu ----------
+// Keyboard: Enter, Space or ↓ opens it on the first item; ↑ opens it
+// on the last. Inside it, ↑ ↓ Home End move, Escape closes and goes
+// back to ⋯, Tab closes. A click anywhere else closes it too.
+function menuItems(menu) {
+  return [...menu.querySelectorAll('[role="menuitem"]')];
+}
+
+function openMenu(toggle, focusLast = false) {
+  const menu = toggle.nextElementSibling;
+  menu.hidden = false;
+  toggle.setAttribute("aria-expanded", "true");
+  const items = menuItems(menu);
+  (focusLast ? items.at(-1) : items[0]).focus();
+}
+
+function closeMenu(toggle, returnFocus = false) {
+  toggle.nextElementSibling.hidden = true;
+  toggle.setAttribute("aria-expanded", "false");
+  if (returnFocus) toggle.focus();
+}
+
+function closeAllMenus() {
+  for (const toggle of document.querySelectorAll('.menu-toggle[aria-expanded="true"]')) closeMenu(toggle);
+}
+
+document.addEventListener("click", (event) => {
+  const toggle = event.target.closest(".menu-toggle");
+  if (toggle) {
+    const isOpen = toggle.getAttribute("aria-expanded") === "true";
+    closeAllMenus();
+    if (!isOpen) openMenu(toggle);
+    return;
+  }
+  // Choosing an item, or clicking anywhere else, closes the menu.
+  closeAllMenus();
+});
+
+document.addEventListener("keydown", (event) => {
+  const toggle = event.target.closest(".menu-toggle");
+  if (toggle && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
+    event.preventDefault();
+    openMenu(toggle, event.key === "ArrowUp");
+    return;
+  }
+
+  const menu = event.target.closest('[role="menu"]');
+  if (!menu) return;
+  const menuToggle = menu.previousElementSibling;
+  const items = menuItems(menu);
+  const index = items.indexOf(document.activeElement);
+  if (event.key === "ArrowDown") items[(index + 1) % items.length].focus();
+  else if (event.key === "ArrowUp") items[(index - 1 + items.length) % items.length].focus();
+  else if (event.key === "Home") items[0].focus();
+  else if (event.key === "End") items.at(-1).focus();
+  else if (event.key === "Escape") closeMenu(menuToggle, true);
+  else if (event.key === "Tab") { closeMenu(menuToggle); return; }
+  else return;
+  event.preventDefault();
+});
 
 // Whole dollars for the "Spent" number, e.g. $1,486
 const wholeDollarFormat = new Intl.NumberFormat("en-CA", { style: "currency", currency: "CAD", maximumFractionDigits: 0 });
@@ -1676,7 +1834,7 @@ assetForm.addEventListener("submit", async (event) => {
   assetsStatus.textContent = editedId ? "Changes saved." : "Asset added.";
 
   // The page was redrawn, so put focus back on the asset's Edit button.
-  if (editedId) focusInView(`[data-edit-id="${editedId}"]`);
+  if (editedId) focusInView(`[data-menu-for="${editedId}"]`);
 });
 
 // ---------- Maintenance records ----------

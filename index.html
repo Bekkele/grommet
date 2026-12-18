@@ -26,11 +26,11 @@
   <!-- Name and icons for "Add to Home Screen" / installing as an app.
        The big icons are square: phones round the corners themselves. -->
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="styles.css?v=29">
+  <link rel="stylesheet" href="styles.css?v=30">
   <!-- Supabase library (loads window.supabase). "defer" runs scripts in order after the page loads. -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
   <script src="vehicle-models.js?v=1" defer></script>
-  <script src="app.js?v=31" defer></script>
+  <script src="app.js?v=33" defer></script>
 </head>
 <body class="ui-page">
   <a class="skip-link" href="#main">Skip to main content</a>
@@ -705,6 +705,26 @@
           <div class="actions">
             <button type="submit" id="save-rename-btn" class="ui-button ui-button-primary">Save</button>
             <button type="button" id="cancel-rename-btn" class="ui-button ui-button-secondary">Cancel</button>
+          </div>
+        </form>
+      </dialog>
+
+      <!-- Your own name (a pop-up dialog) -->
+      <dialog id="my-name-dialog" aria-labelledby="my-name-dialog-heading">
+        <form id="my-name-form" novalidate>
+          <h3 id="my-name-dialog-heading">Your name</h3>
+          <div class="ui-field">
+            <label for="my-name">Name</label>
+            <input id="my-name" name="name" type="text" maxlength="40"
+                   autocomplete="name" aria-describedby="my-name-hint">
+            <p id="my-name-hint" class="ui-hint">People in your household see this instead of your email. Up to 40 characters. Leave it empty to show your email.</p>
+          </div>
+
+          <p id="my-name-form-error" class="message error" role="alert"></p>
+
+          <div class="actions">
+            <button type="submit" id="save-my-name-btn" class="ui-button ui-button-primary">Save</button>
+            <button type="button" id="cancel-my-name-btn" class="ui-button ui-button-secondary">Cancel</button>
           </div>
         </form>
       </dialog>
