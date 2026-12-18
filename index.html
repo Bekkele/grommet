@@ -26,11 +26,11 @@
   <!-- Name and icons for "Add to Home Screen" / installing as an app.
        The big icons are square: phones round the corners themselves. -->
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="styles.css?v=38">
+  <link rel="stylesheet" href="styles.css?v=39">
   <!-- Supabase library (loads window.supabase). "defer" runs scripts in order after the page loads. -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
   <script src="vehicle-models.js?v=1" defer></script>
-  <script src="app.js?v=42" defer></script>
+  <script src="app.js?v=43" defer></script>
 </head>
 <body class="ui-page">
   <a class="skip-link" href="#main">Skip to main content</a>
@@ -195,6 +195,14 @@
           <p id="things-count" class="ui-eyebrow"></p>
           <h2 id="assets-heading" class="ui-page-title" tabindex="-1" aria-describedby="things-description">Your things</h2>
           <p id="things-description" class="page-description">Everything your household looks after. Open one to see its records and reminders.</p>
+        </div>
+        <!-- Scan a receipt here too, so people don't have to go back to Home -->
+        <div class="things-scan">
+          <button type="button" id="things-scan-btn" class="ui-button ui-button-primary ui-button-big">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="3"/></svg>
+            Scan a receipt
+          </button>
+          <p id="things-receipt-status" class="message" role="status" aria-live="polite"></p>
         </div>
         <!-- Search: filters the list below as you type (nothing is sent anywhere) -->
         <div class="search-field" id="things-search-field" hidden>

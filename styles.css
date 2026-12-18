@@ -1848,7 +1848,7 @@ body.exporting .ui-tabbar {
 }
 
 /* Phones: Scan a receipt fills the row beside the ⋯ button.
-   Add manually is inside the ⋯ menu instead. */
+   Add manually is inside the ⋯ menu. */
 .asset-actions .ui-button {
   min-height: 48px;
 }
@@ -1858,20 +1858,6 @@ body.exporting .ui-tabbar {
   gap: 8px;
 }
 
-.asset-actions .add-manually-btn {
-  display: none;
-}
-
-/* Tablet and desktop: the Add manually button shows, so the menu doesn't repeat it */
-@media (min-width: 48rem) {
-  .asset-actions .add-manually-btn {
-    display: inline-flex;
-  }
-
-  .menu .menu-item-phone-only {
-    display: none;
-  }
-}
 
 /* ---------- The ⋯ menu (Edit, Export, Delete) ---------- */
 .asset-menu {
@@ -1980,10 +1966,9 @@ body.exporting .ui-tabbar {
   color: var(--color-text-secondary);
 }
 
-/* Tablet and desktop: all three on one row, at their natural width */
+/* Tablet and desktop: Scan a receipt at its natural width */
 @media (min-width: 48rem) {
-  .asset-actions .ui-button-primary,
-  .asset-actions > .ui-button-secondary {
+  .asset-actions .ui-button-primary {
     flex: none;
   }
 }
@@ -2939,4 +2924,17 @@ body:has(#auth-screen:not([hidden])) .site-header {
   45% { transform: rotate(-2deg); }
   60% { transform: rotate(2deg); }
   75% { transform: rotate(-1deg); }
+}
+
+/* ---------- Things tab: Scan a receipt under the title ---------- */
+#things-receipt-status:not(:empty) {
+  margin-top: 8px;
+}
+
+/* Tablet and desktop: natural width, not the whole column */
+@media (min-width: 48rem) {
+  .things-scan .ui-button-big {
+    width: auto;
+    padding: 0 28px;
+  }
 }

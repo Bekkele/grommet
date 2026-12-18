@@ -1171,22 +1171,17 @@ const MENU_ICONS = {
   remove: '<circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6"/><path d="M16 11h5"/>',
 };
 
-// The top of an asset's page: "Scan a receipt" (main button), "Add manually"
-// (type the record in yourself), then a ⋯ button with Edit, Export and Delete.
+// The top of an asset's page: "Scan a receipt" (main button), then a ⋯ button
+// with Add manually (type the record in yourself), Edit, Export and Delete.
 // Scanning here works like on Home, so people don't have to go back to Home.
 function assetActionButtons(asset) {
   const name = assetTitle(asset);
-  const word = recordWord(asset);
   const scan = makeButton("Scan a receipt", "ui-button-primary", { scanReceipt: asset.id }, "Scan a receipt for " + name);
   scan.classList.remove("ui-button-small");
   // Same scan icon as Home's button
   scan.prepend(makeIcon('<path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="3"/>', 20));
   scan.disabled = scanIsBusy; // still busy from a scan started earlier
-  const addManually = makeButton("Add manually", "ui-button-secondary", { addRecordFor: asset.id },
-    "Add " + word + " manually for " + name);
-  addManually.classList.remove("ui-button-small");
-  addManually.classList.add("add-manually-btn"); // phones: hidden, it's in the ⋯ menu instead
-  return [scan, addManually, makeAssetMenu(asset)];
+  return [scan, makeAssetMenu(asset)];
 }
 
 // One row in the ⋯ menu: an icon and a word.
@@ -1226,7 +1221,6 @@ function makeMenu(toggleLabel, menuLabel, items) {
 
 function makeAssetMenu(asset) {
   const name = assetTitle(asset);
-  // Phones only (CSS hides it on wider screens, where the button shows instead)
   const addManually = document.createElement("button");
   addManually.type = "button";
   addManually.dataset.addRecordFor = asset.id;
@@ -1246,7 +1240,6 @@ function makeAssetMenu(asset) {
     makeMenuItem(del, "delete", "Delete"),
   ];
   del.classList.add("menu-item-danger");
-  addManually.classList.add("menu-item-phone-only");
 
   const wrapper = makeMenu("More actions for " + name, "Actions for " + name, items);
   wrapper.querySelector(".menu-toggle").dataset.menuFor = asset.id;
@@ -3659,6 +3652,8 @@ const MAX_IMAGE_WIDTH = 1200;               // px
 // Scans can start on Home or on a thing's page. Progress shows under the
 // button that was pressed; these remember which one.
 const assetReceiptStatus = document.getElementById("asset-receipt-status");
+const thingsReceiptStatus = document.getElementById("things-receipt-status");
+const thingsScanBtn = document.getElementById("things-scan-btn");
 let activeReceiptStatus = receiptStatus;
 let scanIsBusy = false;
 let scanAssetId = null; // the thing whose page the scan started on (null = Home)
@@ -3673,6 +3668,7 @@ function showReceiptStatus(text, isError = false) {
 function startScan(statusElement, assetId = null) {
   receiptStatus.textContent = "";
   assetReceiptStatus.textContent = "";
+  thingsReceiptStatus.textContent = "";
   activeReceiptStatus = statusElement;
   scanAssetId = assetId;
   receiptInput.click();
@@ -3682,12 +3678,14 @@ function startScan(statusElement, assetId = null) {
 function setScanBusy(isBusy) {
   scanIsBusy = isBusy;
   uploadReceiptBtn.disabled = isBusy;
+  thingsScanBtn.disabled = isBusy;
   for (const button of document.querySelectorAll("[data-scan-receipt]")) button.disabled = isBusy;
 }
 
 // Put focus back on the Scan a receipt button that started the scan.
 function focusScanButton() {
   if (activeReceiptStatus === assetReceiptStatus) focusInView("[data-scan-receipt]");
+  else if (activeReceiptStatus === thingsReceiptStatus) thingsScanBtn.focus();
   else uploadReceiptBtn.focus();
 }
 
@@ -3725,6 +3723,8 @@ async function resizeImage(file) {
 
 // The button opens the hidden file picker.
 uploadReceiptBtn.addEventListener("click", () => startScan(receiptStatus));
+// Things tab: no thing is picked for you, like Home
+thingsScanBtn.addEventListener("click", () => startScan(thingsReceiptStatus));
 
 // Runs when a file has been chosen.
 receiptInput.addEventListener("change", async () => {
