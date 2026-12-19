@@ -26,11 +26,11 @@
   <!-- Name and icons for "Add to Home Screen" / installing as an app.
        The big icons are square: phones round the corners themselves. -->
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="styles.css?v=44">
+  <link rel="stylesheet" href="styles.css?v=45">
   <!-- Supabase library (loads window.supabase). "defer" runs scripts in order after the page loads. -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
   <script src="vehicle-models.js?v=1" defer></script>
-  <script src="app.js?v=47" defer></script>
+  <script src="app.js?v=48" defer></script>
 </head>
 <body class="ui-page">
   <a class="skip-link" href="#main">Skip to main content</a>
@@ -696,6 +696,8 @@
             <input id="reminder-title" name="title" type="text" required
                    autocomplete="off" placeholder="e.g. Oil change">
           </div>
+          <!-- Adding: the last matching record we found, if any (app.js: findLastDone) -->
+          <p id="reminder-match" class="ui-hint reminder-match" aria-live="polite" hidden></p>
 
           <fieldset class="ui-field">
             <legend>Repeat every</legend>
@@ -723,6 +725,8 @@
             <label for="reminder-last-km">Mileage when last done (km)</label>
             <input id="reminder-last-km" name="last_done_km" type="number" inputmode="numeric" min="0" step="1">
           </div>
+          <!-- Adding: "Next due 2027-03-14 or at 92,200 km", worked out as you type -->
+          <p id="reminder-next-preview" class="reminder-next-preview" aria-live="polite" hidden></p>
 
           <!-- Editing: when is it next due? -->
           <div class="ui-field" id="reminder-next-due-field" hidden>
@@ -744,10 +748,6 @@
         </form>
       </dialog>
 
-      <!-- Welcome / What's new: the onboarding carousel (a pop-up dialog).
-           Opens after sign-in the first time, and again when a slide is
-           added for a new feature. data-version says which release added
-           each slide; see showWelcomeIfNew() in app.js. -->
       <!-- "You're on Pro": shown once after an upgrade or a new end date (app.js: showProIfNew) -->
       <dialog id="pro-dialog" class="pro-dialog" aria-labelledby="pro-heading" aria-describedby="pro-text">
         <div class="pro-art" aria-hidden="true">
@@ -764,6 +764,10 @@
         </div>
       </dialog>
 
+      <!-- Welcome / What's new: the onboarding carousel (a pop-up dialog).
+           Opens after sign-in the first time, and again when a slide is
+           added for a new feature. data-version says which release added
+           each slide; see showWelcomeIfNew() in app.js. -->
       <dialog id="welcome-dialog" class="welcome-dialog" aria-labelledby="welcome-heading">
         <!-- Sits at the top left, over the first picture -->
         <h2 id="welcome-heading" class="welcome-heading">Welcome to Grommet</h2>

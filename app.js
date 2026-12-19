@@ -3582,6 +3582,80 @@ function setFieldShown(field, shown) {
   field.querySelector("input").disabled = !shown;
 }
 
+// ---------- Add reminder: start from the last time it was done ----------
+// Typing "Oil change" looks through this thing's records (newest first)
+// for the last one that matches, and fills in Last done and its mileage.
+const reminderMatch = document.getElementById("reminder-match");
+const reminderNextPreview = document.getElementById("reminder-next-preview");
+const reminderTitleInput = document.getElementById("reminder-title");
+const reminderLastDoneInput = document.getElementById("reminder-last-done");
+const reminderLastKmInput = document.getElementById("reminder-last-km");
+// Once you change Last done or its mileage yourself, we stop filling them in.
+let lastDoneTouched = false;
+let lastKmTouched = false;
+
+// Words that say what kind of job it is, not what it was done to.
+// "Oil change" should also find "Synthetic oil 5W-30".
+const GENERIC_WORDS = ["change", "changed", "replace", "replaced", "replacement", "service",
+  "check", "inspect", "inspection", "clean", "cleaning", "new", "the", "a", "and", "of"];
+
+function findLastDone(assetId, title) {
+  if (!title.trim()) return null;
+  const records = allRecords.filter((record) => record.asset_id === assetId); // newest first
+  // Look for the words that aren't generic ("oil"), or every word if
+  // they're all generic. The first hit is the newest.
+  const key = simplify(title).split(/\s+/).filter((word) => word && !GENERIC_WORDS.includes(word));
+  const query = key.length > 0 ? key.join(" ") : title;
+  return records.find((record) => matchesSearch(recordSearchTexts(record), query)) || null;
+}
+
+// Fill Last done (and km) from the matching record, and say what we used.
+function fillFromLastRecord() {
+  if (editingReminderId) return;
+  const asset = assetsById.get(reminderAssetId);
+  if (!asset) return;
+  const isVehicle = asset.type === "vehicle";
+  const title = reminderTitleInput.value;
+  const record = findLastDone(asset.id, title);
+
+  if (record) {
+    if (!lastDoneTouched) reminderLastDoneInput.value = record.done_on;
+    if (isVehicle && !lastKmTouched && record.mileage_km !== null) reminderLastKmInput.value = record.mileage_km;
+    const km = isVehicle && record.mileage_km !== null ? " at " + numberFormat.format(record.mileage_km) + " km" : "";
+    reminderMatch.textContent = "Found the last one: \u201C" + record.description + "\u201D on " + record.done_on + km + ".";
+  } else {
+    // Nothing on file: back to today and the car's current mileage.
+    if (!lastDoneTouched) reminderLastDoneInput.value = todayISO();
+    if (isVehicle && !lastKmTouched) reminderLastKmInput.value = asset.mileage_km ?? "";
+    reminderMatch.textContent = title.trim() ? "No matching record yet, so Last done starts at today. Change it if you know." : "";
+  }
+  reminderMatch.hidden = !reminderMatch.textContent;
+  showNextDuePreview();
+}
+
+// "Next due 2027-03-14 or at 92,200 km, whichever comes first"
+function showNextDuePreview() {
+  if (editingReminderId) return;
+  const months = Number(document.getElementById("reminder-months").value) || null;
+  const kmInput = document.getElementById("reminder-km");
+  const everyKm = !kmInput.disabled ? Number(kmInput.value) || null : null;
+  const lastDone = reminderLastDoneInput.value;
+  const lastKm = reminderLastKmInput.value === "" ? null : Number(reminderLastKmInput.value);
+
+  const parts = [];
+  if (months && lastDone) parts.push(addMonths(lastDone, months));
+  if (everyKm && lastKm !== null) parts.push("at " + numberFormat.format(lastKm + everyKm) + " km");
+  reminderNextPreview.textContent = parts.length === 0 ? ""
+    : "Next due " + parts.join(" or ") + (parts.length > 1 ? ", whichever comes first" : "");
+  reminderNextPreview.hidden = !reminderNextPreview.textContent;
+}
+
+reminderTitleInput.addEventListener("input", fillFromLastRecord);
+reminderLastDoneInput.addEventListener("input", () => { lastDoneTouched = true; showNextDuePreview(); });
+reminderLastKmInput.addEventListener("input", () => { lastKmTouched = true; showNextDuePreview(); });
+document.getElementById("reminder-months").addEventListener("input", showNextDuePreview);
+document.getElementById("reminder-km").addEventListener("input", showNextDuePreview);
+
 function openReminderForm(asset, reminder) {
   reminderAssetId = asset.id;
   editingReminderId = reminder ? reminder.id : null;
@@ -3606,14 +3680,14 @@ function openReminderForm(asset, reminder) {
     document.getElementById("reminder-next-due").value = reminder.next_due_on ?? "";
     document.getElementById("reminder-next-km").value = reminder.next_due_km ?? "";
   } else {
-    const lastDone = document.getElementById("reminder-last-done");
-    lastDone.value = todayISO();
-    lastDone.max = todayISO();
-    // Start from the car's current mileage, which is usually close enough.
-    if (isVehicle && asset.mileage_km !== null) {
-      document.getElementById("reminder-last-km").value = asset.mileage_km;
-    }
+    reminderLastDoneInput.max = todayISO();
+    lastDoneTouched = false;
+    lastKmTouched = false;
+    // Today and the car's current mileage, until a title finds a record.
+    fillFromLastRecord();
   }
+  reminderMatch.hidden = reminderMatch.hidden || Boolean(reminder);
+  reminderNextPreview.hidden = reminderNextPreview.hidden || Boolean(reminder);
 
   reminderDialog.showModal();
 }

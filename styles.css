@@ -3086,3 +3086,16 @@ body:has(#auth-screen:not([hidden])) .site-header {
   margin: 0 0 var(--space-1);
   color: var(--color-muted);
 }
+
+/* ---------- Add reminder: what we found, and when it's next due ---------- */
+.reminder-match {
+  margin: -8px 0 16px;
+}
+
+.reminder-next-preview {
+  margin: 0 0 16px;
+  padding: 12px 14px;
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  font-weight: 600;
+}
