@@ -1152,7 +1152,7 @@ const TYPE_LABELS = {
   hobby: "Hobby",
   pet: "Pet",
   electronics: "Electronics",
-  medical: "Medical",
+  medical: "Person",
 };
 
 // Formats numbers the Canadian way, e.g. 84,500
@@ -1203,6 +1203,17 @@ function hasExpenses(asset) {
 // What one entry is called for this thing: "expense" or "record".
 function recordWord(asset) {
   return hasExpenses(asset) ? "expense" : "record";
+}
+
+// Pets and people are living, so the app talks about them as "who", not "what".
+const LIVING_TYPES = ["pet", "medical"];
+function isLiving(asset) {
+  return Boolean(asset) && LIVING_TYPES.includes(asset.type);
+}
+
+// What the add/edit pop-up calls each category: "pet", "person", or "thing".
+function categoryNoun(type) {
+  return type === "pet" ? "pet" : type === "medical" ? "person" : "thing";
 }
 
 // "Record" or "Expense", with a capital.
@@ -1488,7 +1499,8 @@ function makeAssetMenu(asset) {
   items.push(
     makeMenuItem(edit, "edit", "Edit"),
     makeMenuItem(exportLink, "export", "Export"),
-    makeMenuItem(del, "delete", "Delete"),
+    // "Remove" for pets and people, "Delete" for objects.
+    makeMenuItem(del, "delete", isLiving(asset) ? "Remove" : "Delete"),
   );
   del.classList.add("menu-item-danger");
 
@@ -1790,7 +1802,7 @@ function recordSearchTexts(record) {
 
 // What a thing search looks in: its name and the details on its card.
 function assetSearchTexts(asset) {
-  return [assetTitle(asset), TYPE_LABELS[asset.type], asset.location, asset.brand, asset.model, asset.notes,
+  return [assetTitle(asset), TYPE_LABELS[asset.type], asset.type === "medical" ? "medical health" : null, asset.location, asset.brand, asset.model, asset.notes,
     asset.species, asset.serial_number];
 }
 
@@ -2098,6 +2110,11 @@ function showFieldsForType(type) {
     group.hidden = t !== type;
     group.disabled = t !== type;
   }
+  // "Add a pet", "Edit person", "Save thing"… follows the category picked.
+  const noun = categoryNoun(type);
+  document.getElementById("asset-type-legend").textContent = editingAssetId ? "Who or what is this?" : "What are you adding?";
+  assetDialogHeading.textContent = editingAssetId ? "Edit " + noun : "Add a " + noun;
+  saveAssetBtn.textContent = editingAssetId ? "Save changes" : "Save " + noun;
 }
 
 assetForm.addEventListener("change", (event) => {
@@ -2112,9 +2129,6 @@ function openAssetForm(asset = null) {
   assetForm.reset();
   assetFormError.textContent = "";
   assetsStatus.textContent = "";
-
-  assetDialogHeading.textContent = asset ? "Edit thing" : "Add a thing";
-  saveAssetBtn.textContent = asset ? "Save changes" : "Save thing";
 
   const type = asset ? asset.type : "vehicle";
   assetForm.elements.type.value = type;
@@ -2205,7 +2219,10 @@ async function viewReceipt(record) {
 // Delete an asset after asking first.
 async function deleteAsset(asset) {
   const name = assetTitle(asset);
-  if (!confirm("Delete " + name + " and all its maintenance records, receipts and reminders? This can't be undone.")) return;
+  const message = isLiving(asset)
+    ? "Remove " + name + " from Grommet? Their " + recordWord(asset) + "s, receipts and reminders will be deleted too. This can't be undone."
+    : "Delete " + name + " and all its " + recordWord(asset) + "s, receipts and reminders? This can't be undone.";
+  if (!confirm(message)) return;
 
   // Note its receipts first: deleting the asset deletes its records,
   // and then nothing would say which files were theirs.
@@ -2276,10 +2293,11 @@ assetForm.addEventListener("submit", async (event) => {
   }
 
   const editedId = editingAssetId;
+  const savedName = assetTitle(row); // "Albie added." rather than "Thing added."
   assetDialog.close();
   await loadAssets();
   assetsStatus.classList.remove("error");
-  assetsStatus.textContent = editedId ? "Changes saved." : "Thing added.";
+  assetsStatus.textContent = editedId ? "Changes saved." : (savedName ? savedName + " added." : "Added.");
 
   // The page was redrawn, so put focus back on the asset's Edit button.
   if (editedId) focusInView(`[data-menu-for="${editedId}"]`);
@@ -2402,7 +2420,7 @@ function updateSplit() {
     const count = group.items.length + (group.items.length === 1 ? " item" : " items");
     const total = subtotal(group.items);
     const li = document.createElement("li");
-    li.textContent = (asset ? assetTitle(asset) : "No thing chosen") + ": " + count +
+    li.textContent = (asset ? assetTitle(asset) : "Not chosen yet") + ": " + count +
       (total === null ? "" : ", " + moneyFormat.format(total));
     splitSummaryList.append(li);
   }
@@ -2508,7 +2526,7 @@ function addLineItemRow(item = {}) {
   // Which asset this item is for. The default follows the main Asset dropdown.
   const assetSelect = document.createElement("select");
   assetSelect.className = "line-item-asset";
-  assetSelect.append(new Option("Same thing as above", ""));
+  assetSelect.append(new Option("Same as above", ""));
   for (const asset of allAssets) {
     assetSelect.append(new Option(assetTitle(asset), asset.id));
   }
@@ -2556,7 +2574,7 @@ function numberLineItemRows() {
       [".line-item-qty", "line-item-qty-", "Qty"],
       [".line-item-unit-price", "line-item-unit-", "Unit price"],
       [".line-item-cost", "line-item-cost-", "Total"],
-      [".line-item-asset", "line-item-asset-", "Thing"],
+      [".line-item-asset", "line-item-asset-", "For"],
     ];
     for (const [selector, idPrefix, title, optional] of labelled) {
       const box = row.querySelector(selector);
@@ -2673,7 +2691,7 @@ function openReceiptConfirm(path, receipt) {
   // The asset dropdown: a "Choose" prompt, then every asset.
   // Scanned from Home: nothing is picked, so a record can't land on the wrong asset.
   // Scanned from a thing's page: that thing is picked (it can still be changed).
-  const prompt = new Option("Choose a thing", "");
+  const prompt = new Option("Choose one", "");
   recordAssetSelect.replaceChildren(prompt);
   for (const asset of allAssets) {
     recordAssetSelect.append(new Option(assetTitle(asset), asset.id));

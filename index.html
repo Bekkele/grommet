@@ -30,7 +30,7 @@
   <!-- Supabase library (loads window.supabase). "defer" runs scripts in order after the page loads. -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
   <script src="vehicle-models.js?v=1" defer></script>
-  <script src="app.js?v=50" defer></script>
+  <script src="app.js?v=52" defer></script>
 </head>
 <body class="ui-page">
   <a class="skip-link" href="#main">Skip to main content</a>
@@ -453,14 +453,14 @@
           <h3 id="asset-dialog-heading">Add a thing</h3>
 
           <fieldset class="ui-field">
-            <legend>Category</legend>
-            <label class="radio"><input type="radio" name="type" value="vehicle" checked> Vehicle</label>
-            <label class="radio"><input type="radio" name="type" value="home"> Home system or appliance</label>
+            <legend id="asset-type-legend">What are you adding?</legend>
+            <label class="radio"><input type="radio" name="type" value="vehicle" checked> A vehicle</label>
+            <label class="radio"><input type="radio" name="type" value="home"> A home system or appliance</label>
             <label class="radio"><input type="radio" name="type" value="electronics"> Electronics</label>
-            <label class="radio"><input type="radio" name="type" value="pet"> Pet</label>
-            <label class="radio"><input type="radio" name="type" value="medical"> Medical (one per person)</label>
-            <label class="radio"><input type="radio" name="type" value="hobby"> Hobby</label>
-            <label class="radio"><input type="radio" name="type" value="other"> Other</label>
+            <label class="radio"><input type="radio" name="type" value="pet"> A pet</label>
+            <label class="radio"><input type="radio" name="type" value="medical"> A person (their health and medical costs)</label>
+            <label class="radio"><input type="radio" name="type" value="hobby"> A hobby</label>
+            <label class="radio"><input type="radio" name="type" value="other"> Something else</label>
           </fieldset>
 
           <!-- Vehicle fields -->
@@ -550,7 +550,7 @@
               <input id="pet-name" name="name" type="text" required autocomplete="off" placeholder="e.g. Albie">
             </div>
             <div class="ui-field">
-              <label for="pet-species">Kind <span class="optional">(optional)</span></label>
+              <label for="pet-species">Breed or kind <span class="optional">(optional)</span></label>
               <input id="pet-species" name="species" type="text" maxlength="60" autocomplete="off" placeholder="e.g. Pomeranian">
             </div>
             <div class="ui-field">
@@ -559,15 +559,15 @@
             </div>
             <div class="ui-field">
               <label for="pet-notes">Notes <span class="optional">(optional)</span></label>
-              <textarea id="pet-notes" name="notes" rows="3"></textarea>
+              <textarea id="pet-notes" name="notes" rows="3" placeholder="e.g. Allergies, their vet, insurance"></textarea>
             </div>
           </fieldset>
 
-          <!-- Medical fields: one thing per person -->
+          <!-- Person fields: one per person, for their health and medical costs -->
           <fieldset id="fields-medical" class="type-fields" hidden disabled>
-            <legend class="visually-hidden">Medical details</legend>
+            <legend class="visually-hidden">About this person</legend>
             <div class="ui-field">
-              <label for="medical-name">Person&rsquo;s name</label>
+              <label for="medical-name">Their name</label>
               <input id="medical-name" name="name" type="text" required autocomplete="off" placeholder="e.g. Bekkele">
             </div>
             <div class="ui-field">
@@ -576,7 +576,7 @@
             </div>
             <div class="ui-field">
               <label for="medical-notes">Notes <span class="optional">(optional)</span></label>
-              <textarea id="medical-notes" name="notes" rows="3"></textarea>
+              <textarea id="medical-notes" name="notes" rows="3" placeholder="e.g. Allergies, family doctor, benefits plan"></textarea>
             </div>
           </fieldset>
 
@@ -628,7 +628,7 @@
             Filled in from your receipt. Check each field, then tap Save.
           </p>
           <div class="ui-field" id="record-asset-field" hidden>
-            <label for="record-asset">Which thing?</label>
+            <label for="record-asset">Who or what is it for?</label>
             <select id="record-asset" name="asset_id" required disabled></select>
           </div>
 
