@@ -2343,6 +2343,7 @@ function showMileageFor(asset) {
 // Switch the receipt-only parts of the form (hint + asset dropdown) on or off.
 function setReceiptMode(on) {
   receiptConfirmHint.hidden = !on;
+  clearFieldWarnings();
   showReceiptCheck(null); // the confirm screen shows it again if needed
   recordAssetField.hidden = !on;
   recordAssetSelect.disabled = !on;
@@ -2681,20 +2682,25 @@ function openRecordForm(asset, record = null) {
   recordDialog.showModal();
 }
 
-// Look for signs the AI misread the receipt. Returns a list of short
-// sentences for the "Check these" box (empty if nothing looks off).
+// Look for signs the AI misread the receipt. Returns a list of
+// { input, label, text }: which box it's about and what to say under it
+// (empty if nothing looks off).
 function receiptWarnings(r, items) {
   const warnings = [];
   const today = todayISO();
+  const dateInput = document.getElementById("record-date");
+  const costInput = document.getElementById("record-cost");
 
   if (!/^\d{4}-\d{2}-\d{2}$/.test(r.date || "")) {
-    warnings.push("No date found, so it's set to today.");
+    warnings.push({ input: dateInput, label: "Date", text: "No date found, so it's set to today." });
   } else if (r.date > today) {
-    warnings.push("The date read was " + r.date + ", which is in the future, so it's set to today.");
+    warnings.push({ input: dateInput, label: "Date", text: "The receipt seemed to say " + r.date + ", which is in the future, so it's set to today." });
   }
 
   const total = typeof r.total === "number" ? r.total : null;
-  if (total === null) warnings.push("No total found. Add the cost if you know it.");
+  if (total === null) {
+    warnings.push({ input: costInput, label: "Cost", text: "No total found. Add the cost if you know it." });
+  }
 
   // Compare the items with the total. Tax (up to 15% in Canada) makes the
   // total a bit higher than the items, so only flag bigger gaps.
@@ -2702,18 +2708,64 @@ function receiptWarnings(r, items) {
   if (total !== null && costs.length > 0) {
     const itemsSum = Math.round(costs.reduce((sum, cost) => sum + cost, 0) * 100) / 100;
     if (itemsSum > total + 0.05) {
-      warnings.push("The items add up to " + moneyFormat.format(itemsSum) + ", more than the total of " + moneyFormat.format(total) + ". Check the prices.");
+      warnings.push({ input: costInput, label: "Cost", text: "The items add up to " + moneyFormat.format(itemsSum) + ", more than this total. Check the prices." });
     } else if (itemsSum * 1.16 < total - 0.05) {
-      warnings.push("The items add up to " + moneyFormat.format(itemsSum) + ", but the total is " + moneyFormat.format(total) + ". An item may be missing.");
+      warnings.push({ input: costInput, label: "Cost", text: "The items add up to " + moneyFormat.format(itemsSum) + ", much less than this total. An item may be missing." });
     }
   }
   return warnings;
+}
+
+// Put each warning under its box, with an amber edge, and link it to the
+// box (aria-describedby) so screen readers read it with the field.
+// Changing that box takes its warning away.
+function showFieldWarnings(warnings) {
+  for (const { input, text } of warnings) {
+    const field = input.closest(".ui-field");
+    const note = document.createElement("p");
+    note.className = "field-warning";
+    note.id = input.id + "-warning";
+    note.textContent = text;
+    field.append(note);
+    field.classList.add("has-warning");
+    input.setAttribute("aria-describedby", note.id);
+    input.addEventListener("input", () => clearFieldWarning(input), { once: true });
+  }
+  updateWarningSummary();
+}
+
+function clearFieldWarning(input) {
+  const field = input.closest(".ui-field");
+  field.querySelector(".field-warning")?.remove();
+  field.classList.remove("has-warning");
+  input.removeAttribute("aria-describedby");
+  updateWarningSummary();
+}
+
+function clearFieldWarnings() {
+  for (const note of recordForm.querySelectorAll(".field-warning")) {
+    clearFieldWarning(note.closest(".ui-field").querySelector("input"));
+  }
+}
+
+// The top box just points at the marked boxes, e.g. "Check Date and Cost below."
+// It goes away once none are left.
+function updateWarningSummary() {
+  const labels = [...recordForm.querySelectorAll(".has-warning label")]
+    .map((label) => label.firstChild.textContent.trim().replace(/ \(CAD\)$/, ""));
+  if (labels.length === 0) {
+    if (receiptCheckTitle.dataset.kind === "fields") showReceiptCheck(null);
+    return;
+  }
+  showReceiptCheck("Check " + labels.join(" and ") + " below.", []);
+  receiptCheckTitle.dataset.kind = "fields";
 }
 
 // Show (or hide) the "Check these" box at the top of the confirm screen.
 // The pop-up is described by it, so screen readers hear it when it opens.
 function showReceiptCheck(title, lines) {
   receiptCheck.hidden = !title;
+  receiptCheckTitle.dataset.kind = "";
   receiptCheckTitle.textContent = title || "";
   receiptCheckList.replaceChildren(...(lines || []).map((line) => {
     const li = document.createElement("li");
@@ -2787,8 +2839,7 @@ function openReceiptConfirm(path, receipt, problem = null) {
   } else if (foundNothing) {
     showReceiptCheck("Nothing found on this receipt", ["Is it a clear, flat photo of a whole receipt? Cancel to try again, or type the details in."]);
   } else {
-    const warnings = receiptWarnings(r, items);
-    showReceiptCheck(warnings.length ? "Check these" : null, warnings);
+    showFieldWarnings(receiptWarnings(r, items));
   }
 
   recordDialog.showModal();
