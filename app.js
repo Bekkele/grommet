@@ -68,6 +68,9 @@ const recordLocationInput = document.getElementById("record-location");
 const saveRecordBtn = document.getElementById("save-record-btn");
 const cancelRecordBtn = document.getElementById("cancel-record-btn");
 const receiptConfirmHint = document.getElementById("receipt-confirm-hint");
+const receiptCheck = document.getElementById("receipt-check");
+const receiptCheckTitle = document.getElementById("receipt-check-title");
+const receiptCheckList = document.getElementById("receipt-check-list");
 const recordAssetField = document.getElementById("record-asset-field");
 const recordAssetSelect = document.getElementById("record-asset");
 const lineItemsField = document.getElementById("line-items-field");
@@ -2340,6 +2343,7 @@ function showMileageFor(asset) {
 // Switch the receipt-only parts of the form (hint + asset dropdown) on or off.
 function setReceiptMode(on) {
   receiptConfirmHint.hidden = !on;
+  showReceiptCheck(null); // the confirm screen shows it again if needed
   recordAssetField.hidden = !on;
   recordAssetSelect.disabled = !on;
   showLineItems(on, on);
@@ -2677,10 +2681,54 @@ function openRecordForm(asset, record = null) {
   recordDialog.showModal();
 }
 
+// Look for signs the AI misread the receipt. Returns a list of short
+// sentences for the "Check these" box (empty if nothing looks off).
+function receiptWarnings(r, items) {
+  const warnings = [];
+  const today = todayISO();
+
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(r.date || "")) {
+    warnings.push("No date found, so it's set to today.");
+  } else if (r.date > today) {
+    warnings.push("The date read was " + r.date + ", which is in the future, so it's set to today.");
+  }
+
+  const total = typeof r.total === "number" ? r.total : null;
+  if (total === null) warnings.push("No total found. Add the cost if you know it.");
+
+  // Compare the items with the total. Tax (up to 15% in Canada) makes the
+  // total a bit higher than the items, so only flag bigger gaps.
+  const costs = items.map((item) => item.cost).filter((cost) => typeof cost === "number");
+  if (total !== null && costs.length > 0) {
+    const itemsSum = Math.round(costs.reduce((sum, cost) => sum + cost, 0) * 100) / 100;
+    if (itemsSum > total + 0.05) {
+      warnings.push("The items add up to " + moneyFormat.format(itemsSum) + ", more than the total of " + moneyFormat.format(total) + ". Check the prices.");
+    } else if (itemsSum * 1.16 < total - 0.05) {
+      warnings.push("The items add up to " + moneyFormat.format(itemsSum) + ", but the total is " + moneyFormat.format(total) + ". An item may be missing.");
+    }
+  }
+  return warnings;
+}
+
+// Show (or hide) the "Check these" box at the top of the confirm screen.
+// The pop-up is described by it, so screen readers hear it when it opens.
+function showReceiptCheck(title, lines) {
+  receiptCheck.hidden = !title;
+  receiptCheckTitle.textContent = title || "";
+  receiptCheckList.replaceChildren(...(lines || []).map((line) => {
+    const li = document.createElement("li");
+    li.textContent = line;
+    return li;
+  }));
+  if (title) recordDialog.setAttribute("aria-describedby", "receipt-check");
+  else recordDialog.removeAttribute("aria-describedby");
+}
+
 // Open the form as a confirm screen for an uploaded receipt.
 // "receipt" is what the AI read (or null if it couldn't read it).
+// "problem" is { title, lines } for the "Check these" box when it couldn't be read.
 // Nothing is saved until the person taps Save.
-function openReceiptConfirm(path, receipt) {
+function openReceiptConfirm(path, receipt, problem = null) {
   recordAssetId = null;
   editingRecordId = null;
   confirmingReceiptPath = path;
@@ -2712,8 +2760,10 @@ function openReceiptConfirm(path, receipt) {
   const r = receipt || {};
   const items = Array.isArray(r.line_items) ? r.line_items : [];
 
-  // A date the date box can't show (not YYYY-MM-DD) falls back to today.
-  dateInput.value = /^\d{4}-\d{2}-\d{2}$/.test(r.date || "") ? r.date : todayISO();
+  // A date the date box can't show (not YYYY-MM-DD), or one in the future
+  // (always a misread), falls back to today.
+  const dateIsUsable = /^\d{4}-\d{2}-\d{2}$/.test(r.date || "") && r.date <= todayISO();
+  dateInput.value = dateIsUsable ? r.date : todayISO();
 
   // "What was done": the AI's short title, e.g. "Oil change".
   // If it didn't give one, a short name made from the line items.
@@ -2729,6 +2779,17 @@ function openReceiptConfirm(path, receipt) {
     if (item.description) addLineItemRow(item);
   }
   updateSplit();
+
+  // Tell the person up front if reading failed or something looks off.
+  const foundNothing = !r.title && !r.vendor && r.total == null && items.length === 0;
+  if (problem) {
+    showReceiptCheck(problem.title, problem.lines);
+  } else if (foundNothing) {
+    showReceiptCheck("Nothing found on this receipt", ["Is it a clear, flat photo of a whole receipt? Cancel to try again, or type the details in."]);
+  } else {
+    const warnings = receiptWarnings(r, items);
+    showReceiptCheck(warnings.length ? "Check these" : null, warnings);
+  }
 
   recordDialog.showModal();
   recordAssetSelect.focus(); // the one field the AI can't fill in
@@ -4197,10 +4258,17 @@ async function readReceipt(path, sizeNote) {
     if (code === "scan_limit") {
       // Free plan, all scans used: the receipt is still attached.
       showReceiptStatus(message + " Fill in the details yourself; the receipt is still attached.", true);
+      openReceiptConfirm(path, null, {
+        title: "No scans left this month",
+        lines: [message, "Type the details in yourself; the receipt is still attached."],
+      });
     } else {
       showReceiptStatus("Uploaded (" + sizeNote + "), but couldn't read it: " + message + " Fill in the details yourself.", true);
+      openReceiptConfirm(path, null, {
+        title: "Couldn't read this receipt",
+        lines: [message, "Type the details in yourself, or Cancel and try a clearer photo."],
+      });
     }
-    openReceiptConfirm(path, null);
     refreshPlan();
     return;
   }

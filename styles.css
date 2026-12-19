@@ -2206,6 +2206,31 @@ body.exporting .ui-tabbar {
   background: url("grommy.svg") center / contain no-repeat;
 }
 
+/* "Check these" box on the confirm screen: amber edge, dark text */
+.receipt-check:not([hidden]) {
+  margin-bottom: 16px;
+  padding: 12px 14px;
+  border-left: 4px solid #B25E00;
+  border-radius: var(--radius-card);
+  background: #FFF4E0;
+  color: #4A2A00;                /* well over 7:1 on the cream background */
+  font-size: var(--text-body);
+}
+
+.receipt-check-title {
+  margin: 0;
+  font-weight: 700;
+}
+
+.receipt-check ul {
+  margin: 6px 0 0;
+  padding-left: 1.2em;
+}
+
+.receipt-check li + li {
+  margin-top: 4px;
+}
+
 /* Line items and the split summary sit on white cards */
 .ui-page .line-item-rows,
 .ui-page .split-summary {
