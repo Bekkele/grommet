@@ -401,6 +401,7 @@ async function loadHousehold() {
   const me = members.find((member) => member.is_me);
   const iAmAdmin = Boolean(me && me.role === "admin");
   myDisplayName = me ? me.display_name || "" : "";
+  updateGreeting(); // "Hi Bekkele" now that we know your Grommet name
   const myLabel = me ? me.display_name || me.email : "";
   // A household is only "real" once it's named or someone joined (sql/022).
   // Until then it's just your own space, and the app doesn't call it a household.
@@ -3624,12 +3625,18 @@ function buildThingCard(asset) {
 // The signed-in person's first name, if their account has one (Google does).
 let currentFirstName = "";
 
-// Draw the Home tab.
-function renderHome() {
-  // "Hi Bee" when we know a name; the date otherwise.
+// "Hi Bee": the first word of the name you set in Grommet, else of your
+// Google name; the date when there's no name at all.
+function updateGreeting() {
+  const firstName = myDisplayName.trim().split(" ")[0] || currentFirstName;
   const weekday = new Intl.DateTimeFormat("en-CA", { weekday: "long" }).format(new Date());
   document.getElementById("home-greeting").textContent =
-    currentFirstName ? "Hi " + currentFirstName : weekday + ", " + todayISO();
+    firstName ? "Hi " + firstName : weekday + ", " + todayISO();
+}
+
+// Draw the Home tab.
+function renderHome() {
+  updateGreeting();
 
   const entries = remindersFailed ? [] : remindersWithTiming();
   const due = entries.filter((entry) => entry.timing.isDueSoon);

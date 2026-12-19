@@ -30,7 +30,7 @@
   <!-- Supabase library (loads window.supabase). "defer" runs scripts in order after the page loads. -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
   <script src="vehicle-models.js?v=1" defer></script>
-  <script src="app.js?v=55" defer></script>
+  <script src="app.js?v=56" defer></script>
 </head>
 <body class="ui-page">
   <a class="skip-link" href="#main">Skip to main content</a>
@@ -444,7 +444,9 @@
             <div id="export-details"></div>
             <p id="export-summary" class="export-summary"></p>
           </header>
-          <div id="export-history"></div>
+          <!-- Scrolls sideways on phones: tabindex lets keyboard users focus it
+               and use the arrow keys; the label names it for screen readers. -->
+          <div id="export-history" tabindex="0" role="region" aria-label="History table, scrolls sideways on small screens"></div>
         </article>
       </div>
 
