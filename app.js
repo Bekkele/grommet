@@ -1340,13 +1340,13 @@ function assetDetails(asset) {
     return parts.length ? [parts.join(" · ")] : [];
   }
   if (asset.type === "pet") {
-    // e.g. "Dog · Labrador · Born 2021-04-02"
-    const parts = [asset.species, asset.born_on && "Born " + asset.born_on].filter(Boolean);
+    // e.g. "Dog · Labrador · Born 2021-04-02 (4 years old)"
+    const parts = [asset.species, bornText(asset.born_on)].filter(Boolean);
     return parts.length ? [parts.join(" · ")] : [];
   }
   if (asset.type === "medical") {
-    // e.g. "Born 1985-03-14"
-    return asset.born_on ? ["Born " + asset.born_on] : [];
+    // e.g. "Born 1985-03-14 (41 years old)"
+    return asset.born_on ? [bornText(asset.born_on)] : [];
   }
   if (asset.type === "electronics") {
     // e.g. "Apple MacBook Air · Warranty until 2027-06-30"
@@ -1355,6 +1355,30 @@ function assetDetails(asset) {
     return parts.length ? [parts.join(" · ")] : [];
   }
   return asset.notes ? [asset.notes] : [];
+}
+
+// "Born 2021-04-02 (4 years old)", or "" with no birth date.
+function bornText(bornOn) {
+  if (!bornOn) return "";
+  const age = ageText(bornOn);
+  return "Born " + bornOn + (age ? " (" + age + ")" : "");
+}
+
+// Age from a YYYY-MM-DD birth date, counted to today:
+// "4 years old", "1 year old", "8 months old", "Under a month old".
+// "" for a date in the future.
+function ageText(bornOn) {
+  const [bornYear, bornMonth, bornDay] = bornOn.split("-").map(Number);
+  const [year, month, day] = todayISO().split("-").map(Number);
+  // Whole months between the two dates; one less if this month's
+  // birthday day hasn't come yet.
+  let months = (year - bornYear) * 12 + (month - bornMonth);
+  if (day < bornDay) months -= 1;
+  if (months < 0) return "";
+  if (months < 1) return "Under a month old";
+  if (months < 12) return months + (months === 1 ? " month old" : " months old");
+  const years = Math.floor(months / 12);
+  return years + (years === 1 ? " year old" : " years old");
 }
 
 // e.g. "$89.99 · Canadian Tire · 84,500 km" (the date is shown separately)
