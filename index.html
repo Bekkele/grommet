@@ -26,11 +26,13 @@
   <!-- Name and icons for "Add to Home Screen" / installing as an app.
        The big icons are square: phones round the corners themselves. -->
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="styles.css?v=57">
+  <link rel="stylesheet" href="styles.css?v=58">
   <!-- Supabase library (loads window.supabase). "defer" runs scripts in order after the page loads. -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
+  <!-- Google's own sign-in button (Google Identity Services) -->
+  <script src="https://accounts.google.com/gsi/client" async></script>
   <script src="vehicle-models.js?v=1" defer></script>
-  <script src="app.js?v=63" defer></script>
+  <script src="app.js?v=64" defer></script>
 </head>
 <body class="ui-page">
   <a class="skip-link" href="#main">Skip to main content</a>
@@ -93,7 +95,13 @@
       </div>
       <h2 id="auth-heading" class="auth-title" tabindex="-1">Every repair, receipt and reminder in one place</h2>
 
-      <button type="button" id="google-btn" class="ui-button ui-button-google">
+      <!-- Google draws its own "Continue with Google" button here (app.js:
+           setUpGoogleButton). Signing in happens in a Google pop-up, so
+           Google's screen names Grommet's own address. -->
+      <div id="google-button-slot" class="google-button-slot"></div>
+      <!-- Backup: only shown if Google's button can't load (e.g. blocked).
+           It goes to Google's full sign-in page instead. -->
+      <button type="button" id="google-btn" class="ui-button ui-button-google" hidden>
         <svg class="google-logo" viewBox="0 0 48 48" width="20" height="20" aria-hidden="true" focusable="false">
           <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
           <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>

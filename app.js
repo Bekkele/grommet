@@ -13,6 +13,10 @@
 const SUPABASE_URL = "https://zwbnzadmjqpigpmuyxyk.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_W5KDLAAt0OSFb1avuxIx8g_sfnASLRG";
 
+// Google Cloud → APIs & Services → Clients → "Grommet web" → Client ID.
+// Not a secret: it only names the app to Google (like the key above).
+const GOOGLE_CLIENT_ID = "211142063612-dei8f8h67to95ki9qi1skl4jd77679md.apps.googleusercontent.com";
+
 if (SUPABASE_URL.startsWith("PASTE")) {
   document.getElementById("loading").textContent =
     "Setup needed: add your Supabase URL and anon key at the top of app.js.";
@@ -150,6 +154,7 @@ function showScreen(session) {
   } else {
     homeScreen.hidden = true;
     authScreen.hidden = false;
+    drawGoogleButton(); // now that the screen shows, fit the button to it
   }
   // The tabs and household name only make sense once signed in.
   tabbar.hidden = !session;
@@ -226,7 +231,78 @@ signUpBtn.addEventListener("click", async () => {
 });
 
 // ---------- Sign in with Google ----------
-// Sends the person to Google's sign-in page. Google sends them back
+// Google's own button opens a Google pop-up on top of Grommet, so Google's
+// screen names Grommet's address (not Supabase's). Google hands back a
+// signed note saying who the person is (an "ID token"), and Supabase
+// signs them in with it.
+//
+// A "nonce" is a one-time random code: Google puts a scrambled copy of it
+// inside the note, and Supabase checks it, so a note can't be reused.
+let googleNonce = "";
+let googleButtonReady = false;
+
+async function hashNonce(text) {
+  const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return [...new Uint8Array(bytes)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+async function setUpGoogleButton() {
+  if (googleButtonReady || !window.google?.accounts?.id || GOOGLE_CLIENT_ID.startsWith("PASTE")) return;
+  googleButtonReady = true;
+  googleNonce = crypto.randomUUID();
+  google.accounts.id.initialize({
+    client_id: GOOGLE_CLIENT_ID,
+    callback: signInWithGoogleToken,
+    nonce: await hashNonce(googleNonce),
+    context: "signin",
+    ux_mode: "popup",
+  });
+  drawGoogleButton();
+}
+
+// Google's button has a fixed width, so draw it to fit the sign-in screen.
+function drawGoogleButton() {
+  if (!googleButtonReady) return;
+  const slot = document.getElementById("google-button-slot");
+  const width = Math.max(200, Math.min(400, slot.offsetWidth || 360));
+  google.accounts.id.renderButton(slot, {
+    type: "standard",
+    theme: "outline",
+    size: "large",
+    text: "continue_with",
+    shape: "pill",
+    logo_alignment: "center",
+    width,
+  });
+}
+
+async function signInWithGoogleToken(response) {
+  setBusy(true);
+  showMessage("Signing in…");
+  const { error } = await db.auth.signInWithIdToken({
+    provider: "google",
+    token: response.credential,
+    nonce: googleNonce,
+  });
+  setBusy(false);
+  // On success, onAuthStateChange shows the app; clear "Signing in…" so it
+  // isn't still there after signing out.
+  showMessage(error ? "Couldn't sign in with Google: " + error.message : "", Boolean(error));
+}
+
+// Google's script loads on its own; it may arrive before or after this file.
+if (window.google?.accounts?.id) setUpGoogleButton();
+else window.onGoogleLibraryLoad = setUpGoogleButton;
+
+// If Google's button hasn't appeared after 6 seconds (blocked, offline, or
+// no client ID yet), show the backup button that goes to Google's full page.
+setTimeout(() => {
+  if (googleButtonReady) return;
+  document.getElementById("google-button-slot").hidden = true;
+  googleBtn.hidden = false;
+}, 6000);
+
+// Backup: sends the person to Google's sign-in page. Google sends them back
 // here afterwards, and Supabase signs them in from the link.
 googleBtn.addEventListener("click", async () => {
   setBusy(true);
