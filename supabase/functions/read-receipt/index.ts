@@ -111,6 +111,8 @@ const RECEIPT_SCHEMA = {
 const CARFAX_PROMPT = `You are reading a CARFAX vehicle history report for a Canadian household's maintenance log.
 List every service, maintenance, repair or inspection that was done to the vehicle,
 oldest first. One entry per visit (date and place).
+The same visit often appears in more than one section of the report (for example
+"Service Records" and "Detailed History"): list it only once, with all its details.
 Leave out anything that isn't work done on the vehicle: registrations, ownership
 changes, title or lien records, accident or damage reports, insurance claims,
 listings for sale, auctions, odometer readings on their own, recalls that were
@@ -122,7 +124,8 @@ For each entry:
 - shop: the business or source that did the work, as printed. null if not shown.
 - title: a short name for what was done, in plain words a car owner would use,
   at most 40 characters, in sentence case. Examples: "Oil change",
-  "Tires rotated, brakes checked", "Safety inspection".
+  "Oil change and brake pads", "Safety inspection". If the report only says
+  the vehicle was serviced, with no details, use "Service visit".
 - details: every item of work listed for that visit, joined with "; ",
   as printed but tidied (no codes). null if there is nothing beyond the title.
 Return only what is printed. Don't invent entries.`;

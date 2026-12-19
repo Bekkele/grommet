@@ -4247,8 +4247,17 @@ carfaxInput.addEventListener("change", async () => {
     return;
   }
 
-  // Only entries with a date can be saved.
-  const found = ((data.carfax && data.carfax.records) || []).filter((r) => r.date && r.title);
+  // Only entries with a date can be saved. Reports list each visit in
+  // more than one section; keep one per date and shop, with the most details.
+  const byVisit = new Map();
+  for (const record of (data.carfax && data.carfax.records) || []) {
+    if (!record.date || !record.title) continue;
+    const key = record.date + "|" + simplify(record.shop || "");
+    const kept = byVisit.get(key);
+    const score = (r) => (r.details || "").length + (r.mileage_km !== null ? 1 : 0);
+    if (!kept || score(record) > score(kept)) byVisit.set(key, record);
+  }
+  const found = [...byVisit.values()];
   if (found.length === 0) {
     await db.storage.from("receipts").remove([path]);
     showReceiptStatus("No service records were found in that report. Is it a CARFAX vehicle history report?", true);
