@@ -3164,6 +3164,16 @@ function renderExport(asset) {
   history.replaceChildren(
     records.length === 0 ? makeMeta(empty) : buildExportTable(asset, records)
   );
+
+  // The table's title, above the scrolling box (hidden when there's no table).
+  const tableTitle = document.getElementById("export-table-title");
+  tableTitle.textContent = exportTableTitle(asset);
+  tableTitle.hidden = records.length === 0;
+}
+
+// "Maintenance history by year, newest first" (or "Expenses …").
+function exportTableTitle(asset) {
+  return (hasExpenses(asset) ? "Expenses" : "Maintenance history") + " by year, newest first";
 }
 
 // The table: one section per year, newest first. Each record has a row,
@@ -3174,8 +3184,11 @@ function buildExportTable(asset, records) {
   const table = document.createElement("table");
   table.className = "export-table";
 
+  // The caption names the table for screen readers; the visible title is
+  // the heading above the scrolling box, so it doesn't scroll away.
   const caption = document.createElement("caption");
-  caption.textContent = (hasExpenses(asset) ? "Expenses" : "Maintenance history") + " by year, newest first";
+  caption.className = "visually-hidden";
+  caption.textContent = exportTableTitle(asset);
   table.append(caption);
 
   const headings = ["Date", hasExpenses(asset) ? "Expense" : "Work done", "Shop"];

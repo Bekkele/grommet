@@ -26,11 +26,11 @@
   <!-- Name and icons for "Add to Home Screen" / installing as an app.
        The big icons are square: phones round the corners themselves. -->
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="styles.css?v=49">
+  <link rel="stylesheet" href="styles.css?v=50">
   <!-- Supabase library (loads window.supabase). "defer" runs scripts in order after the page loads. -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
   <script src="vehicle-models.js?v=1" defer></script>
-  <script src="app.js?v=56" defer></script>
+  <script src="app.js?v=57" defer></script>
 </head>
 <body class="ui-page">
   <a class="skip-link" href="#main">Skip to main content</a>
@@ -444,9 +444,11 @@
             <div id="export-details"></div>
             <p id="export-summary" class="export-summary"></p>
           </header>
+          <!-- The table's title sits outside the scrolling box, so it stays put. -->
+          <h3 id="export-table-title" class="export-table-title" hidden></h3>
           <!-- Scrolls sideways on phones: tabindex lets keyboard users focus it
-               and use the arrow keys; the label names it for screen readers. -->
-          <div id="export-history" tabindex="0" role="region" aria-label="History table, scrolls sideways on small screens"></div>
+               and use the arrow keys; it's named by the title above. -->
+          <div id="export-history" tabindex="0" role="region" aria-labelledby="export-table-title"></div>
         </article>
       </div>
 

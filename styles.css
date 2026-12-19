@@ -740,10 +740,13 @@ body.exporting #sign-out-btn {
   font-size: 0.9375rem;
 }
 
-.export-table caption {
-  text-align: left;
-  font-weight: 600;
+/* The table's title, above the box that scrolls sideways (looks like the
+   old caption, which is now only read by screen readers). */
+.export-table-title {
+  margin: 0;
   padding-bottom: var(--space-1);
+  font-size: 0.9375rem;          /* same as the table */
+  font-weight: 600;
 }
 
 .export-table th,
@@ -995,6 +998,13 @@ body.exporting #sign-out-btn {
 .ui-page :focus-visible {
   outline: 3px solid var(--color-accent);
   outline-offset: 2px;
+}
+
+/* Headings (and main) that the app focuses itself, so screen readers
+   announce a new screen or pop-up. They can't be reached with Tab, so no
+   ring: Safari on iPhone would otherwise draw one after every tap. */
+.ui-page :is(h1, h2, h3, main)[tabindex="-1"]:focus {
+  outline: none;
 }
 
 /* ---------- Text ---------- */
