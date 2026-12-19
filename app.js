@@ -364,6 +364,7 @@ signOutBtn.addEventListener("click", async () => {
 // The signed-in user's household id (receipts are saved in a folder named after it).
 let currentHouseholdId = null;
 let currentHouseholdName = "";
+let householdMemberCount = 1; // 1 = just you (Delete account then deletes everything)
 
 // Each household member's id → how to show them ("you", a name or an email).
 let memberNames = new Map();
@@ -398,6 +399,7 @@ async function loadHousehold() {
   memberNames = new Map(members.map((m) => [m.user_id, m.is_me ? "you" : m.display_name || m.email]));
 
   const count = members.length;
+  householdMemberCount = count;
   const me = members.find((member) => member.is_me);
   const iAmAdmin = Boolean(me && me.role === "admin");
   myDisplayName = me ? me.display_name || "" : "";
@@ -963,6 +965,106 @@ memberList.addEventListener("click", async (event) => {
   // The button is gone now, so put focus somewhere sensible.
   membersHeading.focus();
 });
+
+// ---------- Delete account ----------
+// Alone: your things, their receipt files and then your account go.
+// (Receipt files can only be deleted through Storage, and only once no
+// record points to them, so the order matters.)
+// Sharing a household: only your account goes; the household keeps
+// everything. The database refuses if you're its only admin (sql/024).
+const deleteAccountDialog = document.getElementById("delete-account-dialog");
+const deleteAccountConfirm = document.getElementById("delete-account-confirm");
+const deleteAccountError = document.getElementById("delete-account-error");
+const deleteAccountStatus = document.getElementById("delete-account-status");
+const confirmDeleteAccountBtn = document.getElementById("confirm-delete-account-btn");
+
+document.getElementById("delete-account-btn").addEventListener("click", () => {
+  const alone = householdMemberCount <= 1;
+  document.getElementById("delete-account-what").textContent = alone
+    ? "This deletes your account and everything in Grommet: " + plural(allAssets.length, "thing") +
+      (allAssets.length === 1 ? ", with its" : ", with their") + " records, receipts and reminders. This can't be undone."
+    : "This deletes your account and your name. " + currentHouseholdName +
+      " keeps its things, records and receipts, and records you added will say \"a former member\". This can't be undone.";
+  deleteAccountConfirm.value = "";
+  deleteAccountConfirm.removeAttribute("aria-invalid");
+  deleteAccountError.textContent = "";
+  deleteAccountStatus.textContent = "";
+  confirmDeleteAccountBtn.disabled = false;
+  deleteAccountDialog.showModal();
+});
+
+document.getElementById("cancel-delete-account-btn").addEventListener("click", () => deleteAccountDialog.close());
+
+document.getElementById("delete-account-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  deleteAccountError.textContent = "";
+
+  if (deleteAccountConfirm.value.trim().toUpperCase() !== "DELETE") {
+    deleteAccountConfirm.setAttribute("aria-invalid", "true");
+    deleteAccountError.textContent = "Type DELETE to confirm.";
+    deleteAccountConfirm.focus();
+    return;
+  }
+  deleteAccountConfirm.removeAttribute("aria-invalid");
+  confirmDeleteAccountBtn.disabled = true;
+
+  const problem = householdMemberCount <= 1 ? await deleteMyThingsAndReceipts() : null;
+  if (problem) {
+    deleteAccountStatus.textContent = "";
+    deleteAccountError.textContent = problem;
+    confirmDeleteAccountBtn.disabled = false;
+    return;
+  }
+
+  deleteAccountStatus.textContent = "Deleting your account…";
+  const { error } = await db.rpc("delete_my_account");
+  if (error) {
+    deleteAccountStatus.textContent = "";
+    deleteAccountError.textContent = "Couldn't delete your account: " + error.message;
+    confirmDeleteAccountBtn.disabled = false;
+    return;
+  }
+
+  // The account is gone; forget this browser's sign-in too.
+  deleteAccountDialog.close();
+  clearRoute();
+  await db.auth.signOut({ scope: "local" });
+  showMessage("Your account was deleted. Thanks for trying Grommet.");
+});
+
+// Alone in your household: delete every thing (their records, line items
+// and reminders go with them), then every receipt file in your folders.
+// Returns a sentence saying what went wrong, or null if it all worked.
+async function deleteMyThingsAndReceipts() {
+  if (recordsFailed) return "Your records didn't load, so the receipts can't be found. Refresh the page and try again.";
+
+  // Note the receipts first: once the records are gone, nothing says which files were yours.
+  const paths = new Set(allRecords.map((record) => record.receipt_path).filter(Boolean));
+
+  deleteAccountStatus.textContent = "Deleting your things…";
+  const { error: thingsError } = await db.from("assets").delete().eq("household_id", currentHouseholdId);
+  if (thingsError) return "Couldn't delete your things: " + thingsError.message;
+
+  // Also any file in your folder that no record pointed to.
+  for (const name of await receiptFileNames()) paths.add(currentHouseholdId + "/" + name);
+
+  if (paths.size > 0) {
+    deleteAccountStatus.textContent = "Deleting your receipts…";
+    const { error } = await db.storage.from("receipts").remove([...paths]);
+    // A storage rule that says no gives no error, so check nothing is left.
+    if (error || (await receiptFileNames()).length > 0) {
+      return "Your things were deleted, but your receipts couldn't be. Try again.";
+    }
+  }
+  return null;
+}
+
+// The receipt files in your household's folder (names only).
+async function receiptFileNames() {
+  const { data } = await db.storage.from("receipts").list(currentHouseholdId, { limit: 1000 });
+  // Storage can show a hidden placeholder file in folders; skip it.
+  return (data || []).map((file) => file.name).filter((name) => !name.startsWith("."));
+}
 
 // Leave the household. You start again in a new, empty one.
 leaveBtn.addEventListener("click", async () => {

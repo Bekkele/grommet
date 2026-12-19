@@ -3233,3 +3233,8 @@ body:has(#auth-screen:not([hidden])) .site-header {
 .privacy li + li {
   margin-top: 0.5rem;
 }
+
+/* Delete account sits a little apart from Sign out, so it isn't tapped by mistake. */
+.delete-account-button {
+  margin-top: var(--space-2);
+}

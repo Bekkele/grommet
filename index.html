@@ -26,11 +26,11 @@
   <!-- Name and icons for "Add to Home Screen" / installing as an app.
        The big icons are square: phones round the corners themselves. -->
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="styles.css?v=50">
+  <link rel="stylesheet" href="styles.css?v=51">
   <!-- Supabase library (loads window.supabase). "defer" runs scripts in order after the page loads. -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
   <script src="vehicle-models.js?v=1" defer></script>
-  <script src="app.js?v=57" defer></script>
+  <script src="app.js?v=58" defer></script>
 </head>
 <body class="ui-page">
   <a class="skip-link" href="#main">Skip to main content</a>
@@ -366,6 +366,7 @@
             <button type="button" id="edit-my-name-btn" class="ui-button ui-button-secondary ui-button-small">Edit name</button>
           </div>
           <button type="button" id="sign-out-btn" class="ui-button ui-button-secondary">Sign out</button>
+          <button type="button" id="delete-account-btn" class="ui-button ui-button-danger delete-account-button">Delete account</button>
         </section>
       </div>
 
@@ -848,6 +849,27 @@
       </dialog>
 
       <!-- Your own name (a pop-up dialog) -->
+      <!-- Delete account: says what will go, then asks you to type DELETE -->
+      <dialog id="delete-account-dialog" aria-labelledby="delete-account-heading" aria-describedby="delete-account-what">
+        <form id="delete-account-form" novalidate>
+          <h3 id="delete-account-heading" tabindex="-1" autofocus>Delete your account?</h3>
+          <p id="delete-account-what"></p>
+          <div class="ui-field">
+            <label for="delete-account-confirm">Type DELETE to confirm</label>
+            <input id="delete-account-confirm" name="confirm" type="text"
+                   autocomplete="off" autocapitalize="characters" spellcheck="false">
+          </div>
+
+          <p id="delete-account-status" class="ui-hint" role="status"></p>
+          <p id="delete-account-error" class="message error" role="alert"></p>
+
+          <div class="actions">
+            <button type="submit" id="confirm-delete-account-btn" class="ui-button ui-button-danger">Delete account</button>
+            <button type="button" id="cancel-delete-account-btn" class="ui-button ui-button-secondary">Cancel</button>
+          </div>
+        </form>
+      </dialog>
+
       <dialog id="my-name-dialog" aria-labelledby="my-name-dialog-heading">
         <form id="my-name-form" novalidate>
           <h3 id="my-name-dialog-heading">Your name</h3>
