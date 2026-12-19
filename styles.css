@@ -2820,6 +2820,41 @@ body:has(#auth-screen:not([hidden])) .site-header {
   opacity: 0.6;
 }
 
+/* iPhone and iPad: show dates as YYYY-MM-DD. Safari always writes them
+   in the phone's own format ("Dec 19, 2026") and leaves empty boxes blank.
+   So its text is made see-through, and the wrapper draws its data-date
+   (kept up to date by app.js) in the same place. Taps still reach the box,
+   so the phone's date picker opens as usual.
+   Only iOS supports -webkit-touch-callout, so other browsers skip this. */
+@supports (-webkit-touch-callout: none) {
+  .ui-page .ui-field .date-input input[type="date"] {
+    color: transparent;
+    -webkit-text-fill-color: transparent;
+  }
+
+  .date-input::before {
+    content: attr(data-date);
+    position: absolute;
+    z-index: 1;                    /* above the box's white background */
+    left: 13px;                    /* the box's padding and edge */
+    top: 50%;
+    transform: translateY(-50%);
+    font: 700 16px var(--font);
+    color: var(--color-text);
+    pointer-events: none;
+  }
+
+  /* Empty box: a grey "YYYY-MM-DD" hint, like other boxes' placeholders */
+  .date-input.is-empty::before {
+    font-weight: 400;
+    color: var(--color-text-secondary);
+  }
+
+  .date-input:has(input:disabled)::before {
+    opacity: 0.6;
+  }
+}
+
 /* ---------- Search boxes (History and Things) ---------- */
 /* Specific enough to win over the general box style, which would
    otherwise put the text under the magnifying glass. */

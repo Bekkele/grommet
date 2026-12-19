@@ -2094,6 +2094,36 @@ function knownMake(text) {
   return Object.keys(VEHICLE_MODELS).find((m) => m.toLowerCase() === typed);
 }
 
+// ---------- Date boxes on iPhone ----------
+// Safari on iPhone writes dates in the phone's own format ("Dec 19, 2026").
+// styles.css hides that text on iPhone and shows the wrapper's data-date
+// instead, so dates read YYYY-MM-DD like everywhere else in Grommet.
+// This keeps data-date in step with each box, however its value changes.
+function showDateAsTyped(input) {
+  const wrapper = input.parentElement;
+  wrapper.dataset.date = input.value || "YYYY-MM-DD";
+  wrapper.classList.toggle("is-empty", !input.value);
+}
+
+document.querySelectorAll(".date-input input").forEach((input) => {
+  // The app often sets a box's value in code, which fires no event.
+  // So each date box gets its own "value": it works exactly like the
+  // normal one, then also updates what the wrapper shows.
+  const normal = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value");
+  Object.defineProperty(input, "value", {
+    get() { return normal.get.call(this); },
+    set(newValue) {
+      normal.set.call(this, newValue);
+      showDateAsTyped(this);
+    },
+  });
+  input.addEventListener("input", () => showDateAsTyped(input));
+  input.addEventListener("change", () => showDateAsTyped(input));
+  // form.reset() also changes values without an event; it's done just after.
+  input.form?.addEventListener("reset", () => setTimeout(() => showDateAsTyped(input)));
+  showDateAsTyped(input);
+});
+
 // Makes one suggestion box. getOptions() returns every suggestion for now.
 // Returns a function that shows or hides the ▾ button (hidden when there's nothing to suggest).
 function setUpSuggestions(input, getOptions) {
