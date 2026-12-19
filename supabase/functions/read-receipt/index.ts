@@ -13,6 +13,10 @@
 //      { title, vendor, date, total, mileage_km,
 //        line_items: [{ description, item_code, quantity, unit_price, cost }] }
 //
+// With { "path": "…/report.pdf", "kind": "carfax" } it reads a CarFax
+// vehicle history report instead and returns every service record:
+//      { records: [{ date, mileage_km, shop, title, details }] }
+//
 // The Gemini key is a Supabase secret. It never appears in this
 // file or in the browser.
 // ==========================================================
@@ -31,7 +35,9 @@ const FALLBACK_MODEL = Deno.env.get("GEMINI_FALLBACK_MODEL") ?? MODEL;
 
 // Stop waiting for Gemini after this long. Two tries plus the pause
 // stay well under Supabase's 150-second limit for a function.
+// CarFax reports are many pages long, so they get longer.
 const TRY_TIME_LIMIT_MS = 40_000;
+const CARFAX_TRY_TIME_LIMIT_MS = 70_000;
 
 // Lets the browser call this function from another address
 // (localhost while testing, GitHub Pages later).
@@ -101,6 +107,47 @@ const RECEIPT_SCHEMA = {
   required: ["title", "vendor", "date", "total", "mileage_km", "line_items"],
 };
 
+// What we ask Gemini to read from a CarFax report.
+const CARFAX_PROMPT = `You are reading a CARFAX vehicle history report for a Canadian household's maintenance log.
+List every service, maintenance, repair or inspection that was done to the vehicle,
+oldest first. One entry per visit (date and place).
+Leave out anything that isn't work done on the vehicle: registrations, ownership
+changes, title or lien records, accident or damage reports, insurance claims,
+listings for sale, auctions, odometer readings on their own, recalls that were
+only announced, and CARFAX's own notes.
+For each entry:
+- date: the date as YYYY-MM-DD.
+- mileage_km: the odometer reading as a whole number of kilometres. If it is in
+  miles, convert to kilometres. null if not shown.
+- shop: the business or source that did the work, as printed. null if not shown.
+- title: a short name for what was done, in plain words a car owner would use,
+  at most 40 characters, in sentence case. Examples: "Oil change",
+  "Tires rotated, brakes checked", "Safety inspection".
+- details: every item of work listed for that visit, joined with "; ",
+  as printed but tidied (no codes). null if there is nothing beyond the title.
+Return only what is printed. Don't invent entries.`;
+
+const CARFAX_SCHEMA = {
+  type: "OBJECT",
+  properties: {
+    records: {
+      type: "ARRAY",
+      items: {
+        type: "OBJECT",
+        properties: {
+          date: { type: "STRING", nullable: true, description: "YYYY-MM-DD" },
+          mileage_km: { type: "INTEGER", nullable: true },
+          shop: { type: "STRING", nullable: true },
+          title: { type: "STRING" },
+          details: { type: "STRING", nullable: true },
+        },
+        required: ["date", "mileage_km", "shop", "title", "details"],
+      },
+    },
+  },
+  required: ["records"],
+};
+
 // Returns a message if this household has used all its free scans
 // this month, or null if the scan can go ahead.
 async function scanLimitReached(supabase: SupabaseClient, path: string): Promise<string | null> {
@@ -151,13 +198,18 @@ Deno.serve(async (req) => {
 
   // ---------- 2. Which receipt ----------
   let path: unknown;
+  let kind: unknown;
   try {
-    ({ path } = await req.json());
+    ({ path, kind } = await req.json());
   } catch {
     // handled just below
   }
   if (typeof path !== "string" || path === "") {
     return reply({ error: "Send the receipt's path, e.g. { \"path\": \"…/receipt.jpg\" }." }, 400);
+  }
+  const isCarfax = kind === "carfax";
+  if (isCarfax && !path.endsWith(".pdf")) {
+    return reply({ error: "A CARFAX report needs to be a PDF." }, 400);
   }
 
   // ---------- 3. Free plan: at most 10 scans a month (sql/017) ----------
@@ -187,8 +239,12 @@ Deno.serve(async (req) => {
       await new Promise((resolve) => setTimeout(resolve, 2000));
     }
     const model = attempt === 1 ? MODEL : FALLBACK_MODEL;
-    const result = await askGemini(model, apiKey, mimeType, fileBase64, supabase, path);
-    if (result.receipt) return reply({ receipt: result.receipt, model: result.model });
+    const result = await askGemini(model, apiKey, mimeType, fileBase64, supabase, path, isCarfax);
+    if (result.receipt) {
+      return isCarfax
+        ? reply({ carfax: result.receipt, model: result.model })
+        : reply({ receipt: result.receipt, model: result.model });
+    }
     lastError = result.error;
     if (!result.worthRetrying) break;
   }
@@ -204,8 +260,14 @@ async function askGemini(
   fileBase64: string,
   supabase: SupabaseClient,
   path: string,
+  isCarfax = false,
 ): Promise<{ receipt?: unknown; model?: string; error: string; worthRetrying: boolean }> {
-  const busy = "The AI couldn't read this receipt. Try again in a moment.";
+  const busy = isCarfax
+    ? "The AI couldn't read this report. Try again in a moment."
+    : "The AI couldn't read this receipt. Try again in a moment.";
+  const prompt = isCarfax ? CARFAX_PROMPT : PROMPT;
+  const schema = isCarfax ? CARFAX_SCHEMA : RECEIPT_SCHEMA;
+  const timeLimit = isCarfax ? CARFAX_TRY_TIME_LIMIT_MS : TRY_TIME_LIMIT_MS;
 
   let geminiResponse: Response;
   let gemini;
@@ -215,12 +277,12 @@ async function askGemini(
       {
         method: "POST",
         // Give up if Gemini takes too long (it can hang when it's busy).
-        signal: AbortSignal.timeout(TRY_TIME_LIMIT_MS),
+        signal: AbortSignal.timeout(timeLimit),
         headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
         body: JSON.stringify({
           contents: [{
             parts: [
-              { text: PROMPT },
+              { text: prompt },
               { inline_data: { mime_type: mimeType, data: fileBase64 } },
             ],
           }],
@@ -228,7 +290,7 @@ async function askGemini(
             ? {
               temperature: 0, // same receipt → same answer
               responseMimeType: "application/json",
-              responseSchema: RECEIPT_SCHEMA,
+              responseSchema: schema,
               // Reading a receipt is simple, so ask for as little "thinking"
               // as possible. It's what made reading slow (1–2 minutes).
               thinkingConfig: { thinkingLevel: "low" },
@@ -238,7 +300,7 @@ async function askGemini(
               // temperature and "low" thinking, so it gets just the answer
               // format. Its own default is already minimal thinking.
               responseMimeType: "application/json",
-              responseSchema: RECEIPT_SCHEMA,
+              responseSchema: schema,
             },
         }),
       },
@@ -247,7 +309,7 @@ async function askGemini(
   } catch (err) {
     // Too slow, or couldn't reach Gemini at all (network problem).
     const tooSlow = err instanceof DOMException && err.name === "TimeoutError";
-    console.error(tooSlow ? `Gemini (${model}) took over ${TRY_TIME_LIMIT_MS / 1000} s` : "Couldn't reach Gemini:", String(err));
+    console.error(tooSlow ? `Gemini (${model}) took over ${timeLimit / 1000} s` : "Couldn't reach Gemini:", String(err));
     return { error: busy, worthRetrying: true };
   }
 

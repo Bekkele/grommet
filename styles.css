@@ -3099,3 +3099,31 @@ body:has(#auth-screen:not([hidden])) .site-header {
   background: var(--color-surface);
   font-weight: 600;
 }
+
+/* ---------- CARFAX import checklist ---------- */
+.carfax-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.ui-page .carfax-row input[type="checkbox"] {
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  margin: 2px 0 0;
+  accent-color: var(--color-accent);
+}
+
+.carfax-row label {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;                  /* long details wrap */
+  font-weight: 600;
+}
+
+.carfax-row .record-meta {
+  margin: 0;
+  font-weight: 400;
+}

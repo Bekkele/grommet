@@ -1409,6 +1409,8 @@ const MENU_ICONS = {
   delete: '<path d="M4 7h16"/><path d="M9 7V4.5h6V7"/><path d="M6.5 7 7.5 20h9l1-13"/><path d="M10 11v5.5M14 11v5.5"/>',
   // A shield with a tick
   admin: '<path d="M12 3 5 6v5c0 4.5 3 8 7 10 4-2 7-5.5 7-10V6Z"/><path d="m9 12 2 2 4-4"/>',
+  // A page with lines (a report)
+  report: '<path d="M6 3h9l4 4v14H6Z"/><path d="M14 3v5h5"/><path d="M9 12h7M9 16h7"/>',
   // A person with a minus
   remove: '<circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6"/><path d="M16 11h5"/>',
 };
@@ -1475,12 +1477,19 @@ function makeAssetMenu(asset) {
   const del = document.createElement("button");
   del.type = "button";
   del.dataset.deleteId = asset.id;
-  const items = [
-    makeMenuItem(addManually, "add", "Add manually"),
+  const items = [makeMenuItem(addManually, "add", "Add manually")];
+  // Vehicles: bring in the history from a CARFAX report.
+  if (asset.type === "vehicle") {
+    const carfax = document.createElement("button");
+    carfax.type = "button";
+    carfax.dataset.importCarfax = asset.id;
+    items.push(makeMenuItem(carfax, "report", "Import CARFAX report"));
+  }
+  items.push(
     makeMenuItem(edit, "edit", "Edit"),
     makeMenuItem(exportLink, "export", "Export"),
     makeMenuItem(del, "delete", "Delete"),
-  ];
+  );
   del.classList.add("menu-item-danger");
 
   const wrapper = makeMenu("More actions for " + name, "Actions for " + name, items);
@@ -2142,6 +2151,8 @@ homeScreen.addEventListener("click", (event) => {
     startScan(assetReceiptStatus, button.dataset.scanReceipt);
   } else if (button.dataset.addRecordFor) {
     openRecordForm(assetsById.get(button.dataset.addRecordFor));
+  } else if (button.dataset.importCarfax) {
+    startCarfaxImport(button.dataset.importCarfax);
   } else if (button.dataset.editId) {
     openAssetForm(assetsById.get(button.dataset.editId));
   } else if (button.dataset.deleteId) {
@@ -4164,6 +4175,189 @@ async function readReceipt(path, sizeNote) {
   openReceiptConfirm(path, data.receipt);
   refreshPlan(); // one more scan used
 }
+
+// ---------- CARFAX import ----------
+// From a vehicle's ⋯ menu: upload the report (PDF), the read-receipt
+// function lists every service record in it, you untick any you don't
+// want, and they're added in one go. Each record keeps the report as its
+// receipt. It counts as one scan on the Free plan.
+const carfaxInput = document.getElementById("carfax-input");
+const carfaxDialog = document.getElementById("carfax-dialog");
+const carfaxList = document.getElementById("carfax-list");
+const carfaxFormError = document.getElementById("carfax-form-error");
+const saveCarfaxBtn = document.getElementById("save-carfax-btn");
+let carfaxAssetId = null;
+let carfaxPath = null;     // the uploaded report, until it's saved or cancelled
+let carfaxRecords = [];    // what the AI found
+
+function startCarfaxImport(assetId) {
+  if (scanIsBusy) return;
+  carfaxAssetId = assetId;
+  activeReceiptStatus = assetReceiptStatus;
+  scanAssetId = assetId;
+  assetReceiptStatus.textContent = "";
+  carfaxInput.click();
+}
+
+carfaxInput.addEventListener("change", async () => {
+  const file = carfaxInput.files[0];
+  carfaxInput.value = "";
+  if (!file) return;
+  if (file.type !== "application/pdf") {
+    showReceiptStatus("Choose the CARFAX report as a PDF.", true);
+    return;
+  }
+  if (file.size > MAX_RECEIPT_BYTES) {
+    showReceiptStatus("That file is over 10 MB. Try a smaller one.", true);
+    return;
+  }
+  if (!currentHouseholdId) {
+    showReceiptStatus("Grommet is still loading. Try again in a moment.", true);
+    return;
+  }
+
+  setScanBusy(true);
+  const path = currentHouseholdId + "/" + crypto.randomUUID() + ".pdf";
+  showReceiptStatus("Uploading report…");
+  const { error: uploadError } = await db.storage
+    .from("receipts")
+    .upload(path, file, { contentType: "application/pdf", upsert: false });
+  if (uploadError) {
+    setScanBusy(false);
+    showReceiptStatus("Couldn't upload: " + uploadError.message, true);
+    return;
+  }
+
+  showReceiptStatus("Report uploaded (" + formatBytes(file.size) + "). Reading it… long reports can take up to two minutes.");
+  const { data, error } = await db.functions.invoke("read-receipt", { body: { path, kind: "carfax" } });
+  setScanBusy(false);
+  refreshPlan();
+
+  if (error) {
+    let message = error.message;
+    try {
+      const body = await error.context.json();
+      if (body && body.error) message = body.error;
+    } catch {
+      // keep the general message
+    }
+    await db.storage.from("receipts").remove([path]);
+    showReceiptStatus("Couldn't read the report: " + message, true);
+    focusInView("[data-scan-receipt]");
+    return;
+  }
+
+  // Only entries with a date can be saved.
+  const found = ((data.carfax && data.carfax.records) || []).filter((r) => r.date && r.title);
+  if (found.length === 0) {
+    await db.storage.from("receipts").remove([path]);
+    showReceiptStatus("No service records were found in that report. Is it a CARFAX vehicle history report?", true);
+    focusInView("[data-scan-receipt]");
+    return;
+  }
+
+  showReceiptStatus("Report read. Check the records and tap Add.");
+  openCarfaxChecklist(path, found);
+});
+
+// The checklist: newest first, each ticked unless you already have a
+// record on that date.
+function openCarfaxChecklist(path, records) {
+  carfaxPath = path;
+  carfaxRecords = [...records].sort((a, b) => b.date.localeCompare(a.date));
+  const asset = assetsById.get(carfaxAssetId);
+  const haveDates = new Set(allRecords.filter((r) => r.asset_id === carfaxAssetId).map((r) => r.done_on));
+  let alreadyHave = 0;
+
+  carfaxList.replaceChildren(...carfaxRecords.map((record, i) => {
+    const item = document.createElement("li");
+    item.className = "starter-task carfax-row";
+    const box = document.createElement("input");
+    box.type = "checkbox";
+    box.id = "carfax-" + i;
+    box.value = String(i);
+    box.checked = !haveDates.has(record.date);
+    if (!box.checked) alreadyHave++;
+    const label = document.createElement("label");
+    label.htmlFor = box.id;
+    label.append(record.title);
+    const km = record.mileage_km !== null ? numberFormat.format(record.mileage_km) + " km" : null;
+    const meta = [record.date, km, record.shop].filter(Boolean).join(" · ");
+    label.append(makeMeta(meta, "record-meta"));
+    if (record.details) label.append(makeMeta(record.details, "record-meta"));
+    if (!box.checked) label.append(makeMeta("You already have a record on this date", "record-meta"));
+    item.append(box, label);
+    return item;
+  }));
+
+  document.getElementById("carfax-hint").textContent =
+    "Found " + plural(carfaxRecords.length, "service record") + " for " + assetTitle(asset) + ". " +
+    "Untick any you don't want." +
+    (alreadyHave === 1 ? " 1 is on a date you already have a record for, so it starts unticked." : "") +
+    (alreadyHave > 1 ? " " + alreadyHave + " are on dates you already have records for, so they start unticked." : "");
+  carfaxFormError.textContent = "";
+  updateCarfaxButton();
+  carfaxDialog.showModal();
+}
+
+function checkedCarfaxRecords() {
+  return [...carfaxList.querySelectorAll("input:checked")].map((box) => carfaxRecords[Number(box.value)]);
+}
+
+function updateCarfaxButton() {
+  const count = checkedCarfaxRecords().length;
+  saveCarfaxBtn.textContent = count === 0 ? "Add records" : "Add " + plural(count, "record");
+}
+carfaxList.addEventListener("change", updateCarfaxButton);
+
+carfaxDialog.addEventListener("close", async () => {
+  // Closed without saving: remove the uploaded report again.
+  if (!carfaxPath) return;
+  const path = carfaxPath;
+  carfaxPath = null;
+  showReceiptStatus("Nothing added. Removing the uploaded report…");
+  const { data, error } = await db.storage.from("receipts").remove([path]);
+  showReceiptStatus(error || !data || data.length === 0
+    ? "Nothing added, but the uploaded report couldn't be removed."
+    : "Nothing added. The uploaded report was removed.", Boolean(error));
+  focusInView("[data-scan-receipt]");
+});
+document.getElementById("cancel-carfax-btn").addEventListener("click", () => carfaxDialog.close());
+
+document.getElementById("carfax-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const chosen = checkedCarfaxRecords();
+  if (chosen.length === 0) {
+    carfaxFormError.textContent = "Tick at least one record, or tap Cancel.";
+    return;
+  }
+
+  saveCarfaxBtn.disabled = true;
+  carfaxFormError.textContent = "";
+  // One insert for all of them: they're all added, or none are.
+  const rows = chosen.map((record) => ({
+    asset_id: carfaxAssetId,
+    done_on: record.date,
+    description: record.title.slice(0, 200),
+    shop: record.shop,
+    mileage_km: record.mileage_km,
+    notes: record.details,
+    receipt_path: carfaxPath,
+  }));
+  const { error } = await db.from("maintenance_records").insert(rows);
+  saveCarfaxBtn.disabled = false;
+
+  if (error) {
+    carfaxFormError.textContent = "Couldn't add the records: " + error.message;
+    return;
+  }
+
+  carfaxPath = null; // saved, so closing doesn't remove the report
+  carfaxDialog.close();
+  await loadAssets();
+  showReceiptStatus(plural(rows.length, "record") + " added from your CARFAX report.");
+  focusInView("[data-scan-receipt]");
+});
 
 // Clear old household messages, e.g. after signing out.
 function resetHouseholdUI() {

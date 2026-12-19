@@ -26,11 +26,11 @@
   <!-- Name and icons for "Add to Home Screen" / installing as an app.
        The big icons are square: phones round the corners themselves. -->
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="styles.css?v=45">
+  <link rel="stylesheet" href="styles.css?v=46">
   <!-- Supabase library (loads window.supabase). "defer" runs scripts in order after the page loads. -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
   <script src="vehicle-models.js?v=1" defer></script>
-  <script src="app.js?v=48" defer></script>
+  <script src="app.js?v=49" defer></script>
 </head>
 <body class="ui-page">
   <a class="skip-link" href="#main">Skip to main content</a>
@@ -159,6 +159,8 @@
              Phones: under the title. Tablet and desktop: top right, above the title. -->
         <div class="home-scan">
           <input type="file" id="receipt-input" accept="image/*,application/pdf" hidden>
+          <!-- CARFAX reports: PDF only, opened from a vehicle's ⋯ menu -->
+          <input type="file" id="carfax-input" accept="application/pdf" hidden>
           <!-- Scan a receipt (main) and Add a thing (secondary), side by side -->
           <div class="home-buttons">
             <button type="button" id="upload-receipt-btn" class="ui-button ui-button-primary ui-button-big" aria-describedby="receipt-hint">
@@ -895,6 +897,25 @@
       </dialog>
 
       <!-- Seasonal starter tasks (a pop-up dialog) -->
+      <!-- CARFAX import: every service record found, ticked, to add in one go -->
+      <dialog id="carfax-dialog" aria-labelledby="carfax-dialog-heading">
+        <form id="carfax-form" novalidate>
+          <h3 id="carfax-dialog-heading">Records from your CARFAX report</h3>
+          <p id="carfax-hint" class="ui-hint"></p>
+          <fieldset>
+            <legend class="visually-hidden">Records to add</legend>
+            <ul id="carfax-list" class="starter-list carfax-list"></ul>
+          </fieldset>
+
+          <p id="carfax-form-error" class="message error" role="alert"></p>
+
+          <div class="actions">
+            <button type="submit" id="save-carfax-btn" class="ui-button ui-button-primary">Add records</button>
+            <button type="button" id="cancel-carfax-btn" class="ui-button ui-button-secondary">Cancel</button>
+          </div>
+        </form>
+      </dialog>
+
       <dialog id="starter-dialog" aria-labelledby="starter-dialog-heading">
         <form id="starter-form" novalidate>
           <h3 id="starter-dialog-heading">Seasonal starter tasks</h3>
