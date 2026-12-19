@@ -30,7 +30,7 @@
   <!-- Supabase library (loads window.supabase). "defer" runs scripts in order after the page loads. -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
   <script src="vehicle-models.js?v=1" defer></script>
-  <script src="app.js?v=52" defer></script>
+  <script src="app.js?v=53" defer></script>
 </head>
 <body class="ui-page">
   <a class="skip-link" href="#main">Skip to main content</a>
@@ -651,6 +651,11 @@
           <div class="ui-field">
             <label for="record-shop">Shop or person <span class="optional">(optional)</span></label>
             <input id="record-shop" name="shop" type="text" autocomplete="off">
+          </div>
+          <!-- Only shown for vehicles: the shop's city -->
+          <div class="ui-field" id="record-location-field">
+            <label for="record-location">Location <span class="optional">(optional)</span></label>
+            <input id="record-location" name="location" type="text" maxlength="100" autocomplete="off" placeholder="e.g. Boisbriand, QC">
           </div>
           <!-- Only shown for vehicles -->
           <div class="ui-field" id="record-mileage-field">

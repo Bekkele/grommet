@@ -10,12 +10,12 @@
 //   3. sends it to Gemini with the secret GEMINI_API_KEY,
 //   4. saves Gemini's token counts to the usage_log table,
 //   5. returns what Gemini read, as JSON:
-//      { title, vendor, date, total, mileage_km,
+//      { title, vendor, location, date, total, mileage_km,
 //        line_items: [{ description, item_code, quantity, unit_price, cost }] }
 //
 // With { "path": "…/report.pdf", "kind": "carfax" } it reads a CarFax
 // vehicle history report instead and returns every service record:
-//      { records: [{ date, mileage_km, shop, title, details }] }
+//      { records: [{ date, mileage_km, shop, location, title, details }] }
 //
 // The Gemini key is a Supabase secret. It never appears in this
 // file or in the browser.
@@ -62,6 +62,8 @@ Return only what is printed on the receipt. If something isn't shown, use null.
   at most 40 characters, in sentence case. No part numbers, codes or fees.
   Examples: "Oil change", "Full service, brakes and battery", "Furnace filter".
 - vendor: the business name.
+- location: the business's city and province or state, written like
+  "Boisbriand, QC" (two-letter province or state code). null if not shown.
 - date: the purchase or service date as YYYY-MM-DD.
 - total: the final amount paid in dollars, including tax, as a number (e.g. 89.99).
 - mileage_km: the vehicle odometer reading if shown, as a whole number of kilometres.
@@ -86,6 +88,7 @@ const RECEIPT_SCHEMA = {
   properties: {
     title: { type: "STRING", nullable: true },
     vendor: { type: "STRING", nullable: true },
+    location: { type: "STRING", nullable: true },
     date: { type: "STRING", nullable: true, description: "YYYY-MM-DD" },
     total: { type: "NUMBER", nullable: true },
     mileage_km: { type: "INTEGER", nullable: true },
@@ -104,7 +107,7 @@ const RECEIPT_SCHEMA = {
       },
     },
   },
-  required: ["title", "vendor", "date", "total", "mileage_km", "line_items"],
+  required: ["title", "vendor", "location", "date", "total", "mileage_km", "line_items"],
 };
 
 // What we ask Gemini to read from a CarFax report.
@@ -121,7 +124,10 @@ For each entry:
 - date: the date as YYYY-MM-DD.
 - mileage_km: the odometer reading as a whole number of kilometres. If it is in
   miles, convert to kilometres. null if not shown.
-- shop: the business or source that did the work, as printed. null if not shown.
+- shop: the name of the business or source that did the work, as printed,
+  without its address. null if not shown.
+- location: that business's city and province or state, written like
+  "Boisbriand, QC" (two-letter code). null if not shown.
 - title: a short name for what was done, in plain words a car owner would use,
   at most 40 characters, in sentence case. Examples: "Oil change",
   "Oil change and brake pads", "Safety inspection". If the report only says
@@ -141,10 +147,11 @@ const CARFAX_SCHEMA = {
           date: { type: "STRING", nullable: true, description: "YYYY-MM-DD" },
           mileage_km: { type: "INTEGER", nullable: true },
           shop: { type: "STRING", nullable: true },
+          location: { type: "STRING", nullable: true },
           title: { type: "STRING" },
           details: { type: "STRING", nullable: true },
         },
-        required: ["date", "mileage_km", "shop", "title", "details"],
+        required: ["date", "mileage_km", "shop", "location", "title", "details"],
       },
     },
   },

@@ -63,6 +63,8 @@ const recordForm = document.getElementById("record-form");
 const recordFormError = document.getElementById("record-form-error");
 const recordMileageField = document.getElementById("record-mileage-field");
 const recordMileageInput = document.getElementById("record-mileage");
+const recordLocationField = document.getElementById("record-location-field");
+const recordLocationInput = document.getElementById("record-location");
 const saveRecordBtn = document.getElementById("save-record-btn");
 const cancelRecordBtn = document.getElementById("cancel-record-btn");
 const receiptConfirmHint = document.getElementById("receipt-confirm-hint");
@@ -1254,6 +1256,7 @@ function recordMeta(record) {
   const parts = [];
   if (record.cost !== null) parts.push(moneyFormat.format(record.cost));
   if (record.shop) parts.push(record.shop);
+  if (record.location) parts.push(record.location);
   if (record.mileage_km !== null) parts.push(numberFormat.format(record.mileage_km) + " km");
   return parts.join(" · ");
 }
@@ -1287,6 +1290,7 @@ function buildRecordRow(record, showAsset) {
   subtitle.append(date);
   if (showAsset) subtitle.append(" · " + assetTitle(asset));
   if (record.shop) subtitle.append(" · " + record.shop);
+  if (record.location) subtitle.append(" · " + record.location);
   text.append(title, subtitle);
 
   summary.append(makeTile(asset), text);
@@ -1796,7 +1800,7 @@ function matchesSearch(texts, query) {
 // and each line item's name and part number.
 function recordSearchTexts(record) {
   const items = record.record_line_items || [];
-  return [record.description, record.shop, record.notes,
+  return [record.description, record.shop, record.location, record.notes,
     ...items.flatMap((item) => [item.description, item.item_code])];
 }
 
@@ -2323,11 +2327,14 @@ function todayISO() {
 // null means the form is a normal add/edit form.
 let confirmingReceiptPath = null;
 
-// Show the mileage box only for vehicles. A disabled field is skipped when saving.
+// Show the mileage and location boxes only for vehicles.
+// A disabled field is skipped when saving.
 function showMileageFor(asset) {
   const isVehicle = Boolean(asset) && asset.type === "vehicle";
   recordMileageField.hidden = !isVehicle;
   recordMileageInput.disabled = !isVehicle;
+  recordLocationField.hidden = !isVehicle;
+  recordLocationInput.disabled = !isVehicle;
 }
 
 // Switch the receipt-only parts of the form (hint + asset dropdown) on or off.
@@ -2714,6 +2721,7 @@ function openReceiptConfirm(path, receipt) {
     (typeof r.title === "string" && r.title.trim()) || shortTitle(items);
   document.getElementById("record-cost").value = r.total ?? "";
   document.getElementById("record-shop").value = r.vendor ?? "";
+  recordLocationInput.value = r.location ?? "";
   recordMileageInput.value = r.mileage_km ?? "";
 
   // One editable row per line item on the receipt.
@@ -2795,7 +2803,7 @@ cancelRecordBtn.addEventListener("click", () => {
 // mileage_km starts as null, so a non-vehicle record always saves
 // with no mileage (the hidden mileage box isn't sent).
 function readRecordForm() {
-  const row = { asset_id: recordAssetId, mileage_km: null };
+  const row = { asset_id: recordAssetId, mileage_km: null, location: null };
   // On the confirm screen, attach the receipt (asset_id comes from the dropdown below).
   if (confirmingReceiptPath) row.receipt_path = confirmingReceiptPath;
   for (const [key, value] of new FormData(recordForm)) {
@@ -2928,6 +2936,7 @@ function receiptRecords(row) {
       description: shortTitle(group.items),
       cost: subtotal(group.items),
       mileage_km: assetsById.get(group.assetId).type === "vehicle" ? row.mileage_km : null,
+      location: assetsById.get(group.assetId).type === "vehicle" ? row.location : null,
     },
     items: group.items,
   }));
@@ -3123,7 +3132,14 @@ function buildExportTable(asset, records) {
       if (record.notes) work.append(makeMeta(record.notes, "export-note"));
       if (record.receipt_path) work.append(makeMeta("Receipt on file", "export-note"));
 
-      const values = [record.done_on, work, record.shop || null];
+      // Shop, with its city under it
+      let shopCell = record.shop || null;
+      if (record.location) {
+        shopCell = document.createElement("div");
+        if (record.shop) shopCell.append(record.shop);
+        shopCell.append(makeMeta(record.location, "export-note"));
+      }
+      const values = [record.done_on, work, shopCell];
       if (isVehicle) values.push(record.mileage_km !== null ? numberFormat.format(record.mileage_km) + " km" : null);
       values.push(null, null, money(record.cost));
       addRow(section, "export-record", values);
@@ -4309,7 +4325,7 @@ function openCarfaxChecklist(path, records) {
     label.htmlFor = box.id;
     label.append(record.title);
     const km = record.mileage_km !== null ? numberFormat.format(record.mileage_km) + " km" : null;
-    const meta = [record.date, km, record.shop].filter(Boolean).join(" · ");
+    const meta = [record.date, km, record.shop, record.location].filter(Boolean).join(" · ");
     label.append(makeMeta(meta, "record-meta"));
     if (record.details) label.append(makeMeta(record.details, "record-meta"));
     if (!box.checked) label.append(makeMeta("You already have a record on this date", "record-meta"));
@@ -4367,6 +4383,7 @@ document.getElementById("carfax-form").addEventListener("submit", async (event) 
     done_on: record.date,
     description: record.title.slice(0, 200),
     shop: record.shop,
+    location: record.location || null,
     mileage_km: record.mileage_km,
     notes: record.details,
     receipt_path: carfaxPath,
