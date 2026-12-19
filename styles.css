@@ -331,10 +331,6 @@ input {
   margin-top: var(--space-3);
 }
 
-#sign-out-btn {
-  margin-top: var(--space-3);
-}
-
 /* "Signed in as …" on the Household screen. (Not "signed-in": that class
    is on <body> whenever someone is signed in.) */
 .signed-in-as {
@@ -1978,6 +1974,63 @@ body.exporting .ui-tabbar {
   color: var(--color-text-secondary);
 }
 
+/* Home's cards open their lists. The label is the link, and its ::after
+   covers the whole card, so a tap anywhere on the card works. */
+.asset-stat:has(.asset-stat-link) {
+  position: relative;
+  transition: transform 0.15s, box-shadow 0.15s;
+}
+
+.asset-stat-link {
+  color: inherit;
+  text-decoration: none;
+}
+
+.asset-stat-link::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+/* Hover: the card lifts a little with a soft shadow, keeping its own
+   colour. Only on devices with a mouse, so a tap on a phone doesn't
+   leave a card stuck in its lifted look. */
+@media (hover: hover) {
+  .asset-stat:has(.asset-stat-link:hover) {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.10);
+  }
+}
+
+/* Reduced motion: the shadow without the rise. */
+@media (prefers-reduced-motion: reduce) {
+  .asset-stat:has(.asset-stat-link:hover) {
+    transform: none;
+  }
+}
+
+/* The focus ring goes round the whole card, not just the word. */
+.asset-stat-link:focus-visible {
+  outline: none;
+}
+
+.asset-stat:has(.asset-stat-link:focus-visible) {
+  outline: 3px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+/* Overdue above 0: red, in the same colours as the "Late" badges. */
+.asset-stat.asset-stat-alert {
+  background: var(--color-badge-late-bg);
+}
+
+.asset-stat-alert .asset-stat-value,
+.asset-stat-alert dt,
+.asset-stat-alert .ui-small {
+  color: var(--color-badge-late-text);
+}
+
 /* Tablet and desktop: Scan a receipt at its natural width */
 @media (min-width: 48rem) {
   .asset-actions .ui-button-primary {
@@ -2657,19 +2710,6 @@ body:has(#auth-screen:not([hidden])) .site-header {
 }
 
 /* Your account: your name and its Edit button side by side */
-.account-name-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-1);
-  margin-bottom: var(--space-2);
-}
-
-.account-name-row .signed-in-as {
-  margin: 0;
-}
-
 .profile-name {
   font-size: var(--text-section-title);
   font-weight: 800;
@@ -3046,9 +3086,28 @@ body:has(#auth-screen:not([hidden])) .site-header {
 /* Tablet and desktop: natural width, not the whole column */
 @media (min-width: 48rem) {
   .things-scan .ui-button-big {
-    width: auto;
+    flex: 0 0 auto;
     padding: 0 28px;
+    gap: 10px;
+    font-size: 17px;
   }
+}
+
+/* ---------- Things, History, Reminders: the title stays at the top ----------
+   The list scrolls underneath. A thin line shows once you've scrolled
+   (app.js adds "scrolled" to the page). */
+.screen-header {
+  position: sticky;
+  top: 0;
+  z-index: 5;                      /* above the cards, below the tab bar */
+  margin-top: calc(-1 * var(--space-2));
+  padding: var(--space-2) 0 12px;
+  margin-bottom: -12px;            /* keeps the usual gap to the content */
+  background: var(--color-bg);
+}
+
+body.scrolled .screen-header {
+  box-shadow: 0 1px 0 var(--color-border);
 }
 
 /* ---------- New sign-ups (Grommet admins only) ---------- */
@@ -3269,7 +3328,12 @@ body:has(#auth-screen:not([hidden])) .site-header {
   margin-top: 0.5rem;
 }
 
-/* Delete account sits a little apart from Sign out, so it isn't tapped by mistake. */
-.delete-account-button {
-  margin-top: var(--space-2);
+/* Your account: the heading with its ⋯ menu on the right */
+.account-header {
+  margin-bottom: 0;
+}
+
+/* The search box on Things and History sits in the frozen header, under the description */
+.screen-header .search-field {
+  margin-top: 12px;
 }

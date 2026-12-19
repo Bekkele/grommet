@@ -454,7 +454,8 @@ async function loadHousehold() {
   document.getElementById("edit-my-name-top-btn").hidden = householdIsSetUp;
   document.getElementById("account-name-row").hidden = !householdIsSetUp;
   document.getElementById("account-name").textContent = myDisplayName || "Not set";
-  editMyNameBtn.textContent = myDisplayName ? "Edit name" : "Add your name";
+  editMyNameBtn.hidden = !householdIsSetUp; // the menu item; before set-up the top card has the button
+  editMyNameBtn.querySelector("span").textContent = myDisplayName ? "Edit name" : "Add your name";
   renderMembers(members);
   fillPendingInvite();
 }
@@ -892,7 +893,8 @@ for (const button of [editMyNameBtn, editMyNameTopBtn]) {
   button.addEventListener("click", () => {
     myNameInput.value = myDisplayName;
     myNameFormError.textContent = "";
-    myNameOpenedFrom = button;
+    // From a ⋯ menu item, go back to the ⋯ button afterwards (the menu is closed by then)
+    myNameOpenedFrom = button.closest(".asset-menu")?.querySelector(".menu-toggle") ?? button;
     myNameDialog.showModal();
   });
 }
@@ -994,6 +996,8 @@ document.getElementById("delete-account-btn").addEventListener("click", () => {
 });
 
 document.getElementById("cancel-delete-account-btn").addEventListener("click", () => deleteAccountDialog.close());
+// Opened from the account ⋯ menu, which is closed by now: go back to the ⋯ button.
+deleteAccountDialog.addEventListener("close", () => document.getElementById("account-menu-btn").focus());
 
 document.getElementById("delete-account-form").addEventListener("submit", async (event) => {
   event.preventDefault();
@@ -1734,12 +1738,26 @@ function buildAssetStats(asset) {
 // Turns { value, label, note } numbers into the white stat cards used on
 // an asset's page and on Home. They go inside a description list (<dl>):
 // each label (<dt>) with its value (<dd>).
+// A stat with href is a link: its label is the link, and CSS stretches
+// the link over the whole card so a tap anywhere on it works.
+//   focusId: the heading to land on after the link opens its page
+//   alert: true draws the card in red (e.g. Overdue above 0)
 function buildStatItems(stats) {
-  return stats.map(({ value, label, note }) => {
+  return stats.map(({ value, label, note, href, focusId, alert }) => {
     const div = document.createElement("div");
     div.className = "asset-stat";
+    if (alert) div.classList.add("asset-stat-alert");
     const dt = document.createElement("dt");
-    dt.textContent = label;
+    if (href) {
+      const link = document.createElement("a");
+      link.className = "asset-stat-link";
+      link.href = href;
+      link.textContent = label;
+      if (focusId) link.addEventListener("click", () => { focusAfterRoute = focusId; });
+      dt.append(link);
+    } else {
+      dt.textContent = label;
+    }
     const dd = document.createElement("dd");
     dd.className = "asset-stat-value";
     // Long values such as a date shrink a little, so they stay on one line.
@@ -2030,6 +2048,9 @@ function renderAssetPage(asset) {
   assetReminders.replaceChildren(buildAssetReminders(asset));
 }
 
+// Set by a link that should land on part of the next page (see hashchange).
+let focusAfterRoute = null;
+
 // Show the view the address asks for.
 // moveFocus: true when the person just navigated, so keyboard and
 // screen reader users land on the new page's heading.
@@ -2089,6 +2110,11 @@ window.addEventListener("hashchange", () => {
   assetsStatus.classList.remove("error");
   assetsStatus.textContent = "";
   renderView(true);
+  // A link can ask to land on a part of the new page (e.g. the Overdue
+  // group on Reminders) instead of the page's heading.
+  const target = focusAfterRoute && document.getElementById(focusAfterRoute);
+  focusAfterRoute = null;
+  if (target) target.focus();
 });
 
 // Move focus to a button in whichever view is showing.
@@ -3831,9 +3857,11 @@ function renderHome() {
   const soonCount = remindersFailed ? "—" : numberFormat.format(due.length - late.length);
   const lateCount = remindersFailed ? "—" : numberFormat.format(late.length);
   homeStats.replaceChildren(...buildStatItems([
-    { value: spentThisYear, label: "Spent", note: "In " + year },
-    { value: soonCount, label: "Due soon", note: "Next 30 days" },
-    { value: lateCount, label: "Overdue", note: "Past due" },
+    { value: spentThisYear, label: "Spent", note: "In " + year, href: "#history" },
+    { value: soonCount, label: "Due soon", note: "Next 30 days",
+      href: "#reminders", focusId: "reminders-due-soon" },
+    { value: lateCount, label: "Overdue", note: "Past due",
+      href: "#reminders", focusId: "reminders-overdue", alert: late.length > 0 },
   ]));
 
   // Coming up: what's due soon or late.
@@ -3854,7 +3882,7 @@ function renderHome() {
   }
 }
 
-// Draw the Reminders tab: late, due soon, then later.
+// Draw the Reminders tab: overdue, due soon, then later.
 function renderReminders() {
   const allRemindersEl = document.getElementById("all-reminders");
   if (remindersFailed) {
@@ -3869,9 +3897,9 @@ function renderReminders() {
   }
 
   const groups = [
-    { title: "Late", entries: entries.filter((e) => e.timing.isOverdue) },
-    { title: "Due soon", entries: entries.filter((e) => e.timing.isDueSoon && !e.timing.isOverdue) },
-    { title: "Later", entries: entries.filter((e) => !e.timing.isDueSoon) },
+    { title: "Overdue", id: "reminders-overdue", entries: entries.filter((e) => e.timing.isOverdue) },
+    { title: "Due soon", id: "reminders-due-soon", entries: entries.filter((e) => e.timing.isDueSoon && !e.timing.isOverdue) },
+    { title: "Later", id: "reminders-later", entries: entries.filter((e) => !e.timing.isDueSoon) },
   ];
 
   const sections = [];
@@ -3880,6 +3908,8 @@ function renderReminders() {
     const section = document.createElement("section");
     const heading = document.createElement("h3");
     heading.className = "reminder-group-title";
+    heading.id = group.id;
+    heading.tabIndex = -1;   // so the Home cards can move focus here
     heading.textContent = group.title;
     section.append(heading, buildReminderRows(group.entries));
     sections.push(section);
@@ -4309,6 +4339,14 @@ const MAX_IMAGE_WIDTH = 1200;               // px
 // button that was pressed; these remember which one.
 const assetReceiptStatus = document.getElementById("asset-receipt-status");
 const thingsReceiptStatus = document.getElementById("things-receipt-status");
+// Things, History and Reminders keep their title at the top while you scroll.
+// Once the page has moved, a thin line under the title shows where the list goes under it.
+function markScrolled() {
+  document.body.classList.toggle("scrolled", window.scrollY > 4);
+}
+window.addEventListener("scroll", markScrolled, { passive: true });
+markScrolled();
+
 const thingsScanBtn = document.getElementById("things-scan-btn");
 let activeReceiptStatus = receiptStatus;
 let scanIsBusy = false;
