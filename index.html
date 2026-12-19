@@ -26,7 +26,7 @@
   <!-- Name and icons for "Add to Home Screen" / installing as an app.
        The big icons are square: phones round the corners themselves. -->
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="styles.css?v=48">
+  <link rel="stylesheet" href="styles.css?v=49">
   <!-- Supabase library (loads window.supabase). "defer" runs scripts in order after the page loads. -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
   <script src="vehicle-models.js?v=1" defer></script>
@@ -131,6 +131,7 @@
       </form>
       <!-- role="status" makes screen readers announce messages here -->
       <p id="auth-message" class="message" role="status" aria-live="polite"></p>
+      <p class="auth-privacy ui-hint">Receipts you scan are read by Google's Gemini AI. <a href="privacy.html">How Grommet uses your information</a></p>
     </section>
 
     <!-- Home screen (after sign-in) -->
@@ -945,7 +946,7 @@
   </main>
 
   <footer class="site-footer">
-    <p>Grommet · <span id="year"></span></p>
+    <p>Grommet · <span id="year"></span> · <a href="privacy.html">Privacy</a></p>
   </footer>
 </body>
 </html>

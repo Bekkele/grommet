@@ -3170,3 +3170,56 @@ body:has(#auth-screen:not([hidden])) .site-header {
   margin: 0;
   font-weight: 400;
 }
+
+/* ---------- Privacy page (privacy.html) and its links ---------- */
+.auth-privacy {
+  margin-top: var(--space-2);
+  text-align: center;
+}
+
+.privacy-header {
+  max-width: 42rem;
+  margin: 0 auto;
+  padding: var(--space-2);
+}
+
+.privacy-home {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  text-decoration: none;
+  min-height: var(--touch-target);
+}
+
+.privacy-home .wordmark {
+  font-size: 22px;
+}
+
+.privacy {
+  max-width: 42rem;                /* short lines are easier to read */
+  margin: 0 auto;
+  padding: 0 var(--space-2) var(--space-3);
+  line-height: 1.55;
+}
+
+.privacy h1 {
+  margin: var(--space-1) 0 0;
+}
+
+.privacy h2 {
+  margin: var(--space-3) 0 var(--space-1);
+  font-size: 1.1875rem;
+}
+
+.privacy-updated {
+  margin-top: 0.25rem;
+  color: var(--color-text-secondary);
+}
+
+.privacy ul {
+  padding-left: 1.25rem;
+}
+
+.privacy li + li {
+  margin-top: 0.5rem;
+}

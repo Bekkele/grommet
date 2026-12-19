@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en-CA">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Privacy · Grommet</title>
+  <meta name="description" content="What Grommet stores, who can see it, and where it goes.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Fredoka:wght@700&display=swap">
+  <link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48">
+  <link rel="icon" href="grommy.svg" type="image/svg+xml">
+  <link rel="icon" href="images/favicon-32.png" type="image/png" sizes="32x32">
+  <link rel="apple-touch-icon" href="images/apple-touch-icon.png" sizes="180x180">
+  <link rel="stylesheet" href="styles.css?v=49">
+</head>
+<!-- A plain page that anyone can read, signed in or not.
+     When something here changes (e.g. paid Gemini billing is turned on,
+     the database moves to Canada, or a new service is added),
+     update the text and the "Last updated" date. -->
+<body class="ui-page privacy-page">
+  <a class="skip-link" href="#main">Skip to main content</a>
+
+  <header class="privacy-header">
+    <a href="./" class="privacy-home" aria-label="Grommet home">
+      <img src="grommy.svg" alt="" width="32" height="32">
+      <span class="wordmark" aria-hidden="true">gr<svg class="wordmark-o" viewBox="0 0 100 100" width="0.56em" height="0.56em" focusable="false"><circle cx="50" cy="50" r="45" fill="#D99A2B" stroke="#1B1B1F" stroke-width="9"/><circle cx="50" cy="50" r="26" fill="#F4CF7A" stroke="#1B1B1F" stroke-width="8"/><circle cx="52" cy="53" r="13" fill="#FFFFFF"/></svg>mmet</span>
+    </a>
+  </header>
+
+  <main id="main" class="privacy">
+    <h1>Privacy</h1>
+    <p class="privacy-updated">Last updated 2026-12-19</p>
+
+    <section aria-labelledby="short-version">
+      <h2 id="short-version">The short version</h2>
+      <ul>
+        <li>Grommet keeps your maintenance records, receipts and reminders so your household can find them later.</li>
+        <li>Only people in your household can see your household's information.</li>
+        <li>When you scan a receipt or import a CARFAX report, it's sent to Google's Gemini AI to be read.</li>
+        <li>Your information is stored in the United States.</li>
+        <li>No ads, no tracking, and we never sell your information.</li>
+      </ul>
+    </section>
+
+    <section aria-labelledby="what-we-keep">
+      <h2 id="what-we-keep">What we keep</h2>
+      <ul>
+        <li><strong>Your account:</strong> your email address and when you signed up. If you sign in with Google, also the name and profile picture link Google shares. We never see your Google password.</li>
+        <li><strong>Your name</strong>, if you add one, so your household knows who's who.</li>
+        <li><strong>Your household:</strong> its name, who's in it, each person's role (admin or member), invite codes and its plan (Free or Pro).</li>
+        <li><strong>Your things and their history:</strong> vehicles, homes, electronics, pets, hobbies, people and anything else you add, with their records, line items, costs, mileage, the city where work was done, notes and reminders. Each record notes who in your household added it.</li>
+        <li><strong>Health costs:</strong> if you add a person, the medical costs and notes you record for them. This can be health information, so only add what you're comfortable keeping here.</li>
+        <li><strong>Receipts and reports:</strong> the photos and PDFs you upload, including CARFAX reports. Photos are made smaller before they're uploaded.</li>
+        <li><strong>AI usage:</strong> for each receipt read, which file it was, how much AI work it took (token counts) and which AI model did it. This is how the free plan's monthly scan limit is counted. It doesn't include what's on the receipt.</li>
+        <li><strong>A few settings:</strong> for example, whether you've seen the welcome screens.</li>
+      </ul>
+    </section>
+
+    <section aria-labelledby="who-can-see">
+      <h2 id="who-can-see">Who can see it</h2>
+      <p>Everyone in your household can see and change everything in it: things, records, receipts and reminders. That's the point of sharing a household, so only invite people you trust. When you join a household, the things you already had come with you.</p>
+      <p>Nobody outside your household can see it. The database itself checks this on every request, not just the app.</p>
+      <p>The people who run Grommet can see a list of accounts (email, name, when you signed up and your household's name) and each household's plan, to manage sign-ups and Pro. They don't look at your records or receipts.</p>
+    </section>
+
+    <section aria-labelledby="receipts-ai">
+      <h2 id="receipts-ai">Reading receipts with AI</h2>
+      <p>When you scan a receipt or import a CARFAX report, the file is sent to <strong>Google's Gemini AI</strong>, which reads the date, shop, total and items. Google processes it on its own servers, which may be outside Canada.</p>
+      <p>Grommet is currently on Gemini's free plan. On that plan, <strong>Google may use the files it reads to improve its products</strong>, and people at Google may review them. Don't scan anything that shows information you wouldn't want shared, such as a full card number. We plan to move to Google's paid plan, where Google doesn't use your files this way, and will update this page when we do.</p>
+      <p>Nothing from a receipt is saved until you check the details and tap <strong>Save</strong>. If you cancel, the uploaded file is deleted.</p>
+    </section>
+
+    <section aria-labelledby="where-stored">
+      <h2 id="where-stored">Where it's stored</h2>
+      <p>Your information and receipts are stored with <strong>Supabase</strong>, on servers in Oregon, United States. Receipts are kept in private storage: a receipt opens only through a link that stops working after 60 seconds.</p>
+      <p>Because it's stored in the United States, it may be accessed by US authorities under US law.</p>
+    </section>
+
+    <section aria-labelledby="other-services">
+      <h2 id="other-services">Other services the app uses</h2>
+      <p>These services see your device's internet (IP) address when the app loads, as any website does. They don't get your records or receipts.</p>
+      <ul>
+        <li><strong>GitHub Pages</strong> hosts the app.</li>
+        <li><strong>Google Fonts</strong> provides the fonts.</li>
+        <li><strong>jsDelivr</strong> provides the code library that connects to Supabase.</li>
+        <li><strong>Google sign-in</strong>, if you choose it, tells Google you're signing in to Grommet.</li>
+      </ul>
+      <p>Grommet never sends emails for you. Sharing or emailing an invite code uses your own phone's share menu or email app.</p>
+      <p>Grommet has no ads and no analytics. It keeps you signed in by saving a sign-in key in your browser's storage. It doesn't use tracking cookies.</p>
+    </section>
+
+    <section aria-labelledby="deleting">
+      <h2 id="deleting">Changing and deleting your information</h2>
+      <ul>
+        <li>You can edit or delete things, records and reminders at any time. Deleting a thing also deletes its records.</li>
+        <li>Deleting a record also deletes its receipt file. A receipt split across several records is deleted with the last of them.</li>
+        <li>You can change or remove your name, and leave a household, at any time.</li>
+        <li>To delete your account and everything in it, or to get a copy of your information, contact us (below). There's no button for this in the app yet.</li>
+      </ul>
+    </section>
+
+    <section aria-labelledby="changes">
+      <h2 id="changes">Changes to this page</h2>
+      <p>If we change what we collect or who we share it with, we'll update this page and its date. For big changes, we'll tell you in the app.</p>
+    </section>
+
+    <section aria-labelledby="contact">
+      <h2 id="contact">Contact</h2>
+      <p>Questions, or want your information deleted? Email <a href="mailto:bekkelehamilton@gmail.com">bekkelehamilton@gmail.com</a>.</p>
+    </section>
+
+    <p><a href="./">Back to Grommet</a></p>
+  </main>
+</body>
+</html>
