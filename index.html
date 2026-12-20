@@ -26,13 +26,13 @@
   <!-- Name and icons for "Add to Home Screen" / installing as an app.
        The big icons are square: phones round the corners themselves. -->
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="styles.css?v=69">
+  <link rel="stylesheet" href="styles.css?v=71">
   <!-- Supabase library (loads window.supabase). "defer" runs scripts in order after the page loads. -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
   <!-- Google's own sign-in button (Google Identity Services) -->
   <script src="https://accounts.google.com/gsi/client" async></script>
   <script src="vehicle-models.js?v=1" defer></script>
-  <script src="app.js?v=73" defer></script>
+  <script src="app.js?v=75" defer></script>
 </head>
 <body class="ui-page">
   <a class="skip-link" href="#main">Skip to main content</a>
@@ -494,7 +494,7 @@
             <label class="radio"><input type="radio" name="type" value="home"> A home system or appliance</label>
             <label class="radio"><input type="radio" name="type" value="electronics"> Electronics</label>
             <label class="radio"><input type="radio" name="type" value="pet"> A pet</label>
-            <label class="radio"><input type="radio" name="type" value="medical"> A person (their health and medical costs)</label>
+            <label class="radio"><input type="radio" name="type" value="medical"> A person's health &amp; medical (dental, shots, prescriptions)</label>
             <label class="radio"><input type="radio" name="type" value="hobby"> A hobby</label>
             <label class="radio"><input type="radio" name="type" value="other"> Something else</label>
           </fieldset>
@@ -813,7 +813,7 @@
           <img src="grommy.svg" alt="" width="120" height="120">
         </div>
         <div class="pro-body">
-          <span class="ui-badge ui-badge-pro">Pro</span>
+          <span class="ui-tag ui-tag-pro">Pro</span>
           <h2 id="pro-heading" class="pro-heading">You&rsquo;re on Grommet Pro!</h2>
           <p id="pro-text" class="pro-text"></p>
           <button type="button" id="pro-done-btn" class="ui-button ui-button-primary ui-button-block" autofocus>Start scanning</button>

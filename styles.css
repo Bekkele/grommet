@@ -1235,20 +1235,47 @@ textarea.ui-input {
   overflow-wrap: anywhere;
 }
 
-/* "CARFAX" after a record's name: small, and never split over two lines */
-.ui-badge.record-source-tag {
+/* ---------- Tags ----------
+   One size for every tag in the app: CARFAX, a health record's person,
+   Pro / Free, "New". 18px tall (as tall as a 15px name's letters), so a
+   tag sits on the line beside text without making it taller. Add a new
+   tag as "ui-tag" plus a colour class; never give a tag its own size.
+   (Reminder due dates are status badges, .ui-badge, not tags.) */
+.ui-tag {
   display: inline-block;
-  margin-left: 2px;
-  /* As tall as the name's letters (18px at 15px text), sitting on its line */
+  flex-shrink: 0;
   padding: 0 7px;
+  border-radius: var(--radius-pill);
   font-size: 11px;
+  font-weight: 800;
   line-height: 18px;
   vertical-align: 1px;
   white-space: nowrap;
-  /* Black and white, like the CARFAX logo (white letters on black) */
+  background: var(--color-bg);       /* grey by default, e.g. Free */
+  color: var(--color-text-secondary);
+}
+
+.ui-row-title .ui-tag {
+  margin-left: 2px;
+}
+
+/* CARFAX: black and white, like its logo */
+.ui-tag-carfax {
   background: #000000;
   color: #FFFFFF;
   letter-spacing: 0.04em;
+}
+
+/* A health record's person, e.g. "Bekkele" */
+.ui-tag-person {
+  background: #FBE4EE;
+  color: #8A2753;                    /* about 7:1 on the pink */
+}
+
+/* Pro plan and "New": blue tint, dark blue text (about 7:1) */
+.ui-tag-pro {
+  background: #E3EEFB;
+  color: #0B4A8F;
 }
 
 .ui-row-subtitle {
@@ -3169,18 +3196,6 @@ body:has(#auth-screen:not([hidden])) .site-header {
 
 .admin-card .ui-button {
   margin-top: 6px;
-}
-
-/* A plain grey badge (Free) */
-.ui-badge-plain {
-  background: var(--color-bg);
-  color: var(--color-text-secondary);
-}
-
-/* Pro plan: blue tint, dark blue text (about 7:1 contrast) */
-.ui-badge-pro {
-  background: #E3EEFB;
-  color: #0B4A8F;
 }
 
 /* The plan line on Household: tag, then words beside it */

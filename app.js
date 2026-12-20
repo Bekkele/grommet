@@ -631,7 +631,7 @@ function renderMembers(members) {
 // "until 2027-01-31", or "3 of 10 scans this month".
 function planTag(plan) {
   const tag = document.createElement("span");
-  tag.className = "ui-badge " + (plan.is_pro ? "ui-badge-pro" : "ui-badge-plain");
+  tag.className = "ui-tag" + (plan.is_pro ? " ui-tag-pro" : "");
   tag.textContent = plan.is_pro ? "Pro" : "Free";
   // Screen readers hear "Pro plan", not just "Pro".
   const hidden = document.createElement("span");
@@ -794,7 +794,7 @@ async function loadSignups() {
     li.append(text);
     if (signedUpAfter(s, seen)) {
       const badge = document.createElement("span");
-      badge.className = "ui-badge ui-badge-pro";
+      badge.className = "ui-tag ui-tag-pro";
       badge.textContent = "New";
       li.append(badge);
     }
@@ -824,10 +824,10 @@ async function loadAdmin() {
 function planBadge(h) {
   const badge = document.createElement("span");
   if (h.is_pro) {
-    badge.className = "ui-badge ui-badge-pro";
+    badge.className = "ui-tag ui-tag-pro";
     badge.textContent = h.pro_until ? "Pro until " + h.pro_until : "Pro";
   } else {
-    badge.className = "ui-badge ui-badge-plain";
+    badge.className = "ui-tag";
     badge.textContent = h.plan === "pro" ? "Free · Pro ended " + h.pro_until : "Free";
   }
   return badge;
@@ -1381,7 +1381,7 @@ const TYPE_LABELS = {
   hobby: "Hobby",
   pet: "Pet",
   electronics: "Electronics",
-  medical: "Person",
+  medical: "Health & medical",
 };
 
 // Formats numbers the Canadian way, e.g. 84,500
@@ -1543,8 +1543,18 @@ function buildRecordRow(record, showAsset) {
   // Records from a CARFAX report say so with a small grey tag after the name.
   if (record.from_carfax) {
     const tag = document.createElement("span");
-    tag.className = "ui-badge ui-badge-plain record-source-tag";
+    tag.className = "ui-tag ui-tag-carfax";
     tag.textContent = "CARFAX";
+    title.append(" ", tag);
+  }
+  // Health records on History and Home: the person's name in a pink tag.
+  if (showAsset && asset.type === "medical") {
+    const tag = document.createElement("span");
+    tag.className = "ui-tag ui-tag-person";
+    const hidden = document.createElement("span");
+    hidden.className = "visually-hidden";
+    hidden.textContent = "for ";
+    tag.append(hidden, assetTitle(asset));
     title.append(" ", tag);
   }
   const subtitle = document.createElement("span");
@@ -1554,11 +1564,14 @@ function buildRecordRow(record, showAsset) {
   date.dateTime = record.done_on;
   date.textContent = record.done_on;
   subtitle.append(date);
+  // On History and Home, a health record names its person in a tag
+  // instead of in the grey line.
+  const personTag = showAsset && asset.type === "medical";
   // The km right after the date, so it's seen without opening the record.
   if (record.mileage_km !== null && record.mileage_km !== undefined) {
     subtitle.append(" · " + numberFormat.format(record.mileage_km) + " km");
   }
-  if (showAsset) subtitle.append(" · " + assetTitle(asset));
+  if (showAsset && !personTag) subtitle.append(" · " + assetTitle(asset));
   if (record.shop) subtitle.append(" · " + record.shop);
   if (record.location) subtitle.append(" · " + record.location);
   text.append(title, subtitle);
