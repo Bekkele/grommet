@@ -2117,6 +2117,7 @@ function renderThings(openAssetId = null) {
 
 // Draw one asset's page.
 function renderAssetPage(asset) {
+  if (showAllRecordsFor !== asset.id) showAllRecordsFor = null; // a different thing starts short again
   // e.g. "Vehicle · 84,500 km" or "Home system or appliance · Basement"
   assetPageType.textContent = [TYPE_LABELS[asset.type], ...assetDetails(asset)].join(" · ");
   assetPageTitle.textContent = assetTitle(asset);
@@ -2133,12 +2134,37 @@ function renderAssetPage(asset) {
   const records = recordsFor(asset.id);
   if (records === null) assetTimeline.replaceChildren(makeMeta("History couldn't load. Try refreshing the page."));
   else if (records.length === 0) assetTimeline.replaceChildren(makeEmptyCard("No " + recordWord(asset) + "s yet. Scan a receipt, or use ⋯ to add one manually."));
-  else assetTimeline.replaceChildren(buildRecordRows(records, false));
+  else assetTimeline.replaceChildren(...buildAssetTimeline(asset, records));
 
   // On wide screens the Things list stays beside this page.
   renderThings(asset.id);
   addReminderBtn.setAttribute("aria-label", "Add reminder for " + assetTitle(asset));
   assetReminders.replaceChildren(buildAssetReminders(asset));
+}
+
+// A thing's history shows only the newest few records at first, so the
+// page doesn't turn into a long scroll. "Show all" opens the rest, and
+// stays open for that thing while you edit its records, until you open
+// another thing.
+const RECORDS_SHOWN_AT_FIRST = 5;
+let showAllRecordsFor = null;
+
+function buildAssetTimeline(asset, records) {
+  if (records.length <= RECORDS_SHOWN_AT_FIRST || showAllRecordsFor === asset.id) {
+    return [buildRecordRows(records, false)];
+  }
+  const list = buildRecordRows(records.slice(0, RECORDS_SHOWN_AT_FIRST), false);
+  const more = document.createElement("button");
+  more.type = "button";
+  more.className = "ui-button ui-button-secondary ui-button-small show-all-records";
+  more.textContent = "Show all " + plural(records.length, recordWord(asset));
+  more.addEventListener("click", () => {
+    showAllRecordsFor = asset.id;
+    assetTimeline.replaceChildren(...buildAssetTimeline(asset, records));
+    // Keyboard and screen reader users land on the first record that was hidden.
+    assetTimeline.querySelectorAll("summary")[RECORDS_SHOWN_AT_FIRST]?.focus();
+  });
+  return [list, more];
 }
 
 // Set by a link that should land on part of the next page (see hashchange).

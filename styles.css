@@ -1722,6 +1722,12 @@ body.exporting .ui-tabbar {
   border-radius: var(--radius-nav);
 }
 
+/* "Show all 19 records" under a thing's history */
+.show-all-records {
+  width: 100%;
+  margin-top: 12px;
+}
+
 /* The 72px tile at the top of an asset's page */
 .ui-tile-large {
   width: 72px;
