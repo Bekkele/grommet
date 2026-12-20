@@ -1506,6 +1506,10 @@ function buildRecordRow(record, showAsset) {
   date.dateTime = record.done_on;
   date.textContent = record.done_on;
   subtitle.append(date);
+  // The km right after the date, so it's seen without opening the record.
+  if (record.mileage_km !== null && record.mileage_km !== undefined) {
+    subtitle.append(" · " + numberFormat.format(record.mileage_km) + " km");
+  }
   if (showAsset) subtitle.append(" · " + assetTitle(asset));
   if (record.shop) subtitle.append(" · " + record.shop);
   if (record.location) subtitle.append(" · " + record.location);
@@ -1531,8 +1535,6 @@ function buildRecordRow(record, showAsset) {
   // What shows when it's open.
   const body = document.createElement("div");
   body.className = "record-body";
-
-  if (record.mileage_km !== null) body.append(makeMeta(numberFormat.format(record.mileage_km) + " km", "ui-secondary"));
 
   // Line items, e.g. "Oil filter … $9.65".
   const items = record.record_line_items || [];
