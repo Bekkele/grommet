@@ -54,6 +54,47 @@ const joinBtn = document.getElementById("join-btn");
 const joinResult = document.getElementById("join-result");
 const addAssetBtn = document.getElementById("add-asset-btn");
 const assetsStatus = document.getElementById("assets-status");
+
+// ---------- Toast ----------
+// Every "Record added." / "Couldn't delete" message is written into
+// assetsStatus. Whenever its text changes, the toast slides down from the
+// top: green when something worked, red for an error. Good news slides
+// away after 5 seconds (not while the pointer or keyboard focus is on it);
+// errors stay until closed, so there's time to read them.
+const toast = document.getElementById("toast");
+const TOAST_SECONDS = 5;
+let toastTimer = null;
+
+function hideToast() {
+  clearTimeout(toastTimer);
+  toast.classList.remove("show");
+}
+
+function startToastTimer() {
+  clearTimeout(toastTimer);
+  // Errors wait to be closed; "working" waits for the next message.
+  if (!toast.classList.contains("error") && !toast.classList.contains("working")) {
+    toastTimer = setTimeout(hideToast, TOAST_SECONDS * 1000);
+  }
+}
+
+function showToast() {
+  if (!assetsStatus.textContent.trim()) return hideToast();
+  toast.classList.toggle("error", assetsStatus.classList.contains("error"));
+  toast.classList.toggle("working", assetsStatus.classList.contains("working"));
+  toast.classList.add("show");
+  startToastTimer();
+}
+
+// Watches for new text or a change to the "error" class.
+new MutationObserver(showToast).observe(assetsStatus, {
+  childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ["class"],
+});
+document.getElementById("toast-close").addEventListener("click", hideToast);
+toast.addEventListener("mouseenter", () => clearTimeout(toastTimer));
+toast.addEventListener("mouseleave", startToastTimer);
+toast.addEventListener("focusin", () => clearTimeout(toastTimer));
+toast.addEventListener("focusout", startToastTimer);
 const assetsEmpty = document.getElementById("assets-empty");
 const assetList = document.getElementById("asset-list");
 const assetDialog = document.getElementById("asset-dialog");
@@ -950,7 +991,7 @@ renameForm.addEventListener("submit", async (event) => {
     document.getElementById("invite-heading").focus();
     return;
   }
-  assetsStatus.classList.remove("error");
+  assetsStatus.classList.remove("error", "working");
   assetsStatus.textContent = "Household renamed.";
   renameOpenedFrom.focus(); // back where the person started
 });
@@ -994,7 +1035,7 @@ document.getElementById("my-name-form").addEventListener("submit", async (event)
 
   myNameDialog.close();
   await loadHousehold();
-  assetsStatus.classList.remove("error");
+  assetsStatus.classList.remove("error", "working");
   assetsStatus.textContent = myNameInput.value.trim() ? "Name saved." : "Name removed.";
   myNameOpenedFrom.focus(); // back where the person started
 });
@@ -1161,7 +1202,7 @@ leaveBtn.addEventListener("click", async () => {
 
   await loadHousehold();
   loadAssets();
-  assetsStatus.classList.remove("error");
+  assetsStatus.classList.remove("error", "working");
   assetsStatus.textContent = "You left the household. You're on your own again.";
   document.getElementById("household-heading").focus();
 });
@@ -1301,7 +1342,7 @@ joinForm.addEventListener("submit", async (event) => {
   joinResult.textContent = "";
   await loadHousehold();
   loadAssets();
-  assetsStatus.classList.remove("error");
+  assetsStatus.classList.remove("error", "working");
   assetsStatus.textContent = "You've joined " + currentHouseholdName + ". Your things came with you.";
   document.getElementById("household-heading").focus();
 });
@@ -1522,7 +1563,7 @@ function buildRecordRow(record, showAsset) {
   if (record.location) subtitle.append(" · " + record.location);
   text.append(title, subtitle);
 
-  summary.append(record.from_carfax ? makeCarfaxTile() : makeTile(asset), text);
+  summary.append(makeRecordTile(record, asset), text);
   if (record.cost !== null) {
     const cost = document.createElement("span");
     cost.className = "record-cost";
@@ -1942,7 +1983,7 @@ let editingAssetId = null;
 async function loadAssets() {
   // Clear any old loading error before trying again.
   if (assetsStatus.classList.contains("error")) {
-    assetsStatus.classList.remove("error");
+    assetsStatus.classList.remove("error", "working");
     assetsStatus.textContent = "";
   }
 
@@ -1952,6 +1993,7 @@ async function loadAssets() {
     .order("created_at");
 
   if (error) {
+    assetsStatus.classList.remove("working");
     assetsStatus.classList.add("error");
     assetsStatus.textContent = "Couldn't load your things: " + error.message;
     return;
@@ -1968,6 +2010,7 @@ async function loadAssets() {
   // If the records fail, we still show the assets, with a note
   // that their history couldn't load.
   if (recordsError) {
+    assetsStatus.classList.remove("working");
     assetsStatus.classList.add("error");
     assetsStatus.textContent = "Couldn't load maintenance records: " + recordsError.message;
   }
@@ -1979,6 +2022,7 @@ async function loadAssets() {
     .order("created_at");
 
   if (remindersError) {
+    assetsStatus.classList.remove("working");
     assetsStatus.classList.add("error");
     assetsStatus.textContent = "Couldn't load reminders: " + remindersError.message;
   }
@@ -2278,8 +2322,11 @@ function renderView(moveFocus) {
 
 // Runs when the address changes: a link click or the Back button.
 window.addEventListener("hashchange", () => {
-  assetsStatus.classList.remove("error");
-  assetsStatus.textContent = "";
+  // Old messages go, but a scan that's still running keeps its progress.
+  if (!assetsStatus.classList.contains("working")) {
+    assetsStatus.classList.remove("error");
+    assetsStatus.textContent = "";
+  }
   renderView(true);
   // A link can ask to land on a part of the new page (e.g. the Overdue
   // group on Reminders) instead of the page's heading.
@@ -2563,6 +2610,7 @@ async function viewReceipt(record) {
 
   if (error) {
     if (tab) tab.close();
+    assetsStatus.classList.remove("working");
     assetsStatus.classList.add("error");
     assetsStatus.textContent = "Couldn't open the receipt: " + error.message;
     return;
@@ -2592,6 +2640,7 @@ async function deleteAsset(asset) {
   const { error } = await db.from("assets").delete().eq("id", asset.id);
 
   if (error) {
+    assetsStatus.classList.remove("working");
     assetsStatus.classList.add("error");
     assetsStatus.textContent = "Couldn't delete: " + error.message;
     return;
@@ -2603,7 +2652,7 @@ async function deleteAsset(asset) {
   if (routeAssetId() === asset.id) history.replaceState(null, "", "#things");
 
   await loadAssets();
-  assetsStatus.classList.remove("error");
+  assetsStatus.classList.remove("error", "working");
   assetsStatus.textContent = name + " deleted.";
   // The card (and its button) is gone, so move focus somewhere sensible.
   document.getElementById("assets-heading").focus();
@@ -2657,7 +2706,7 @@ assetForm.addEventListener("submit", async (event) => {
   const savedName = assetTitle(row); // "Albie added." rather than "Thing added."
   assetDialog.close();
   await loadAssets();
-  assetsStatus.classList.remove("error");
+  assetsStatus.classList.remove("error", "working");
   assetsStatus.textContent = editedId ? "Changes saved." : (savedName ? savedName + " added." : "Added.");
 
   // The page was redrawn, so put focus back on the asset's Edit button.
@@ -3274,6 +3323,7 @@ async function deleteRecord(record) {
   const { error } = await db.from("maintenance_records").delete().eq("id", record.id);
 
   if (error) {
+    assetsStatus.classList.remove("working");
     assetsStatus.classList.add("error");
     assetsStatus.textContent = "Couldn't delete: " + error.message;
     return;
@@ -3282,7 +3332,7 @@ async function deleteRecord(record) {
   await removeUnusedReceipts([record.receipt_path]);
 
   await loadAssets();
-  assetsStatus.classList.remove("error");
+  assetsStatus.classList.remove("error", "working");
   assetsStatus.textContent = "Record deleted.";
 
   // The record's buttons are gone, so move focus to its asset's "Add record" button.
@@ -3353,7 +3403,7 @@ recordForm.addEventListener("submit", async (event) => {
   recordDialog.close();
   await loadAssets();
   const count = savedAssetIds.length;
-  assetsStatus.classList.remove("error");
+  assetsStatus.classList.remove("error", "working");
   assetsStatus.textContent =
     editedId ? "Changes saved."
       : count > 1 ? count + " records added."
@@ -3963,6 +4013,175 @@ function makeCarfaxTile() {
   return tile;
 }
 
+// ---------- Service stickers ----------
+// A record's tile shows what was done (a tooth, an oil can, a filament
+// spool) instead of its thing's picture, when its words say so. The tile
+// keeps its thing's colour, so History still shows which kind of thing.
+// Same drawing style as TYPE_STICKERS: 32×32, dark outlines, warm fills.
+const SERVICE_STICKERS = {
+  oil:
+    // An oil can with a drop at the spout
+    '<rect x="8.5" y="8" width="6" height="4" rx="1" fill="#D99A2B"/>' +
+    '<path d="M4.5 12h14l8.5-5v3.5l-6.5 7V26h-16Z" fill="#F4CF7A"/>' +
+    '<path d="M26.5 16s-2.2 2.6-2.2 4.1a2.2 2.2 0 0 0 4.4 0c0-1.5-2.2-4.1-2.2-4.1Z" fill="#1B1B1F" stroke-width="1.4"/>',
+  tires:
+    '<circle cx="16" cy="16" r="11.5" fill="#1B1B1F"/>' +
+    '<circle cx="16" cy="16" r="5.5" fill="#CFE8FF"/>' +
+    '<circle cx="16" cy="16" r="1.6" fill="#1B1B1F" stroke="none"/>' +
+    '<path d="M16 5.5v2.5M16 24v2.5M5.5 16H8M24 16h2.5" fill="none" stroke="#FFF1DC" stroke-width="1.6"/>',
+  brakes:
+    '<circle cx="14" cy="18" r="10" fill="#CFE8FF"/>' +
+    '<circle cx="14" cy="18" r="3.5" fill="#FFF1DC"/>' +
+    '<circle cx="14" cy="11" r="1" fill="#1B1B1F" stroke="none"/><circle cx="7" cy="18" r="1" fill="#1B1B1F" stroke="none"/>' +
+    '<circle cx="14" cy="25" r="1" fill="#1B1B1F" stroke="none"/>' +
+    '<path d="M19 5.5a13 13 0 0 1 8.5 9.5l-4.5 1a8.5 8.5 0 0 0-5.5-6.3Z" fill="#E4574A"/>',
+  battery:
+    '<rect x="8" y="6.5" width="4" height="3.5" fill="#E4574A"/>' +
+    '<rect x="20" y="6.5" width="4" height="3.5" fill="#1B1B1F"/>' +
+    '<rect x="4" y="10" width="24" height="16" rx="2.5" fill="#F4CF7A"/>' +
+    '<path d="M8 18h5M10.5 15.5v5M19 18h5" fill="none"/>',
+  wash:
+    '<path d="M13 4s-7.5 8.5-7.5 14a7.5 7.5 0 0 0 15 0C20.5 12.5 13 4 13 4Z" fill="#CFE8FF"/>' +
+    '<path d="M9.5 18.5a3.5 3.5 0 0 0 3 3.2" fill="none" stroke="#FFFFFF" stroke-width="2"/>' +
+    '<circle cx="24" cy="9" r="3" fill="#FFF1DC"/><circle cx="25.5" cy="19" r="2.2" fill="#FFF1DC"/>',
+  wrench:
+    '<path d="M21.5 4a6.5 6.5 0 0 0-6.1 8.7L5.6 22.5a2.8 2.8 0 0 0 4 4l9.8-9.8A6.5 6.5 0 0 0 28 10.5l-3.8 3.8-3.6-.9-.9-3.6L23.5 6a6.5 6.5 0 0 0-2-2Z" fill="#CFE8FF"/>' +
+    '<circle cx="8" cy="24" r="1" fill="#1B1B1F" stroke="none"/>',
+  purchase:
+    // A price tag
+    '<path d="M4.5 15V6A1.5 1.5 0 0 1 6 4.5h9l12.5 12.5a1.5 1.5 0 0 1 0 2.1l-8.4 8.4a1.5 1.5 0 0 1-2.1 0Z" fill="#F4CF7A"/>' +
+    '<circle cx="10" cy="10" r="2.2" fill="#FFF1DC"/>',
+  subscription:
+    // Two arrows going round
+    '<circle cx="16" cy="16" r="11.5" fill="#FFF1DC"/>' +
+    '<path d="M22.5 13a7 7 0 0 0-12.8-2M9.5 19a7 7 0 0 0 12.8 2" fill="none" stroke="#0A66D6" stroke-width="2.4"/>' +
+    '<path d="m9 7.5.6 3.6 3.6-.6M23 24.5l-.6-3.6-3.6.6" fill="none" stroke="#0A66D6" stroke-width="2.4"/>',
+  inspection:
+    // A magnifying glass with a tick
+    '<path d="m19.5 19.5 7 7" stroke-width="3.6"/>' +
+    '<circle cx="13.5" cy="13.5" r="8.5" fill="#CFE8FF"/>' +
+    '<path d="m9.8 13.5 2.6 2.6 4.6-5" fill="none" stroke="#34A06A" stroke-width="2.4"/>',
+  tooth:
+    '<path d="M10 5c-3.2 0-5.5 2.6-5.5 6.2 0 3 1.6 5 2.6 7.6C8 21.5 8.3 27 11 27c2.3 0 2.2-6.2 5-6.2s2.7 6.2 5 6.2c2.7 0 3-5.5 4-8.2 1-2.6 2.5-4.6 2.5-7.6C27.5 7.6 25.2 5 22 5c-2.6 0-3.6 1.6-6 1.6S12.6 5 10 5Z" fill="#FFFFFF"/>' +
+    '<path d="M8.5 11a3 3 0 0 1 2.8-2.8" fill="none" stroke="#CFE8FF" stroke-width="2"/>',
+  vaccine:
+    // A syringe
+    '<g transform="rotate(45 16 16)">' +
+    '<rect x="12" y="15" width="8" height="7" fill="#E4574A" stroke="none"/>' +
+    '<rect x="12" y="8" width="8" height="14" rx="1.5" fill="none"/>' +
+    '<path d="M12 12h3.5M12 15.5h3.5" fill="none" stroke-width="1.6"/>' +
+    '<path d="M9.5 8h13M16 8V3.5M13 3.5h6M16 22v6.5" fill="none"/></g>',
+  pills:
+    '<g transform="rotate(-45 16 16)">' +
+    '<rect x="5" y="11" width="22" height="10" rx="5" fill="#FFFFFF"/>' +
+    '<path d="M16 11h6a5 5 0 0 1 0 10h-6Z" fill="#E4574A"/>' +
+    '<rect x="5" y="11" width="22" height="10" rx="5" fill="none"/></g>',
+  eyes:
+    // Glasses
+    '<path d="M4 18 2.8 11.5M28 18l1.2-6.5M14 18c1-1.4 3-1.4 4 0" fill="none"/>' +
+    '<circle cx="9" cy="18" r="5" fill="#CFE8FF"/><circle cx="23" cy="18" r="5" fill="#CFE8FF"/>',
+  checkup:
+    // A stethoscope
+    '<path d="M8 5v6a6 6 0 0 0 12 0V5" fill="none" stroke-width="2.4"/>' +
+    '<path d="M14 17v2.5a6 6 0 0 0 12 0V18" fill="none" stroke-width="2.4"/>' +
+    '<circle cx="26" cy="15" r="3" fill="#E4574A"/>' +
+    '<circle cx="8" cy="4.5" r="1.4" fill="#1B1B1F" stroke="none"/><circle cx="20" cy="4.5" r="1.4" fill="#1B1B1F" stroke="none"/>',
+  grooming:
+    // Scissors
+    '<path d="M11.5 19.5 22 5M20.5 19.5 10 5" fill="none" stroke-width="2.4"/>' +
+    '<circle cx="9" cy="23" r="4" fill="#E4574A"/><circle cx="23" cy="23" r="4" fill="#E4574A"/>',
+  food:
+    // A pet bowl with kibble
+    '<circle cx="12" cy="11" r="2" fill="#D99A2B"/><circle cx="17" cy="9.5" r="2" fill="#D99A2B"/><circle cx="21" cy="12" r="2" fill="#D99A2B"/>' +
+    '<path d="M4 15h24l-2.5 9.5a2 2 0 0 1-2 1.5h-15a2 2 0 0 1-2-1.5Z" fill="#E4574A"/>',
+  filament:
+    // A spool with a loose strand
+    '<path d="M23 21c2.5 2 4 3.5 5 6" fill="none" stroke="#34A06A" stroke-width="2.4"/>' +
+    '<circle cx="15" cy="15" r="11" fill="#FFF1DC"/>' +
+    '<circle cx="15" cy="15" r="7.5" fill="#34A06A"/>' +
+    '<circle cx="15" cy="15" r="2.8" fill="#FFF1DC"/>',
+  printer:
+    // A 3D printer: frame, print head, a print on the bed
+    '<rect x="5" y="4.5" width="22" height="23" rx="2" fill="#FFF1DC"/>' +
+    '<path d="M5 9h22M8 23.5h16" fill="none"/>' +
+    '<rect x="13" y="9" width="6" height="5" fill="#D99A2B"/>' +
+    '<path d="M16 14v2" fill="none"/>' +
+    '<path d="M11.5 23.5v-3.5h9v3.5Z" fill="#34A06A"/>',
+  plumbing:
+    // A tap and a drop
+    '<path d="M6 12h12a5 5 0 0 1 5 5v2h-4v-2a1 1 0 0 0-1-1H6Z" fill="#CFE8FF"/>' +
+    '<path d="M11 12V8M8 8h6" fill="none"/>' +
+    '<path d="M21 22.5s-2 2.4-2 3.8a2 2 0 0 0 4 0c0-1.4-2-3.8-2-3.8Z" fill="#0A66D6" stroke-width="1.6"/>',
+  heating:
+    // A flame
+    '<path d="M16 4c1 4 6.5 6.5 6.5 13.5a6.5 6.5 0 0 1-13 0c0-3.2 1.6-4.8 2.7-6.4.4 2 1.5 3.2 2.6 3.2C14.3 10 15 7 16 4Z" fill="#E4574A"/>' +
+    '<path d="M16 19.5c1 1.5 2.6 2.6 2.6 4.2a2.6 2.6 0 0 1-5.2 0c0-1.6 1.6-2.7 2.6-4.2Z" fill="#F4CF7A" stroke-width="1.6"/>',
+  electrical:
+    // A lightning bolt
+    '<path d="M18 3 7 18h7l-2 11 11-15h-7Z" fill="#F4CF7A"/>',
+  garden:
+    // A leaf
+    '<path d="M6 26C6 13 13 6 27 5c0 14-7 21-21 21Z" fill="#34A06A"/>' +
+    '<path d="M6 26 18 14" fill="none" stroke="#FFF1DC" stroke-width="2"/>',
+};
+
+// Which words pick which sticker, tried in this order: the first match
+// wins, so specific words ("dental", "filament") come before general ones
+// ("service"). Each pattern only matches at the start of a word.
+const SERVICE_WORDS = [
+  ["tooth", /\b(dental|dentist|teeth|tooth|orthodon|hygienist)/],
+  ["vaccine", /\b(flu shot|vaccin|immuni[sz]|booster|rabies|shots?\b)/],
+  ["eyes", /\b(optometr|optician|eye exam|eyeglass|glasses|contact lens|ophthalm)/],
+  ["filament", /\b(filament|pla\b|pla\+|petg|abs\b|tpu\b)/],
+  ["printer", /\b(3d print|printer|build plate|nozzle|hotend)/],
+  ["pills", /\b(prescription|pharmac|medication|medicine|supplement|vitamin|pills?\b)/],
+  ["checkup", /\b(doctor|physician|clinic|check-?up|vet\b|vets\b|veterinar|physio|chiropract|massage|appointment)/],
+  ["grooming", /\b(groom|haircut|nail trim)/],
+  ["food", /\b(pet food|dog food|cat food|kibble|treats\b)/],
+  ["oil", /\b(oil|lube\b)/],
+  ["brakes", /\bbrake/],
+  ["tires", /\b(tires?\b|tyres?\b|wheels?\b|alignment|rotat)/],
+  ["battery", /\bbatter(y|ies)/],
+  ["wash", /\b(wash|detail|clean)/],
+  ["purchase", /\b(purchase|bought|finance|lease\b)/],
+  ["subscription", /\b(subscription|renewal|membership|connected services)/],
+  ["inspection", /\b(inspection|pre-delivery|safety check|emissions)/],
+  ["plumbing", /\b(plumb|faucet|pipe|leak|drain|water heater|toilet)/],
+  ["heating", /\b(furnace|hvac|heat|air condition|a\/c\b|boiler|chimney)/],
+  ["electrical", /\b(electric|wiring|outlet|breaker)/],
+  ["garden", /\b(lawn|garden|yard|snow|tree|landscap|gutter)/],
+  ["wrench", /\b(service|repair|maintenance|install|replace|fix|tune|spark plug|fluid|coolant|undercoat|tint|parts?\b)/],
+];
+
+// Lower case, accents taken off ("Détail" → "detail").
+function plainWords(text) {
+  return (text || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+}
+
+function matchServiceWords(text) {
+  const words = plainWords(text);
+  const found = SERVICE_WORDS.find(([, pattern]) => pattern.test(words));
+  return found ? found[0] : null;
+}
+
+// The record's name decides first; if it says nothing useful ("Amazon
+// order"), its line items do. null: no match, so the thing's own picture.
+function serviceStickerFor(record) {
+  const items = (record.record_line_items || []).map((item) => item.description).join(" · ");
+  return matchServiceWords(record.description) || matchServiceWords(items);
+}
+
+// The tile at the start of a record row.
+function makeRecordTile(record, asset) {
+  if (record.from_carfax) return makeCarfaxTile();
+  const service = serviceStickerFor(record);
+  if (!service) return makeTile(asset);
+  const tile = document.createElement("span");
+  tile.className = "ui-tile ui-tile-" + asset.type;
+  tile.append(makeSticker(SERVICE_STICKERS[service], 32));
+  return tile;
+}
+
 function makeTile(asset, small = false) {
   const tile = document.createElement("span");
   tile.className = "ui-tile ui-tile-" + asset.type + (small ? " ui-tile-small" : "");
@@ -4366,7 +4585,7 @@ reminderForm.addEventListener("submit", async (event) => {
 
   reminderDialog.close();
   await loadAssets();
-  assetsStatus.classList.remove("error");
+  assetsStatus.classList.remove("error", "working");
   if (editedId) {
     assetsStatus.textContent = "Reminder saved.";
     focusInView(`[data-edit-reminder-id="${editedId}"]`); // back to its Edit button
@@ -4393,13 +4612,14 @@ async function markReminderDone(reminder) {
 
   const { error } = await db.from("reminders").update(changes).eq("id", reminder.id);
   if (error) {
+    assetsStatus.classList.remove("working");
     assetsStatus.classList.add("error");
     assetsStatus.textContent = "Couldn't mark it done: " + error.message;
     return;
   }
 
   await loadAssets();
-  assetsStatus.classList.remove("error");
+  assetsStatus.classList.remove("error", "working");
   const updated = remindersById.get(reminder.id);
   assetsStatus.textContent =
     "Marked done: " + reminder.title + ". " + (updated ? reminderDueText(updated) + "." : "");
@@ -4416,13 +4636,14 @@ async function deleteReminder(reminder) {
 
   const { error } = await db.from("reminders").delete().eq("id", reminder.id);
   if (error) {
+    assetsStatus.classList.remove("working");
     assetsStatus.classList.add("error");
     assetsStatus.textContent = "Couldn't delete: " + error.message;
     return;
   }
 
   await loadAssets();
-  assetsStatus.classList.remove("error");
+  assetsStatus.classList.remove("error", "working");
   assetsStatus.textContent = "Reminder deleted.";
   addReminderBtn.focus(); // its Delete button is gone
 }
@@ -4542,7 +4763,7 @@ starterForm.addEventListener("submit", async (event) => {
 
   starterDialog.close();
   await loadAssets();
-  assetsStatus.classList.remove("error");
+  assetsStatus.classList.remove("error", "working");
   assetsStatus.textContent = plural(rows.length, "reminder") + " added." +
     (alreadyThere > 0 ? " Skipped " + alreadyThere + " the thing already had." : "");
   starterTasksBtn.focus();
@@ -4575,9 +4796,13 @@ let activeReceiptStatus = receiptStatus;
 let scanIsBusy = false;
 let scanAssetId = null; // the thing whose page the scan started on (null = Home)
 
+// Scan progress goes to the toast at the top, so it's hard to miss:
+// blue with a spinner while working ("Uploading…", "Reading it…"),
+// green when done, red for errors.
 function showReceiptStatus(text, isError = false) {
-  activeReceiptStatus.textContent = text;
-  activeReceiptStatus.classList.toggle("error", isError);
+  assetsStatus.classList.toggle("error", isError);
+  assetsStatus.classList.toggle("working", !isError && text.includes("…"));
+  assetsStatus.textContent = text;
 }
 
 // Open the photo/file picker, and remember where to show progress

@@ -26,13 +26,13 @@
   <!-- Name and icons for "Add to Home Screen" / installing as an app.
        The big icons are square: phones round the corners themselves. -->
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="styles.css?v=67">
+  <link rel="stylesheet" href="styles.css?v=69">
   <!-- Supabase library (loads window.supabase). "defer" runs scripts in order after the page loads. -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
   <!-- Google's own sign-in button (Google Identity Services) -->
   <script src="https://accounts.google.com/gsi/client" async></script>
   <script src="vehicle-models.js?v=1" defer></script>
-  <script src="app.js?v=70" defer></script>
+  <script src="app.js?v=73" defer></script>
 </head>
 <body class="ui-page">
   <a class="skip-link" href="#main">Skip to main content</a>
@@ -144,8 +144,14 @@
 
     <!-- Home screen (after sign-in) -->
     <section id="home-screen" aria-label="Your household's maintenance" hidden>
-      <!-- Messages like "Record added." (shared by every screen) -->
-      <p id="assets-status" class="message" role="status" aria-live="polite"></p>
+      <!-- Messages like "Record added." (shared by every screen), shown as a
+           toast that slides down from the top. Green when something worked,
+           red for errors (those stay until closed). See showToast in app.js. -->
+      <div id="toast" class="toast">
+        <span class="toast-icon" aria-hidden="true"></span>
+        <p id="assets-status" role="status" aria-live="polite"></p>
+        <button type="button" id="toast-close" class="toast-close" aria-label="Close message">×</button>
+      </div>
 
       <!-- ===== Home tab ===== -->
       <div id="home-view" class="home">

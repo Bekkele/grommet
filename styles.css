@@ -866,7 +866,7 @@ body.exporting #sign-out-btn {
   .no-print,
   .signed-in-as,
   .app-sidebar,
-  #assets-status,
+  .toast,
   #sign-out-btn,
   .ui-tabbar {
     display: none !important;
@@ -2103,10 +2103,6 @@ body.exporting .ui-tabbar {
     gap: 0 24px;
   }
 
-  body.asset-open #assets-status {
-    grid-column: 1 / -1;
-  }
-
   /* Shown here even though it isn't the current tab */
   body.asset-open #things-view {
     display: flex !important;
@@ -2261,6 +2257,127 @@ body.exporting .ui-tabbar {
   .ui-page .actions {
     flex-direction: row-reverse;     /* main button on the right */
     justify-content: flex-start;
+  }
+}
+
+/* ---------- Toast ("Record added.", "Couldn't delete …") ----------
+   Slides down from the top of the screen. Green when something worked,
+   red for errors. Off screen (but still read out) when not showing. */
+.toast {
+  position: fixed;
+  top: calc(12px + env(safe-area-inset-top));
+  left: 50%;
+  z-index: 50;                       /* above the sticky headers and tab bar */
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: min(100% - 24px, 30rem);
+  padding: 12px 8px 12px 14px;
+  border: 1px solid #A7D8B5;
+  border-radius: var(--radius-card);
+  background: #E6F4EA;
+  color: #14532D;                    /* about 8:1 on the green */
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.14);
+  transform: translate(-50%, calc(-100% - 40px));
+  opacity: 0;
+  pointer-events: none;
+  transition: transform 0.3s ease, opacity 0.3s ease;
+}
+
+.toast.show {
+  transform: translate(-50%, 0);
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.toast.error {
+  border-color: #F3B8B2;
+  background: #FDECEA;
+  color: #8A1C12;                    /* about 7:1 on the pink */
+}
+
+.toast p {
+  flex: 1;
+  margin: 0;
+  font-size: var(--text-body);
+  font-weight: 600;
+}
+
+/* A round tick (or "!" for errors) at the start */
+.toast-icon {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #1E7A46;
+  color: #FFFFFF;
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.toast-icon::before {
+  content: "✓";
+}
+
+.toast.error .toast-icon {
+  background: #C0392B;
+}
+
+.toast.error .toast-icon::before {
+  content: "!";
+}
+
+/* Working ("Uploading…", "Reading it…"): blue, with a spinning ring */
+.toast.working {
+  border-color: #B9D3F5;
+  background: #EAF2FD;
+  color: #0B3D7A;                    /* about 9:1 on the blue */
+}
+
+.toast.working .toast-icon {
+  background: none;
+  border: 3px solid #B9D3F5;
+  border-top-color: var(--color-accent);
+  animation: toast-spin 0.9s linear infinite;
+}
+
+.toast.working .toast-icon::before {
+  content: "";
+}
+
+@keyframes toast-spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast.working .toast-icon {
+    animation: none;
+  }
+}
+
+.toast-close {
+  flex-shrink: 0;
+  width: var(--touch-target);
+  height: var(--touch-target);
+  border: none;
+  border-radius: 50%;
+  background: none;
+  color: inherit;
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.toast-close:hover {
+  background: rgba(0, 0, 0, 0.06);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast {
+    transform: translate(-50%, 0);   /* fades in place instead of sliding */
+    transition: opacity 0.2s ease;
   }
 }
 
