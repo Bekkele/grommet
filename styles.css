@@ -6,6 +6,7 @@
 
 /* ---------- Design tokens (reusable values) ---------- */
 :root {
+  --top-bar-height: 68px;            /* the phone top bar: 36px logo + 16px padding above and below */
   --legacy-bg: #ffffff;         /* old screens; removed after the redesign (R2–R4) */
   --legacy-text: #1a1a1a;       /* about 17:1 contrast on white */
   --color-muted: #4a4a4a;      /* about 9:1 contrast on white */
@@ -3341,6 +3342,32 @@ body:has(#auth-screen:not([hidden])) .site-header {
 
 body.scrolled .screen-header {
   box-shadow: 0 1px 0 var(--color-border);
+}
+
+/* Phones: the top bar (logo and household button) stays at the top too,
+   and each page's frozen title sits right under it. (On tablets and
+   desktops they're in the sidebar, which never scrolls.) */
+@media (max-width: 47.99rem) {
+  body.signed-in:not(.exporting) .app-sidebar {
+    position: sticky;
+    top: 0;
+    z-index: 6;                    /* above the frozen titles, below the toast */
+    background: var(--color-bg);
+  }
+
+  body.signed-in .screen-header {
+    top: var(--top-bar-height);
+  }
+
+  /* The thin line goes under the top bar on pages without a frozen
+     title (Home, a thing's page); otherwise under the title. */
+  body.scrolled .app-sidebar {
+    box-shadow: 0 1px 0 var(--color-border);
+  }
+
+  body.scrolled:has([id$="-view"]:not([hidden]) .screen-header) .app-sidebar {
+    box-shadow: none;
+  }
 }
 
 /* ---------- New sign-ups (Grommet admins only) ---------- */
