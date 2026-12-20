@@ -1235,6 +1235,22 @@ textarea.ui-input {
   overflow-wrap: anywhere;
 }
 
+/* "CARFAX" after a record's name: small, and never split over two lines */
+.ui-badge.record-source-tag {
+  display: inline-block;
+  margin-left: 2px;
+  /* As tall as the name's letters (18px at 15px text), sitting on its line */
+  padding: 0 7px;
+  font-size: 11px;
+  line-height: 18px;
+  vertical-align: 1px;
+  white-space: nowrap;
+  /* Black and white, like the CARFAX logo (white letters on black) */
+  background: #000000;
+  color: #FFFFFF;
+  letter-spacing: 0.04em;
+}
+
 .ui-row-subtitle {
   font-size: var(--text-secondary);
   color: var(--color-text-secondary);

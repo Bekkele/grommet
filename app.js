@@ -1499,6 +1499,13 @@ function buildRecordRow(record, showAsset) {
   const title = document.createElement("span");
   title.className = "ui-row-title";
   title.textContent = record.description;
+  // Records from a CARFAX report say so with a small grey tag after the name.
+  if (record.from_carfax) {
+    const tag = document.createElement("span");
+    tag.className = "ui-badge ui-badge-plain record-source-tag";
+    tag.textContent = "CARFAX";
+    title.append(" ", tag);
+  }
   const subtitle = document.createElement("span");
   subtitle.className = "ui-row-subtitle";
   // <time> tells browsers and screen readers this is a date.
