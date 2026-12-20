@@ -32,7 +32,7 @@
   <!-- Google's own sign-in button (Google Identity Services) -->
   <script src="https://accounts.google.com/gsi/client" async></script>
   <script src="vehicle-models.js?v=1" defer></script>
-  <script src="app.js?v=75" defer></script>
+  <script src="app.js?v=76" defer></script>
 </head>
 <body class="ui-page">
   <a class="skip-link" href="#main">Skip to main content</a>
@@ -173,7 +173,8 @@
         <!-- Scan a receipt. The real file picker is hidden; this button opens it.
              Phones: under the title. Tablet and desktop: top right, above the title. -->
         <div class="home-scan">
-          <input type="file" id="receipt-input" accept="image/*,application/pdf" hidden>
+          <!-- "multiple": several receipts can be picked at once; they're read one after another -->
+          <input type="file" id="receipt-input" accept="image/*,application/pdf" multiple hidden>
           <!-- CARFAX reports: PDF only, opened from a vehicle's ⋯ menu -->
           <input type="file" id="carfax-input" accept="application/pdf" hidden>
           <!-- Scan a receipt (main) and Add a thing (secondary), side by side -->
@@ -738,6 +739,8 @@
           <div class="actions">
             <button type="submit" id="save-record-btn" class="ui-button ui-button-primary">Save record</button>
             <button type="button" id="cancel-record-btn" class="ui-button ui-button-secondary">Cancel</button>
+            <!-- Several receipts picked: skips this one and every one after it -->
+            <button type="button" id="stop-scans-btn" class="ui-button ui-button-secondary" hidden>Stop scanning</button>
           </div>
         </form>
       </dialog>

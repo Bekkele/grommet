@@ -2759,6 +2759,8 @@ function showMileageFor(asset) {
 // Switch the receipt-only parts of the form (hint + asset dropdown) on or off.
 function setReceiptMode(on) {
   receiptConfirmHint.hidden = !on;
+  cancelRecordBtn.textContent = "Cancel";
+  stopScansBtn.hidden = true;
   clearFieldWarnings();
   showReceiptCheck(null); // the confirm screen shows it again if needed
   recordAssetField.hidden = !on;
@@ -3207,6 +3209,13 @@ function openReceiptConfirm(path, receipt, problem = null) {
   assetsStatus.textContent = "";
 
   recordDialogHeading.textContent = "Confirm receipt";
+  // Several receipts: "Confirm receipt 2 of 5", Cancel skips just this
+  // one, and Stop scanning skips the rest too.
+  if (scanTotal > 1) {
+    recordDialogHeading.textContent = "Confirm receipt " + scanNumber + " of " + scanTotal;
+    cancelRecordBtn.textContent = "Skip this one";
+    stopScansBtn.hidden = scanQueue.length === 0;
+  }
   saveRecordBtn.textContent = "Save record";
   // The receipt screen isn't tied to one thing yet, so the general words.
   document.querySelector('label[for="record-description"]').textContent = "What was done";
@@ -3268,8 +3277,15 @@ recordAssetSelect.addEventListener("change", updateSplit);
 
 // Leaving the confirm screen without saving (Cancel button or Escape key).
 // The receipt was already uploaded, so delete it again.
-async function receiptNotSaved() {
+function receiptNotSaved() {
   if (!confirmingReceiptPath) return;
+  receiptWasSkipped = true;
+  // The next receipt in a batch waits until this file is removed.
+  removingReceipt = removeUnsavedReceipt();
+  return removingReceipt;
+}
+
+async function removeUnsavedReceipt() {
   const path = confirmingReceiptPath;
   confirmingReceiptPath = null;
   // Put focus back on the button that started it, once the form has closed.
@@ -4813,6 +4829,8 @@ let scanAssetId = null; // the thing whose page the scan started on (null = Home
 // blue with a spinner while working ("Uploading…", "Reading it…"),
 // green when done, red for errors.
 function showReceiptStatus(text, isError = false) {
+  // Several receipts at once: say which one, e.g. "Receipt 2 of 5: Uploading…"
+  if (text && scanTotal > 1 && scanNumber > 0 && !scanFinished) text = "Receipt " + scanNumber + " of " + scanTotal + ": " + text;
   assetsStatus.classList.toggle("error", isError);
   assetsStatus.classList.toggle("working", !isError && text.includes("…"));
   assetsStatus.textContent = text;
@@ -4881,30 +4899,109 @@ uploadReceiptBtn.addEventListener("click", () => startScan(receiptStatus));
 // Things tab: no thing is picked for you, like Home
 thingsScanBtn.addEventListener("click", () => startScan(thingsReceiptStatus));
 
-// Runs when a file has been chosen.
-receiptInput.addEventListener("change", async () => {
-  const file = receiptInput.files[0];
-  receiptInput.value = ""; // so choosing the same file again still works
-  if (!file) return;
+// ---------- Several receipts at once ----------
+// The picker allows several files. They wait in scanQueue and are scanned
+// one at a time: shrink, upload, read, then the confirm screen. When that
+// screen closes (saved or skipped), the next one starts. At the end a
+// summary says how many were saved, skipped or couldn't be read.
+let scanQueue = [];        // files still waiting, in the order picked
+let scanTotal = 0;         // how many were picked
+let scanNumber = 0;        // which one is on screen now (1, 2, 3…)
+let scanSaved = 0;
+let scanSkipped = 0;
+let scanFailures = [];     // e.g. "IMG_2041.heic (This photo couldn't be read.)"
+let scanFinished = false;  // true while the summary is shown, so it gets no "Receipt 3 of 3:" prefix
+let waitingForConfirm = false;   // a scanned receipt's confirm screen is open
+let receiptWasSkipped = false;   // set by receiptNotSaved
+let removingReceipt = null;      // receiptNotSaved's work, finished before the next scan
+const stopScansBtn = document.getElementById("stop-scans-btn");
 
-  const isPdf = file.type === "application/pdf";
-  const isImage = file.type.startsWith("image/");
+// Runs when one or more files have been chosen.
+receiptInput.addEventListener("change", () => {
+  const files = [...receiptInput.files];
+  receiptInput.value = ""; // so choosing the same files again still works
+  if (files.length === 0) return;
 
-  if (!isPdf && !isImage) {
-    showReceiptStatus("That file type isn't supported. Choose a photo or a PDF.", true);
-    return;
-  }
   if (!currentHouseholdId) {
     showReceiptStatus("Grommet is still loading. Try again in a moment.", true);
     return;
   }
-
   if (allAssets.length === 0) {
     showReceiptStatus("Add a thing first, so the receipt has somewhere to go.", true);
     return;
   }
 
+  scanQueue = files;
+  scanTotal = files.length;
+  scanNumber = 0;
+  scanSaved = 0;
+  scanSkipped = 0;
+  scanFailures = [];
+  scanFinished = false;
   setScanBusy(true);
+  scanNext();
+});
+
+// Scan the next file in the queue, or finish if there are none left.
+async function scanNext() {
+  const file = scanQueue.shift();
+  if (!file) return finishScans();
+  scanNumber++;
+
+  const problem = await scanOneReceipt(file);
+  if (!problem) {
+    waitingForConfirm = true; // the confirm screen is open; its "close" starts the next one
+    return;
+  }
+  // This one couldn't be uploaded: say why, then go on to the next.
+  showReceiptStatus(problem, true);
+  scanFailures.push(file.name + " (" + problem.replace(/\.$/, "") + ")");
+  if (scanTotal > 1) scanNext();
+  else finishScans();
+}
+
+// After the confirm screen closes: count it, tidy up, then the next receipt.
+recordDialog.addEventListener("close", async () => {
+  if (!waitingForConfirm) return;
+  waitingForConfirm = false;
+  if (receiptWasSkipped) scanSkipped++;
+  else scanSaved++;
+  receiptWasSkipped = false;
+  await removingReceipt; // a skipped receipt's file is removed first
+  scanNext();
+});
+
+// "Stop scanning": skip this receipt and every one still waiting.
+stopScansBtn.addEventListener("click", () => {
+  scanSkipped += scanQueue.length;
+  scanQueue = [];
+  receiptNotSaved();
+  recordDialog.close();
+});
+
+// All done. With several receipts, a summary, e.g.
+// "5 receipts: 3 saved, 1 skipped, 1 couldn't be read (IMG_2.heic …)."
+function finishScans() {
+  setScanBusy(false);
+  if (scanTotal > 1) {
+    const parts = [];
+    if (scanSaved > 0) parts.push(scanSaved + " saved");
+    if (scanSkipped > 0) parts.push(scanSkipped + " skipped");
+    if (scanFailures.length > 0) parts.push(scanFailures.length + " couldn't be read: " + scanFailures.join(", "));
+    scanFinished = true;
+    showReceiptStatus(scanTotal + " receipts: " + parts.join(", ") + ".", scanFailures.length > 0);
+  }
+  scanTotal = 0;
+  scanNumber = 0;
+  scanFinished = false;
+}
+
+// Shrink, upload and read one file, then open its confirm screen.
+// Returns null when the confirm screen opened, or a message saying why not.
+async function scanOneReceipt(file) {
+  const isPdf = file.type === "application/pdf";
+  const isImage = file.type.startsWith("image/");
+  if (!isPdf && !isImage) return "That file type isn't supported. Choose a photo or a PDF.";
 
   // Photos get resized; PDFs are uploaded as they are.
   let upload = file;
@@ -4930,17 +5027,11 @@ receiptInput.addEventListener("change", async () => {
         sizeNote = format + " converted to JPG, " + sizeNote;
       }
     } catch (error) {
-      setScanBusy(false);
-      showReceiptStatus("This photo couldn't be read. Try a JPG or PNG.", true);
-      return;
+      return "This photo couldn't be read. Try a JPG or PNG.";
     }
   }
 
-  if (upload.size > MAX_RECEIPT_BYTES) {
-    setScanBusy(false);
-    showReceiptStatus("That file is over 10 MB. Try a smaller one.", true);
-    return;
-  }
+  if (upload.size > MAX_RECEIPT_BYTES) return "That file is over 10 MB. Try a smaller one.";
 
   // Save it as receipts/<household id>/<random id>.jpg (or .pdf).
   // The security rules only allow your own household's folder.
@@ -4950,18 +5041,13 @@ receiptInput.addEventListener("change", async () => {
   const { error } = await db.storage
     .from("receipts")
     .upload(path, upload, { contentType, upsert: false });
-
-  if (error) {
-    setScanBusy(false);
-    showReceiptStatus("Couldn't upload: " + error.message, true);
-    return;
-  }
+  if (error) return "Couldn't upload: " + error.message;
 
   // Now ask the read-receipt Edge Function what's on it.
   showReceiptStatus("Receipt uploaded (" + sizeNote + "). Reading it… this usually takes under 30 seconds, but can take up to a minute and a half.");
   await readReceipt(path, sizeNote);
-  setScanBusy(false);
-});
+  return null;
+}
 
 // Ask the read-receipt Edge Function what's on the receipt,
 // then open the confirm screen with its answer.
