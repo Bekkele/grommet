@@ -1768,8 +1768,18 @@ body.exporting .ui-tabbar {
 
 .record-cost {
   flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
   font-size: var(--text-thing);
   font-weight: 700;
+}
+
+/* "Not in totals" under a cost that's left out of Spent */
+.record-cost-note {
+  font-size: var(--text-secondary);
+  font-weight: 600;
+  color: var(--color-text-secondary);
 }
 
 /* The arrow turns to point down when the row is open. */
@@ -1918,6 +1928,13 @@ body.exporting .ui-tabbar {
 .menu-item:focus-visible {
   outline: 2px solid var(--color-primary);
   outline-offset: -2px;
+}
+
+/* A line between groups of menu items, e.g. before Delete account */
+.menu-separator {
+  height: 1px;
+  margin: 10px 6px;
+  background: var(--color-border);
 }
 
 .menu-item-danger {
@@ -3253,6 +3270,38 @@ body.scrolled .screen-header {
   border-radius: var(--radius-card);
   background: var(--color-surface);
   font-weight: 600;
+}
+
+/* ---------- A checkbox with its label and hint beside it ---------- */
+/* e.g. "Leave out of spending totals" on the record form */
+.check-field {
+  display: flex;
+  flex-direction: row;             /* .ui-field stacks; this one sits side by side */
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.ui-page .check-field input[type="checkbox"] {
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  margin: 1px 0 0;
+  accent-color: var(--color-accent);
+}
+
+.check-field label {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  margin: 0;
+  font-size: var(--text-body);
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.check-field .ui-hint {
+  font-weight: 400;
 }
 
 /* ---------- CARFAX import checklist ---------- */

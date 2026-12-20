@@ -1461,10 +1461,18 @@ function ageText(bornOn) {
   return years + (years === 1 ? " year old" : " years old");
 }
 
+// A record counts toward Spent unless it's been left out of totals
+// (e.g. buying the car itself, when you only want to track upkeep).
+function countsInTotals(record) {
+  return !record.exclude_from_totals;
+}
+
 // e.g. "$89.99 · Canadian Tire · 84,500 km" (the date is shown separately)
 function recordMeta(record) {
   const parts = [];
-  if (record.cost !== null) parts.push(moneyFormat.format(record.cost));
+  if (record.cost !== null) {
+    parts.push(moneyFormat.format(record.cost) + (countsInTotals(record) ? "" : " (not in totals)"));
+  }
   if (record.shop) parts.push(record.shop);
   if (record.location) parts.push(record.location);
   if (record.mileage_km !== null) parts.push(numberFormat.format(record.mileage_km) + " km");
@@ -1508,6 +1516,12 @@ function buildRecordRow(record, showAsset) {
     const cost = document.createElement("span");
     cost.className = "record-cost";
     cost.textContent = moneyFormat.format(record.cost);
+    if (!countsInTotals(record)) {
+      const note = document.createElement("span");
+      note.className = "record-cost-note";
+      note.textContent = "Not in totals";
+      cost.append(note);
+    }
     summary.append(cost);
   }
   summary.append(makeIcon('<path d="m9 6 6 6-6 6"/>', 18));
@@ -1793,7 +1807,8 @@ const wholeDollarFormat = new Intl.NumberFormat("en-CA", { style: "currency", cu
 function buildAssetStats(asset) {
   const records = recordsFor(asset.id);
   const spent = records === null ? "—"
-    : wholeDollarFormat.format(records.reduce((sum, r) => sum + (r.cost !== null ? Number(r.cost) : 0), 0));
+    : wholeDollarFormat.format(records.filter(countsInTotals)
+      .reduce((sum, r) => sum + (r.cost !== null ? Number(r.cost) : 0), 0));
   const count = records === null ? "—" : numberFormat.format(records.length);
 
   // The soonest reminder for this asset, if any.
@@ -2925,7 +2940,8 @@ function openRecordForm(asset, record = null) {
   if (record) {
     for (const input of recordForm.querySelectorAll("input, textarea")) {
       const value = record[input.name];
-      input.value = value === null || value === undefined ? "" : value;
+      if (input.type === "checkbox") input.checked = Boolean(value);
+      else input.value = value === null || value === undefined ? "" : value;
     }
 
     // And its line items, one editable row each.
@@ -3177,7 +3193,10 @@ function readRecordForm() {
   const row = { asset_id: recordAssetId, mileage_km: null, location: null };
   // On the confirm screen, attach the receipt (asset_id comes from the dropdown below).
   if (confirmingReceiptPath) row.receipt_path = confirmingReceiptPath;
+  // A checkbox only appears in the form data when ticked, so read it directly.
+  row.exclude_from_totals = document.getElementById("record-exclude").checked;
   for (const [key, value] of new FormData(recordForm)) {
+    if (key === "exclude_from_totals") continue;
     const text = value.trim();
     if (text === "") row[key] = null;
     else if (key === "mileage_km") row[key] = parseInt(text, 10);
@@ -3515,6 +3534,7 @@ function buildExportTable(asset, records) {
       work.append(title);
       if (record.notes) work.append(makeMeta(record.notes, "export-note"));
       if (record.receipt_path) work.append(makeMeta("Receipt on file", "export-note"));
+      if (!countsInTotals(record)) work.append(makeMeta("Not in totals", "export-note"));
 
       // Shop, with its city under it
       let shopCell = record.shop || null;
@@ -3545,13 +3565,13 @@ function buildExportTable(asset, records) {
       }
     }
 
-    addSpanRow(section, "export-subtotal", year + " total", subtotal(yearRecords));
+    addSpanRow(section, "export-subtotal", year + " total", subtotal(yearRecords.filter(countsInTotals)));
   }
 
   // The grand total, when there's more than one year.
   if (years.length > 1) {
     const foot = table.createTFoot();
-    addSpanRow(foot, "export-grand-total", "Total, all years", subtotal(records));
+    addSpanRow(foot, "export-grand-total", "Total, all years", subtotal(records.filter(countsInTotals)));
   }
   return table;
 }
@@ -3928,7 +3948,8 @@ function renderHome() {
   let spentThisYear = "—";
   if (!recordsFailed) {
     const thisYear = allRecords.filter((r) => assetsById.has(r.asset_id) && r.done_on.startsWith(year));
-    spentThisYear = wholeDollarFormat.format(thisYear.reduce((sum, r) => sum + (r.cost !== null ? Number(r.cost) : 0), 0));
+    spentThisYear = wholeDollarFormat.format(thisYear.filter(countsInTotals)
+      .reduce((sum, r) => sum + (r.cost !== null ? Number(r.cost) : 0), 0));
   }
   const soonCount = remindersFailed ? "—" : numberFormat.format(due.length - late.length);
   const lateCount = remindersFailed ? "—" : numberFormat.format(late.length);
