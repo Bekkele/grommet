@@ -1511,7 +1511,7 @@ function buildRecordRow(record, showAsset) {
   if (record.location) subtitle.append(" · " + record.location);
   text.append(title, subtitle);
 
-  summary.append(makeTile(asset), text);
+  summary.append(record.from_carfax ? makeCarfaxTile() : makeTile(asset), text);
   if (record.cost !== null) {
     const cost = document.createElement("span");
     cost.className = "record-cost";
@@ -1650,6 +1650,8 @@ const MENU_ICONS = {
   admin: '<path d="M12 3 5 6v5c0 4.5 3 8 7 10 4-2 7-5.5 7-10V6Z"/><path d="m9 12 2 2 4-4"/>',
   // A page with lines (a report)
   report: '<path d="M6 3h9l4 4v14H6Z"/><path d="M14 3v5h5"/><path d="M9 12h7M9 16h7"/>',
+  // A clipboard with a tick (a vehicle history report, e.g. CARFAX)
+  carfax: '<rect x="5" y="4.5" width="14" height="16.5" rx="2"/><path d="M9 4.5V3h6v1.5"/><path d="m8.5 13 2.5 2.5 4.5-5"/>',
   // A person with a minus
   remove: '<circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6"/><path d="M16 11h5"/>',
 };
@@ -1722,7 +1724,7 @@ function makeAssetMenu(asset) {
     const carfax = document.createElement("button");
     carfax.type = "button";
     carfax.dataset.importCarfax = asset.id;
-    items.push(makeMenuItem(carfax, "report", "Import CARFAX report"));
+    items.push(makeMenuItem(carfax, "carfax", "Import CARFAX report"));
   }
   items.push(
     makeMenuItem(edit, "edit", "Edit"),
@@ -3143,7 +3145,35 @@ async function receiptNotSaved() {
   }
   showReceiptStatus("Not saved. The uploaded receipt was removed.");
 }
-recordDialog.addEventListener("cancel", receiptNotSaved); // Escape key
+recordDialog.addEventListener("cancel", receiptNotSaved); // Escape key, or a click outside
+
+// ---------- Clicking outside a pop-up closes it ----------
+// The dark area around a pop-up belongs to the <dialog> itself, so a click
+// there has the dialog as its target but lands outside its box. It's treated
+// exactly like Escape: a "cancel" event first (so e.g. an unsaved receipt is
+// tidied up), then the pop-up closes. The press must also start outside, so
+// dragging to select text in a box and letting go outside doesn't close it.
+// (On phones pop-ups fill the screen, so there's nothing outside to tap.)
+function isOutsideDialog(dialog, event) {
+  const box = dialog.getBoundingClientRect();
+  return event.clientX < box.left || event.clientX > box.right ||
+    event.clientY < box.top || event.clientY > box.bottom;
+}
+
+let pressStartedOutside = false;
+document.addEventListener("pointerdown", (event) => {
+  const dialog = event.target;
+  pressStartedOutside = dialog instanceof HTMLDialogElement && dialog.open && isOutsideDialog(dialog, event);
+});
+
+document.addEventListener("click", (event) => {
+  const dialog = event.target;
+  if (!(dialog instanceof HTMLDialogElement) || !dialog.open) return;
+  if (!pressStartedOutside || !isOutsideDialog(dialog, event)) return;
+  pressStartedOutside = false;
+  const cancel = new Event("cancel", { cancelable: true });
+  if (dialog.dispatchEvent(cancel)) dialog.close();
+});
 
 // After records are deleted, remove their receipt files from storage.
 // A split receipt is shared by several records: storage's security rule
@@ -3837,6 +3867,24 @@ function makeIcon(paths, size) {
 }
 
 // A coloured square with the asset type's icon. small: the 36px size.
+// Records imported from a CARFAX report get this tile instead of their
+// thing's: a clipboard with a tick. Screen readers hear "From a CARFAX report".
+const CARFAX_STICKER =
+  '<rect x="6.5" y="6" width="19" height="22" rx="2.5" fill="#FFF1DC"/>' +
+  '<rect x="11.5" y="3.5" width="9" height="5" rx="1.5" fill="#D99A2B"/>' +
+  '<path d="M10.5 14h11M10.5 18.5h7" fill="none" stroke-width="2"/>' +
+  '<circle cx="21.5" cy="23" r="4" fill="#34A06A"/>' +
+  '<path d="m19.8 23 1.2 1.2 2.2-2.4" fill="none" stroke="#FFFFFF" stroke-width="1.6"/>';
+
+function makeCarfaxTile() {
+  const tile = document.createElement("span");
+  tile.className = "ui-tile ui-tile-carfax";
+  tile.setAttribute("role", "img");
+  tile.setAttribute("aria-label", "From a CARFAX report");
+  tile.append(makeSticker(CARFAX_STICKER, 32));
+  return tile;
+}
+
 function makeTile(asset, small = false) {
   const tile = document.createElement("span");
   tile.className = "ui-tile ui-tile-" + asset.type + (small ? " ui-tile-small" : "");
@@ -4817,6 +4865,7 @@ document.getElementById("carfax-form").addEventListener("submit", async (event) 
     mileage_km: record.mileage_km,
     notes: record.details,
     receipt_path: carfaxPath,
+    from_carfax: true, // shows the report icon on these records
   }));
   const { error } = await db.from("maintenance_records").insert(rows);
   saveCarfaxBtn.disabled = false;

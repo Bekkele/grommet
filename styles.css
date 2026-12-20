@@ -948,6 +948,7 @@ body.exporting #sign-out-btn {
   --color-tile-teal: #2BA39B;         /* pets */
   --color-tile-indigo: #4F5BD5;       /* electronics */
   --color-tile-pink: #C2477A;         /* medical */
+  --color-tile-slate: #4A5A6E;        /* records from a CARFAX report */
   --color-brand: #E4574A;             /* Grommy's tile */
 
   /* Status badges: each pair is about 7:1 or better */
@@ -1274,6 +1275,7 @@ textarea.ui-input {
 .ui-tile-pet { background: var(--color-tile-teal); }
 .ui-tile-electronics { background: var(--color-tile-indigo); }
 .ui-tile-medical { background: var(--color-tile-pink); }
+.ui-tile-carfax { background: var(--color-tile-slate); }
 
 /* ---------- Status badges ---------- */
 .ui-badge {
@@ -2079,6 +2081,13 @@ body.exporting .ui-tabbar {
     grid-template-columns: minmax(0, 1fr);
   }
 
+  /* The open thing has its own Scan a receipt, so the list's one would be
+     a second big blue button right beside it. Add a thing stays. */
+  body.asset-open #things-scan-btn,
+  body.asset-open #things-receipt-status {
+    display: none;
+  }
+
   body.asset-open .back-button {
     display: none;                 /* the list is right there */
   }
@@ -2257,11 +2266,41 @@ body.exporting .ui-tabbar {
 @media (min-width: 48rem) {
   .ui-page dialog {
     width: min(100% - 4rem, 34rem);
-    height: auto;
+    height: fit-content;           /* as tall as its contents ("auto" stretched short ones to the full window) */
     max-height: calc(100% - 4rem);
     margin: auto;
     padding: 28px;
     border-radius: 16px;
+  }
+}
+
+/* The Save and Cancel buttons stay at the bottom of a pop-up while its
+   contents scroll, so nobody has to hunt for them. The row reaches the
+   pop-up's edges and covers its bottom padding, so fields scroll out of
+   sight underneath it. --pad-x / --pad-bottom match the pop-up's padding. */
+.ui-page dialog {
+  --pad-x: 20px;
+  --pad-bottom: calc(24px + env(safe-area-inset-bottom));
+}
+
+.ui-page dialog .actions {
+  position: sticky;
+  bottom: calc(-1 * var(--pad-bottom));
+  z-index: 2;                      /* above fields scrolling underneath */
+  margin: 16px calc(-1 * var(--pad-x)) calc(-1 * var(--pad-bottom));
+  padding: 12px var(--pad-x) var(--pad-bottom);
+  background: var(--color-bg);
+  box-shadow: 0 -1px 0 var(--color-border);
+}
+
+@media (min-width: 48rem) {
+  .ui-page dialog {
+    --pad-x: 28px;
+    --pad-bottom: 28px;
+  }
+
+  .ui-page dialog .actions {
+    border-radius: 0 0 16px 16px;  /* follows the pop-up's rounded corners */
   }
 }
 
