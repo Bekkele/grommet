@@ -1,13 +1,43 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
-<!-- Onboarding 3: a calendar page and a bell. Drawn in Grommy's style. -->
+<!-- Onboarding 3: a calendar page and a bell. Drawn in Grommy's style.
+     Animated: the tick draws itself, then the bell rings with sound waves.
+     Every 4 seconds. With "reduce motion" on, it's a still picture (the styles below). -->
+<style>
+  .tick { stroke-dasharray: 90; animation: draw 4s ease-out infinite; }
+  .bell { transform-box: view-box; transform-origin: 152px 76px; animation: ring 4s ease-in-out infinite; }
+  .waves { animation: waves 4s ease-in-out infinite; }
+  @keyframes draw {
+    0% { stroke-dashoffset: 90; }
+    20%, 100% { stroke-dashoffset: 0; }
+  }
+  @keyframes ring {
+    0%, 30% { transform: rotate(0deg); }
+    35% { transform: rotate(14deg); }
+    40% { transform: rotate(-12deg); }
+    45% { transform: rotate(10deg); }
+    50% { transform: rotate(-8deg); }
+    55% { transform: rotate(5deg); }
+    60%, 100% { transform: rotate(0deg); }
+  }
+  @keyframes waves {
+    0%, 30% { opacity: 0; }
+    36%, 56% { opacity: 1; }
+    66%, 100% { opacity: 0; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    * { animation: none !important; }
+  }
+</style>
 <rect width="200" height="200" rx="46" fill="#0A66D6"/>
 <rect x="26" y="44" width="96" height="104" rx="12" fill="#FFFFFF" stroke="#1B1B1F" stroke-width="6"/>
 <path d="M 26 74 L 122 74 L 122 56 Q 122 44 110 44 L 38 44 Q 26 44 26 56 Z" fill="#E4574A" stroke="#1B1B1F" stroke-width="6" stroke-linejoin="round"/>
 <path d="M 50 34 L 50 54 M 98 34 L 98 54" stroke="#1B1B1F" stroke-width="6" stroke-linecap="round"/>
-<path d="M 46 110 L 66 128 L 102 90" fill="none" stroke="#34A06A" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M 128 150 L 128 112 Q 128 84 152 80 Q 176 84 176 112 L 176 150 L 184 160 L 120 160 Z" fill="#F4CF7A" stroke="#1B1B1F" stroke-width="6" stroke-linejoin="round"/>
-<path d="M 138 110 Q 140 94 152 92" fill="none" stroke="#FFF6E6" stroke-width="5" stroke-linecap="round"/>
+<path class="tick" d="M 46 110 L 66 128 L 102 90" fill="none" stroke="#34A06A" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+<g class="bell">
+  <path d="M 128 150 L 128 112 Q 128 84 152 80 Q 176 84 176 112 L 176 150 L 184 160 L 120 160 Z" fill="#F4CF7A" stroke="#1B1B1F" stroke-width="6" stroke-linejoin="round"/>
+  <path d="M 138 110 Q 140 94 152 92" fill="none" stroke="#FFF6E6" stroke-width="5" stroke-linecap="round"/>
+  <path d="M 142 162 Q 152 176 162 162" fill="#D99A2B" stroke="#1B1B1F" stroke-width="5" stroke-linejoin="round"/>
+</g>
 <circle cx="152" cy="74" r="6" fill="#D99A2B" stroke="#1B1B1F" stroke-width="4"/>
-<path d="M 142 162 Q 152 176 162 162" fill="#D99A2B" stroke="#1B1B1F" stroke-width="5" stroke-linejoin="round"/>
-<path d="M 186 92 Q 192 104 188 116 M 118 92 Q 112 104 116 116" fill="none" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round"/>
+<path class="waves" d="M 186 92 Q 192 104 188 116 M 118 92 Q 112 104 116 116" fill="none" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round"/>
 </svg>

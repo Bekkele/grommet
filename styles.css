@@ -3640,3 +3640,65 @@ body.scrolled .screen-header {
 .screen-header .search-field {
   margin-top: 12px;
 }
+
+/* ---------- Install Grommet as an app (Home) ---------- */
+.install-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 14px;
+  padding: 14px 16px;
+}
+
+.install-icon {
+  flex-shrink: 0;
+  border-radius: 11px;               /* like an app icon */
+}
+
+.install-text {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+.install-title {
+  margin: 0 0 2px;
+  font-size: var(--text-body, 1rem);
+  font-weight: 800;
+}
+
+.install-text p {
+  margin: 0;
+}
+
+.install-buttons {
+  display: flex;
+  gap: 8px;
+}
+
+/* The steps in the iPhone pop-up: icon, then words */
+.install-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin: 16px 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+
+.install-steps li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.install-step-icon {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: var(--color-bg);
+  color: var(--color-accent);
+}

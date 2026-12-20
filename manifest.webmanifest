@@ -1,9 +1,11 @@
 {
+  "id": "./",
   "name": "Grommet",
   "short_name": "Grommet",
   "description": "Household maintenance, sorted.",
   "start_url": "./",
   "scope": "./",
+  "display": "standalone",
   "background_color": "#F2F2F7",
   "theme_color": "#F2F2F7",
   "icons": [

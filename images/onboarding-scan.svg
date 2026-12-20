@@ -1,13 +1,54 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
-<!-- Onboarding 1: a phone snapping a receipt. Drawn in Grommy's style. -->
+<!-- Onboarding 1: a phone snapping a receipt. Drawn in Grommy's style.
+     Animated: the receipt slides up onto the screen, a blue line scans it,
+     the corners flash and the sparkles twinkle. Every 4 seconds.
+     With "reduce motion" on, it's a still picture (the styles below). -->
+<style>
+  .receipt { animation: receipt-in 4s ease-out infinite; }
+  .scanline { opacity: 0; animation: scan 4s ease-in-out infinite; }
+  .corners { animation: flash 4s ease-in-out infinite; }
+  .sparkle { transform-box: fill-box; transform-origin: center; animation: twinkle 2s ease-in-out infinite alternate; }
+  .sparkle-small { animation-delay: -1s; }
+  @keyframes receipt-in {
+    0% { transform: translateY(84px); opacity: 1; }
+    22%, 88% { transform: translateY(0); opacity: 1; }
+    100% { transform: translateY(0); opacity: 0; }
+  }
+  @keyframes scan {
+    0%, 26% { transform: translateY(0); opacity: 0; }
+    30% { opacity: 1; }
+    56% { transform: translateY(74px); opacity: 1; }
+    60%, 100% { transform: translateY(74px); opacity: 0; }
+  }
+  @keyframes flash {
+    0%, 58% { stroke: #0A66D6; }
+    64% { stroke: #34A06A; }
+    84% { stroke: #34A06A; }
+    92%, 100% { stroke: #0A66D6; }
+  }
+  @keyframes twinkle {
+    from { transform: scale(0.85) rotate(0deg); }
+    to { transform: scale(1.15) rotate(12deg); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    * { animation: none !important; }
+  }
+</style>
+<defs><clipPath id="screen"><rect x="66" y="40" width="68" height="104" rx="6"/></clipPath></defs>
 <rect width="200" height="200" rx="46" fill="#E4574A"/>
 <rect x="56" y="22" width="88" height="156" rx="16" fill="#FFF1DC" stroke="#1B1B1F" stroke-width="6"/>
-<rect x="66" y="40" width="68" height="104" rx="6" fill="#FFFFFF" stroke="#1B1B1F" stroke-width="5"/>
-<path d="M 78 52 L 122 52 L 122 128 L 116 122 L 110 128 L 104 122 L 98 128 L 92 122 L 86 128 L 78 122 Z" fill="#FFFFFF" stroke="#1B1B1F" stroke-width="4" stroke-linejoin="round"/>
-<path d="M 86 66 L 114 66 M 86 78 L 108 78 M 86 90 L 112 90" stroke="#6E675F" stroke-width="4" stroke-linecap="round"/>
-<path d="M 86 106 L 114 106" stroke="#D99A2B" stroke-width="6" stroke-linecap="round"/>
-<path d="M 70 54 L 70 46 L 78 46 M 122 46 L 130 46 L 130 54 M 130 130 L 130 138 L 122 138 M 78 138 L 70 138 L 70 130" fill="none" stroke="#0A66D6" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="66" y="40" width="68" height="104" rx="6" fill="#FFFFFF"/>
+<g clip-path="url(#screen)">
+  <g class="receipt">
+    <path d="M 78 52 L 122 52 L 122 128 L 116 122 L 110 128 L 104 122 L 98 128 L 92 122 L 86 128 L 78 122 Z" fill="#FFFFFF" stroke="#1B1B1F" stroke-width="4" stroke-linejoin="round"/>
+    <path d="M 86 66 L 114 66 M 86 78 L 108 78 M 86 90 L 112 90" stroke="#6E675F" stroke-width="4" stroke-linecap="round"/>
+    <path d="M 86 106 L 114 106" stroke="#D99A2B" stroke-width="6" stroke-linecap="round"/>
+  </g>
+  <rect class="scanline" x="70" y="50" width="60" height="4" rx="2" fill="#0A66D6"/>
+</g>
+<rect x="66" y="40" width="68" height="104" rx="6" fill="none" stroke="#1B1B1F" stroke-width="5"/>
+<path class="corners" d="M 70 54 L 70 46 L 78 46 M 122 46 L 130 46 L 130 54 M 130 130 L 130 138 L 122 138 M 78 138 L 70 138 L 70 130" fill="none" stroke="#0A66D6" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
 <circle cx="100" cy="160" r="8" fill="#F4CF7A" stroke="#1B1B1F" stroke-width="4"/>
-<path d="M 160 40 L 164 52 L 176 56 L 164 60 L 160 72 L 156 60 L 144 56 L 156 52 Z" fill="#F4CF7A" stroke="#1B1B1F" stroke-width="4" stroke-linejoin="round"/>
-<path d="M 34 132 L 37 140 L 45 143 L 37 146 L 34 154 L 31 146 L 23 143 L 31 140 Z" fill="#FFFFFF" stroke="#1B1B1F" stroke-width="3.5" stroke-linejoin="round"/>
+<path class="sparkle" d="M 160 40 L 164 52 L 176 56 L 164 60 L 160 72 L 156 60 L 144 56 L 156 52 Z" fill="#F4CF7A" stroke="#1B1B1F" stroke-width="4" stroke-linejoin="round"/>
+<path class="sparkle sparkle-small" d="M 34 132 L 37 140 L 45 143 L 37 146 L 34 154 L 31 146 L 23 143 L 31 140 Z" fill="#FFFFFF" stroke="#1B1B1F" stroke-width="3.5" stroke-linejoin="round"/>
 </svg>

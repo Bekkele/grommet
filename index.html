@@ -26,13 +26,17 @@
   <!-- Name and icons for "Add to Home Screen" / installing as an app.
        The big icons are square: phones round the corners themselves. -->
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="styles.css?v=73">
+  <!-- Opened from the home screen, Grommet fills the screen like an app -->
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Grommet">
+  <link rel="stylesheet" href="styles.css?v=74">
   <!-- Supabase library (loads window.supabase). "defer" runs scripts in order after the page loads. -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
   <!-- Google's own sign-in button (Google Identity Services) -->
   <script src="https://accounts.google.com/gsi/client" async></script>
   <script src="vehicle-models.js?v=1" defer></script>
-  <script src="app.js?v=76" defer></script>
+  <script src="app.js?v=77" defer></script>
 </head>
 <body class="ui-page">
   <a class="skip-link" href="#main">Skip to main content</a>
@@ -160,6 +164,20 @@
           <h2 id="home-heading" class="ui-page-title" tabindex="-1" aria-describedby="home-description">Home</h2>
           <p id="home-description" class="page-description">What&rsquo;s coming up, what you&rsquo;ve spent this year and the things you look after, at a glance.</p>
         </div>
+
+        <!-- Install Grommet as an app. Only shown where the browser can install it
+             (Chrome, Edge) or on iPhone and iPad, until it's installed or "Not now". -->
+        <section id="install-card" class="ui-card install-card" aria-labelledby="install-heading" hidden>
+          <img class="install-icon" src="images/apple-touch-icon.png" alt="" width="48" height="48">
+          <div class="install-text">
+            <h3 id="install-heading" class="install-title">Get the Grommet app</h3>
+            <p class="ui-secondary">Add it to your home screen. It opens full-screen, like an app.</p>
+          </div>
+          <div class="install-buttons">
+            <button type="button" id="install-btn" class="ui-button ui-button-primary ui-button-small">Install</button>
+            <button type="button" id="install-later-btn" class="ui-button ui-button-secondary ui-button-small">Not now</button>
+          </div>
+        </section>
 
         <!-- Grommet admins only: new people signed up since you last opened admin -->
         <div id="signup-notice" class="ui-card signup-notice" hidden>
@@ -835,21 +853,21 @@
         <section class="carousel" aria-roledescription="carousel" aria-label="How Grommet works">
           <ul id="carousel-track" class="carousel-track" tabindex="0" aria-label="Slides (scroll sideways)">
             <li class="carousel-slide tint-red" data-version="1" aria-roledescription="slide">
-              <div class="carousel-art"><img src="images/onboarding-scan.svg" alt="" width="200" height="200"></div>
+              <div class="carousel-art"><img src="images/onboarding-scan.svg?v=2" alt="" width="200" height="200"></div>
               <div class="carousel-text">
                 <h3>Snap a receipt</h3>
                 <p>Take a photo or upload a PDF. Grommet reads it and fills in the details for you to check.</p>
               </div>
             </li>
             <li class="carousel-slide tint-green" data-version="1" aria-roledescription="slide">
-              <div class="carousel-art"><img src="images/onboarding-things.svg" alt="" width="200" height="200"></div>
+              <div class="carousel-art"><img src="images/onboarding-things.svg?v=2" alt="" width="200" height="200"></div>
               <div class="carousel-text">
                 <h3>Every thing in one place</h3>
                 <p>Your car, furnace and appliances each keep their own history, receipts included.</p>
               </div>
             </li>
             <li class="carousel-slide tint-blue" data-version="1" aria-roledescription="slide">
-              <div class="carousel-art"><img src="images/onboarding-remind.svg" alt="" width="200" height="200"></div>
+              <div class="carousel-art"><img src="images/onboarding-remind.svg?v=2" alt="" width="200" height="200"></div>
               <div class="carousel-text">
                 <h3>Reminded before it's due</h3>
                 <p>Grommet tells you when the oil change or furnace filter is coming up.</p>
@@ -870,6 +888,23 @@
       </dialog>
 
       <!-- Rename household (a pop-up dialog, admins only) -->
+      <!-- iPhone and iPad: Safari can't install from a button, so the steps -->
+      <dialog id="install-dialog" aria-labelledby="install-dialog-heading">
+        <h3 id="install-dialog-heading" tabindex="-1" autofocus>Add Grommet to your home screen</h3>
+        <ol class="install-steps">
+          <li><span class="install-step-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3v12M8 7l4-4 4 4"/><path d="M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1"/></svg></span>
+            <span>Tap the <strong>Share</strong> button in Safari&rsquo;s toolbar <span class="ui-secondary">(a square with an arrow)</span>.</span></li>
+          <li><span class="install-step-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M12 8v8M8 12h8"/></svg></span>
+            <span>Scroll down and tap <strong>Add to Home Screen</strong>.</span></li>
+          <li><span class="install-step-icon"><img src="grommy.svg" alt="" width="26" height="26"></span>
+            <span>Tap <strong>Add</strong>. Grommet appears on your home screen.</span></li>
+        </ol>
+        <p class="ui-hint">Open Grommet from its new icon and sign in once more: the app keeps its own sign-in, separate from Safari.</p>
+        <div class="actions">
+          <button type="button" id="install-dialog-close" class="ui-button ui-button-primary">Got it</button>
+        </div>
+      </dialog>
+
       <dialog id="rename-dialog" aria-labelledby="rename-dialog-heading">
         <form id="rename-form" novalidate>
           <h3 id="rename-dialog-heading">Rename household</h3>
@@ -1015,7 +1050,7 @@
   <footer class="site-footer">
     <p>Grommet · <span id="year"></span> · <a href="privacy.html">Privacy</a>
       <!-- The app's version. Raise it with every update (see CLAUDE.md, "Versions"). -->
-      <span class="app-version">Version 0.9.0</span>
+      <span class="app-version">Version 0.10.0</span>
     </p>
   </footer>
 </body>

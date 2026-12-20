@@ -5352,3 +5352,62 @@ db.auth.onAuthStateChange((event, session) => {
     }, 0);
   }
 });
+
+// ---------- Install Grommet as an app ----------
+// Chrome and Edge (Android, computers) offer their own install prompt: we
+// save it and show it when Install is pressed. Safari on iPhone and iPad has
+// no prompt, so Install shows the steps (Share → Add to Home Screen).
+// The card hides once Grommet is opened as an app, or after "Not now"
+// (remembered on this device).
+const installCard = document.getElementById("install-card");
+const installBtn = document.getElementById("install-btn");
+const installDialog = document.getElementById("install-dialog");
+let installPrompt = null; // the browser's saved install prompt, if it gave one
+
+const IS_IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+  (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1); // iPads ask for the desktop site
+
+function isInstalledApp() {
+  return window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+}
+
+function updateInstallCard() {
+  const canInstall = installPrompt !== null || IS_IOS;
+  const saidNotNow = localStorage.getItem("grommet-install-later") === "yes";
+  installCard.hidden = isInstalledApp() || !canInstall || saidNotNow;
+}
+
+window.addEventListener("beforeinstallprompt", (event) => {
+  event.preventDefault(); // keep the prompt for our own button
+  installPrompt = event;
+  updateInstallCard();
+});
+
+window.addEventListener("appinstalled", () => {
+  installPrompt = null;
+  updateInstallCard();
+  assetsStatus.classList.remove("error", "working");
+  assetsStatus.textContent = "Grommet is installed. Open it from your home screen.";
+});
+
+installBtn.addEventListener("click", async () => {
+  if (installPrompt) {
+    installPrompt.prompt();
+    await installPrompt.userChoice; // installed or dismissed; a prompt can only be used once
+    installPrompt = null;
+    updateInstallCard();
+  } else {
+    installDialog.showModal();
+  }
+});
+
+document.getElementById("install-later-btn").addEventListener("click", () => {
+  localStorage.setItem("grommet-install-later", "yes");
+  installCard.hidden = true;
+  document.getElementById("home-heading").focus();
+});
+
+document.getElementById("install-dialog-close").addEventListener("click", () => installDialog.close());
+installDialog.addEventListener("close", () => installBtn.focus());
+
+updateInstallCard();
