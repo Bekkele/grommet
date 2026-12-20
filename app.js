@@ -1560,9 +1560,47 @@ function buildRecordRow(record, showAsset) {
       itemList.append(itemLi);
     }
     body.append(itemList);
+
+    // Long receipts: only the first few items until "Show all N items".
+    if (items.length > ITEMS_SHOWN_AT_FIRST) {
+      const hiddenItems = [...itemList.children].slice(ITEMS_SHOWN_AT_FIRST);
+      for (const itemLi of hiddenItems) itemLi.hidden = true;
+      const more = document.createElement("button");
+      more.type = "button";
+      more.className = "ui-link-button record-show-more";
+      more.textContent = "Show all " + items.length + " items";
+      more.addEventListener("click", () => {
+        for (const itemLi of hiddenItems) itemLi.hidden = false;
+        // Keyboard and screen reader users land on the first item that was hidden.
+        hiddenItems[0].tabIndex = -1;
+        hiddenItems[0].focus();
+        more.remove();
+      });
+      body.append(more);
+    }
   }
 
-  if (record.notes) body.append(makeMeta(record.notes, "ui-secondary"));
+  if (record.notes) {
+    const notes = makeMeta(record.notes, "ui-secondary record-notes");
+    body.append(notes);
+    // Long notes stop after 3 lines, with "Show more" to read the rest.
+    if (record.notes.length > NOTES_SHORT_LENGTH) {
+      notes.classList.add("clamped");
+      notes.id = "notes-" + record.id;
+      const toggle = document.createElement("button");
+      toggle.type = "button";
+      toggle.className = "ui-link-button record-show-more";
+      toggle.textContent = "Show more";
+      toggle.setAttribute("aria-expanded", "false");
+      toggle.setAttribute("aria-controls", notes.id);
+      toggle.addEventListener("click", () => {
+        const open = notes.classList.toggle("clamped") === false;
+        toggle.textContent = open ? "Show less" : "Show more";
+        toggle.setAttribute("aria-expanded", String(open));
+      });
+      body.append(toggle);
+    }
+  }
 
   // Who added it: "Scanned by Bek" (from a receipt) or "Added by you".
   if (record.created_by) {
@@ -1601,6 +1639,11 @@ function buildRecordRow(record, showAsset) {
   li.append(details);
   return li;
 }
+
+// An opened record shows this many line items before "Show all N items",
+// and notes longer than this many characters stop after 3 lines.
+const ITEMS_SHOWN_AT_FIRST = 5;
+const NOTES_SHORT_LENGTH = 160;
 
 // A grouped list of record rows, newest first.
 function buildRecordRows(records, showAsset) {

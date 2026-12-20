@@ -1722,6 +1722,21 @@ body.exporting .ui-tabbar {
   border-radius: var(--radius-nav);
 }
 
+/* Long notes on an opened record stop after 3 lines until "Show more" */
+.record-notes.clamped {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
+}
+
+/* "Show all 32 items" and "Show more" inside an opened record */
+.record-show-more {
+  align-self: flex-start;
+  padding: 0;
+}
+
 /* "Show all 19 records" under a thing's history */
 .show-all-records {
   width: 100%;
