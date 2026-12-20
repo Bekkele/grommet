@@ -104,6 +104,17 @@ main,
   font-size: 0.875rem;
 }
 
+/* The version sits at the far right of the footer line */
+.site-footer p {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.3em;
+}
+
+.app-version {
+  margin-left: auto;
+}
+
 /* ---------- Forms ---------- */
 .field {
   margin-bottom: var(--space-2);

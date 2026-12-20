@@ -20,6 +20,14 @@ Me and my wife first, later other Canadian households. Prices in CAD.
 - Don't add features I didn't ask for. Suggest them instead.
 - Don't commit or push until I say so.
 
+## Versions
+The app's version shows at the bottom right of the footer (`.app-version` in `index.html`), as MAJOR.MINOR.PATCH.
+- Started at 0.9.0. Raise it when it makes sense (an app change worth noting), in the same commit, and tell me the new number.
+- Small fix or tweak (wording, styling, a bug in one place): last number, 0.9.0 → 0.9.1.
+- New feature or a big fix: middle number, last back to 0, 0.9.1 → 0.10.0.
+- Major release (e.g. going public as v1.0): first number, the others back to 0, 0.10.0 → 1.0.0.
+- Commits that only change docs, notes or SQL tests don't change the version.
+
 ## Security
 - Every table must have row-level security (RLS) so a household only sees its own data. Test this whenever you add a table.
 - Never put secret keys in front-end code.
