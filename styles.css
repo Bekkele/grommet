@@ -3862,3 +3862,60 @@ body.scrolled .screen-header {
   border-radius: var(--radius-pill);
   background: var(--color-accent);
 }
+
+/* ---------- Admin: scan accuracy ---------- */
+.accuracy-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.accuracy-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-body);
+}
+
+/* Model name and scan counts above the table. (A caption can't be
+   display: flex, or browsers move it below the headings.) */
+.accuracy-table caption {
+  caption-side: top;
+  padding-bottom: 8px;
+  text-align: left;
+}
+
+.accuracy-table caption strong {
+  display: block;
+}
+
+.accuracy-table caption .ui-small {
+  margin: 2px 0 0;
+}
+
+.accuracy-table th,
+.accuracy-table td {
+  padding: 8px 0;
+  text-align: left;
+  font-weight: 400;
+}
+
+.accuracy-table thead th {
+  font-size: var(--text-small);
+  font-weight: 700;
+  color: var(--color-text-secondary);
+}
+
+.accuracy-table tbody tr + tr,
+.accuracy-table tbody tr:first-child {
+  border-top: 1px solid var(--color-separator);
+}
+
+.accuracy-table td {
+  text-align: right;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.accuracy-table thead th:last-child {
+  text-align: right;
+}

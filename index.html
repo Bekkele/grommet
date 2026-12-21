@@ -30,13 +30,13 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Grommet">
-  <link rel="stylesheet" href="styles.css?v=75">
+  <link rel="stylesheet" href="styles.css?v=77">
   <!-- Supabase library (loads window.supabase). "defer" runs scripts in order after the page loads. -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
   <!-- Google's own sign-in button (Google Identity Services) -->
   <script src="https://accounts.google.com/gsi/client" async></script>
   <script src="vehicle-models.js?v=1" defer></script>
-  <script src="app.js?v=82" defer></script>
+  <script src="app.js?v=83" defer></script>
 </head>
 <body class="ui-page">
   <a class="skip-link" href="#main">Skip to main content</a>
@@ -308,6 +308,14 @@
           <h3 id="signups-heading" class="ui-section-title section-title-gap">Recent sign-ups</h3>
           <p id="signups-status" class="ui-secondary" role="status" aria-live="polite"></p>
           <ul id="signup-list" class="ui-list signup-list"></ul>
+        </section>
+
+        <!-- How often people keep what the AI read (sql/027), per model -->
+        <section aria-labelledby="accuracy-heading">
+          <h3 id="accuracy-heading" class="ui-section-title">Scan accuracy</h3>
+          <p class="ui-secondary section-title-gap">How often each field was saved as the AI read it. &ldquo;Kept&rdquo; means nobody changed it, so a mistake nobody noticed still counts as kept. Only scans since this was added.</p>
+          <p id="accuracy-status" class="ui-secondary" role="status" aria-live="polite"></p>
+          <div id="accuracy-list" class="accuracy-list"></div>
         </section>
 
         <h3 class="ui-section-title">Households</h3>
@@ -1104,7 +1112,7 @@
   <footer class="site-footer">
     <p>Grommet · <span id="year"></span> · <a href="privacy.html">Privacy</a>
       <!-- The app's version. Raise it with every update (see CLAUDE.md, "Versions"). -->
-      <span class="app-version">Version 0.12.1</span>
+      <span class="app-version">Version 0.13.0</span>
     </p>
   </footer>
 </body>

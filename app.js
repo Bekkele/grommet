@@ -812,6 +812,7 @@ async function loadSignups() {
 
 async function loadAdmin() {
   loadSignups();
+  loadScanAccuracy();
   adminSummary.textContent = "Loading households…";
   const { data, error } = await db.rpc("admin_list_households");
   if (error) {
@@ -823,6 +824,77 @@ async function loadAdmin() {
   const pro = data.filter((h) => h.is_pro).length;
   adminSummary.textContent = plural(data.length, "household") + " · " + pro + " on Pro";
   adminList.replaceChildren(...data.map(buildAdminCard));
+}
+
+// Scan accuracy (sql/027): one table per AI model, e.g. "Date · 96% (24 of 25)".
+async function loadScanAccuracy() {
+  const status = document.getElementById("accuracy-status");
+  const list = document.getElementById("accuracy-list");
+  status.textContent = "Loading scan accuracy…";
+  const { data, error } = await db.rpc("admin_scan_accuracy");
+  if (error) {
+    list.replaceChildren();
+    status.textContent = "Couldn't load scan accuracy: " + error.message;
+    return;
+  }
+  if (data.length === 0) {
+    list.replaceChildren();
+    status.textContent = "No scans checked yet. Numbers appear after the next scan is saved or cancelled.";
+    return;
+  }
+  status.textContent = "";
+  list.replaceChildren(...data.map(buildAccuracyTable));
+}
+
+// "96% (24 of 25)", or "—" when there's nothing to count yet.
+function percentOf(part, whole) {
+  if (!whole) return "—";
+  return Math.round(part / whole * 100) + "% (" + numberFormat.format(part) + " of " + numberFormat.format(whole) + ")";
+}
+
+function buildAccuracyTable(m) {
+  const card = document.createElement("div");
+  card.className = "ui-card accuracy-card";
+
+  const table = document.createElement("table");
+  table.className = "accuracy-table";
+  const caption = document.createElement("caption");
+  const name = document.createElement("strong");
+  name.textContent = m.model;
+  const cancelled = m.scans - m.saved;
+  caption.append(name, makeMeta(plural(m.scans, "scan") + " · " + m.saved + " saved · " + cancelled + " cancelled · " +
+    m.first_at.slice(0, 10) + " to " + m.last_at.slice(0, 10), "ui-small"));
+  table.append(caption);
+
+  const head = table.createTHead().insertRow();
+  for (const text of ["Field", "Kept as read"]) {
+    const th = document.createElement("th");
+    th.scope = "col";
+    th.textContent = text;
+    head.append(th);
+  }
+  const rows = [
+    ["Date", percentOf(m.date_kept, m.saved)],
+    ["Total", percentOf(m.total_kept, m.saved)],
+    ["Shop", percentOf(m.shop_kept, m.saved)],
+    ["Location (vehicles)", percentOf(m.location_kept, m.location_checked)],
+    ["Km (vehicles)", percentOf(m.mileage_kept, m.mileage_checked)],
+    ["Line items", percentOf(m.items_kept, m.items_read)],
+    ["Line items added by hand", numberFormat.format(m.items_added)],
+    ["Title (often renamed by choice)", percentOf(m.title_kept, m.saved)],
+  ];
+  const body = table.createTBody();
+  for (const [field, value] of rows) {
+    const tr = body.insertRow();
+    const th = document.createElement("th");
+    th.scope = "row";
+    th.textContent = field;
+    const td = tr.insertCell();
+    td.textContent = value;
+    tr.prepend(th);
+  }
+  card.append(table);
+  return card;
 }
 
 // The badge for a household's plan.
@@ -3079,9 +3151,69 @@ function readLineItem(row) {
   };
 }
 
+// ---------- Scan accuracy (sql/027) ----------
+// When a scan's confirm screen opens, we remember what the AI filled in.
+// On Save we compare each field with what's being saved, and store only
+// "kept" or "changed" (plus line item counts): never the receipt's text,
+// amounts or dates. Cancelling a scan is counted too. Grommet admins see
+// the totals on #admin, per AI model.
+let scanDraft = null;   // { model, date, title, total, shop, location, mileage, items }
+
+// The confirm screen's fields, tidied for comparing: case, accents and
+// extra spaces don't count as a change ("SUBARU" → "Subaru" is kept).
+function readScanFields() {
+  const text = (value) => simplify(value).replace(/\s+/g, " ").trim();
+  const number = (value) => (String(value).trim() === "" ? null : Number(value));
+  return {
+    date: document.getElementById("record-date").value,
+    title: text(document.getElementById("record-description").value),
+    total: number(document.getElementById("record-cost").value),
+    shop: text(document.getElementById("record-shop").value),
+    location: text(recordLocationInput.value),
+    mileage: number(recordMileageInput.value),
+    items: readAllLineItems().map((item) => JSON.stringify([text(item.description),
+      text(item.item_code), Number(item.quantity), item.unit_price, item.cost])),
+  };
+}
+
+// Add one row to scan_checks. Never holds anything up: if it fails, the
+// record is still saved, and the console notes it.
+//   final: the fields as saved; hasVehicle: location and km count only then.
+function logScanCheck(outcome, final = null, hasVehicle = false) {
+  const draft = scanDraft;
+  scanDraft = null;
+  if (!draft) return;
+
+  const row = { model: draft.model, outcome };
+  if (final) {
+    row.date_kept = final.date === draft.date;
+    row.title_kept = final.title === draft.title;
+    row.total_kept = final.total === draft.total;
+    row.shop_kept = final.shop === draft.shop;
+    if (hasVehicle) {
+      row.location_kept = final.location === draft.location;
+      row.mileage_kept = final.mileage === draft.mileage;
+    }
+    // Line items: each one the AI read that was saved exactly as read.
+    const left = [...final.items];
+    let kept = 0;
+    for (const item of draft.items) {
+      const at = left.indexOf(item);
+      if (at !== -1) { kept += 1; left.splice(at, 1); }
+    }
+    row.items_read = draft.items.length;
+    row.items_kept = kept;
+    row.items_added = left.length;
+  }
+  db.from("scan_checks").insert(row).then(({ error }) => {
+    if (error) console.warn("Couldn't save the scan check:", error.message);
+  });
+}
+
 // Open the record form for one asset. Pass a record to edit it,
 // or leave it out to add a new one.
 function openRecordForm(asset, record = null) {
+  scanDraft = null;
   recordAssetId = asset.id;
   editingRecordId = record ? record.id : null;
   confirmingReceiptPath = null;
@@ -3228,7 +3360,8 @@ function showReceiptCheck(title, lines) {
 // "receipt" is what the AI read (or null if it couldn't read it).
 // "problem" is { title, lines } for the "Check these" box when it couldn't be read.
 // Nothing is saved until the person taps Save.
-function openReceiptConfirm(path, receipt, problem = null) {
+function openReceiptConfirm(path, receipt, problem = null, model = null) {
+  scanDraft = null;
   recordAssetId = null;
   editingRecordId = null;
   confirmingReceiptPath = path;
@@ -3289,6 +3422,8 @@ function openReceiptConfirm(path, receipt, problem = null) {
 
   // Tell the person up front if reading failed or something looks off.
   const foundNothing = !r.title && !r.vendor && r.total == null && items.length === 0;
+  // Remember what the AI filled in, to see on Save what was kept (scan accuracy).
+  if (receipt && model && !problem && !foundNothing) scanDraft = { model, ...readScanFields() };
   if (problem) {
     showReceiptCheck(problem.title, problem.lines);
   } else if (foundNothing) {
@@ -3308,6 +3443,7 @@ recordAssetSelect.addEventListener("change", updateSplit);
 // The receipt was already uploaded, so delete it again.
 function receiptNotSaved() {
   if (!confirmingReceiptPath) return;
+  logScanCheck("cancelled");
   receiptWasSkipped = true;
   // The next receipt in a batch waits until this file is removed.
   removingReceipt = removeUnsavedReceipt();
@@ -3437,6 +3573,8 @@ recordForm.addEventListener("submit", async (event) => {
   const row = readRecordForm();
   const editedId = editingRecordId;
   const fromReceipt = Boolean(confirmingReceiptPath);
+  // What the confirm screen holds now, before it closes (scan accuracy).
+  const scanFinal = fromReceipt && scanDraft ? readScanFields() : null;
 
   let error;
   let savedAssetIds;
@@ -3458,6 +3596,10 @@ recordForm.addEventListener("submit", async (event) => {
   }
 
   confirmingReceiptPath = null; // saved, so closing isn't a "Not saved"
+  if (scanFinal) {
+    const hasVehicle = savedAssetIds.some((id) => assetsById.get(id)?.type === "vehicle");
+    logScanCheck("saved", scanFinal, hasVehicle);
+  }
   recordDialog.close();
   await loadAssets();
   const count = savedAssetIds.length;
@@ -5434,7 +5576,7 @@ async function readReceipt(path, sizeNote) {
   }
 
   showReceiptStatus("Receipt read. Check the details and tap Save.");
-  openReceiptConfirm(path, data.receipt);
+  openReceiptConfirm(path, data.receipt, null, data.model);
   refreshPlan(); // one more scan used
 }
 
