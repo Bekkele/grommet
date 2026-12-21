@@ -200,6 +200,7 @@ function showScreen(session) {
   // The tabs and household name only make sense once signed in.
   tabbar.hidden = !session;
   householdPill.hidden = !session;
+  document.querySelector(".footer-feedback").hidden = !session;
   document.body.classList.toggle("signed-in", Boolean(session));
 }
 
@@ -549,6 +550,7 @@ async function loadHousehold() {
   const { data: isAdmin } = await db.rpc("is_app_admin");
   document.getElementById("admin-link-card").hidden = !isAdmin;
   if (isAdmin) checkNewSignups();
+  if (isAdmin) checkOpenFeedback();
 
   currentHouseholdName = household.name;
   const topName = householdIsSetUp ? household.name : myLabel;
@@ -812,6 +814,7 @@ async function loadSignups() {
 
 async function loadAdmin() {
   loadSignups();
+  loadFeedback();
   loadScanAccuracy();
   adminSummary.textContent = "Loading households…";
   const { data, error } = await db.rpc("admin_list_households");
@@ -824,6 +827,154 @@ async function loadAdmin() {
   const pro = data.filter((h) => h.is_pro).length;
   adminSummary.textContent = plural(data.length, "household") + " · " + pro + " on Pro";
   adminList.replaceChildren(...data.map(buildAdminCard));
+}
+
+// ---------- Feedback (sql/028) ----------
+// Anyone signed in can send a bug report or idea from the footer or the
+// account ⋯ menu. The app adds the version, page, browser and screen size,
+// which people rarely think to mention but are what's needed to find a bug.
+const feedbackDialog = document.getElementById("feedback-dialog");
+const feedbackForm = document.getElementById("feedback-form");
+const feedbackFormError = document.getElementById("feedback-form-error");
+const feedbackNotice = document.getElementById("feedback-notice");
+let feedbackOpenedFrom = null;
+
+for (const button of [document.getElementById("feedback-footer-btn"), document.getElementById("feedback-menu-btn")]) {
+  button.addEventListener("click", () => {
+    feedbackForm.reset();
+    feedbackFormError.textContent = "";
+    // From the ⋯ menu, go back to the ⋯ button afterwards (the menu is closed by then)
+    feedbackOpenedFrom = button.closest(".asset-menu")?.querySelector(".menu-toggle") ?? button;
+    feedbackDialog.showModal();
+  });
+}
+
+document.getElementById("cancel-feedback-btn").addEventListener("click", () => feedbackDialog.close());
+feedbackDialog.addEventListener("close", () => feedbackOpenedFrom?.focus());
+
+feedbackForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const message = document.getElementById("feedback-message");
+  if (!message.value.trim()) {
+    feedbackFormError.textContent = "Write a few words about what happened or what you'd like.";
+    message.focus();
+    return;
+  }
+  const sendBtn = document.getElementById("send-feedback-btn");
+  sendBtn.disabled = true;
+  feedbackFormError.textContent = "";
+
+  const { error } = await db.from("feedback").insert({
+    kind: feedbackForm.elements.kind.value,
+    message: message.value.trim(),
+    // "Version 0.14.0" in the footer → "0.14.0"
+    app_version: document.querySelector(".app-version").textContent.replace("Version", "").trim(),
+    page: (location.hash || "#home").slice(0, 200),
+    browser: navigator.userAgent.slice(0, 300),
+    screen_size: window.innerWidth + "x" + window.innerHeight,
+    installed: isInstalledApp(),
+  });
+  sendBtn.disabled = false;
+
+  if (error) {
+    feedbackFormError.textContent = "Couldn't send it: " + error.message;
+    return;
+  }
+  feedbackDialog.close();
+  assetsStatus.classList.remove("error", "working");
+  assetsStatus.textContent = "Thanks! Your feedback was sent.";
+});
+
+// Home, for Grommet admins: "2 feedback" that isn't marked done yet.
+async function checkOpenFeedback() {
+  const { data, error } = await db.rpc("admin_list_feedback");
+  if (error) return; // the notice is a nice-to-have; stay quiet
+  const open = data.filter((f) => !f.done_at).length;
+  document.getElementById("feedback-notice-text").textContent =
+    open === 1 ? "1 piece of feedback" : open + " pieces of feedback";
+  feedbackNotice.hidden = open === 0;
+}
+
+// The notice's link lands on the Feedback heading in admin.
+document.getElementById("feedback-notice-link").addEventListener("click", () => {
+  focusAfterRoute = "feedback-heading";
+});
+
+const FEEDBACK_KINDS = { bug: "Bug", idea: "Idea", other: "Other" };
+
+// Admin: every piece of feedback, open ones first, newest first.
+async function loadFeedback() {
+  const status = document.getElementById("feedback-status");
+  const list = document.getElementById("feedback-list");
+  status.textContent = "Loading feedback…";
+  const { data, error } = await db.rpc("admin_list_feedback");
+  if (error) {
+    list.replaceChildren();
+    status.textContent = "Couldn't load feedback: " + error.message;
+    return;
+  }
+  const open = data.filter((f) => !f.done_at).length;
+  status.textContent = data.length === 0 ? "No feedback yet."
+    : open + " open · " + (data.length - open) + " done";
+  list.replaceChildren(...data.map(buildFeedbackCard));
+  feedbackNotice.hidden = open === 0;
+  document.getElementById("feedback-notice-text").textContent =
+    open === 1 ? "1 piece of feedback" : open + " pieces of feedback";
+}
+
+// One piece of feedback: kind, New, the message, who and where, Mark done.
+function buildFeedbackCard(f) {
+  const li = document.createElement("li");
+  li.className = "ui-card admin-card feedback-card" + (f.done_at ? " is-done" : "");
+
+  const top = document.createElement("div");
+  top.className = "admin-card-top";
+  const kind = document.createElement("span");
+  kind.className = "ui-tag";
+  kind.textContent = FEEDBACK_KINDS[f.kind] || f.kind;
+  top.append(kind);
+  if (!f.done_at) {
+    const isNew = document.createElement("span");
+    isNew.className = "ui-tag ui-tag-pro";
+    isNew.textContent = "New";
+    top.append(isNew);
+  }
+
+  const message = document.createElement("p");
+  message.className = "feedback-message";
+  message.textContent = f.message;
+
+  // e.g. "Bee · 2026-12-21 · Hamilton household"
+  const who = makeMeta([f.display_name || f.email || "A former member", f.created_at.slice(0, 10), f.household_name]
+    .filter(Boolean).join(" · "), "ui-secondary");
+  // e.g. "Version 0.14.0 · #home · 375x812 · Installed app"
+  const where = makeMeta(["Version " + (f.app_version || "?"), f.page, f.screen_size,
+    f.installed ? "Installed app" : "In the browser"].filter(Boolean).join(" · "), "ui-small");
+
+  const browser = document.createElement("details");
+  browser.className = "ui-small feedback-browser";
+  const summary = document.createElement("summary");
+  summary.textContent = "Browser details";
+  browser.append(summary, f.browser || "Not sent");
+
+  const toggle = document.createElement("button");
+  toggle.type = "button";
+  toggle.className = "ui-button ui-button-secondary ui-button-small";
+  toggle.textContent = f.done_at ? "Mark as new" : "Mark done";
+  toggle.addEventListener("click", async () => {
+    toggle.disabled = true;
+    const { error } = await db.rpc("admin_set_feedback_done", { feedback_id: f.id, is_done: !f.done_at });
+    if (error) {
+      toggle.disabled = false;
+      document.getElementById("feedback-status").textContent = "Couldn't change it: " + error.message;
+      return;
+    }
+    await loadFeedback();
+    document.getElementById("feedback-heading").focus(); // the card was redrawn
+  });
+
+  li.append(top, message, who, where, browser, toggle);
+  return li;
 }
 
 // Scan accuracy (sql/027): one table per AI model, e.g. "Date · 96% (24 of 25)".
@@ -5808,6 +5959,8 @@ function resetHouseholdUI() {
   householdView.hidden = true;
   adminView.hidden = true;
   adminList.replaceChildren();
+  feedbackNotice.hidden = true;
+  signupNotice.hidden = true;
   assetView.hidden = true;
 }
 

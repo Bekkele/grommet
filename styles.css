@@ -3919,3 +3919,44 @@ body.scrolled .screen-header {
 .accuracy-table thead th:last-child {
   text-align: right;
 }
+
+/* ---------- Send feedback ---------- */
+/* In the footer, it looks like the Privacy link beside it */
+.footer-link-button {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--color-primary);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* Admin: feedback cards */
+.feedback-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0 0 24px;
+  padding: 0;
+  list-style: none;
+}
+
+.feedback-message {
+  margin: 0;
+  white-space: pre-wrap;          /* keep the sender's line breaks */
+  overflow-wrap: anywhere;
+}
+
+.feedback-browser summary {
+  cursor: pointer;
+}
+
+.feedback-browser {
+  overflow-wrap: anywhere;
+}
+
+/* Done: greyed out, still readable */
+.feedback-card.is-done .feedback-message {
+  color: var(--color-text-secondary);
+}

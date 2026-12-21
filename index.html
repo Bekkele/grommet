@@ -30,13 +30,13 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Grommet">
-  <link rel="stylesheet" href="styles.css?v=77">
+  <link rel="stylesheet" href="styles.css?v=78">
   <!-- Supabase library (loads window.supabase). "defer" runs scripts in order after the page loads. -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
   <!-- Google's own sign-in button (Google Identity Services) -->
   <script src="https://accounts.google.com/gsi/client" async></script>
   <script src="vehicle-models.js?v=1" defer></script>
-  <script src="app.js?v=83" defer></script>
+  <script src="app.js?v=84" defer></script>
 </head>
 <body class="ui-page">
   <a class="skip-link" href="#main">Skip to main content</a>
@@ -191,6 +191,14 @@
           </p>
           <a href="#admin" class="ui-button ui-button-secondary ui-button-small">See who joined</a>
         </div>
+        <!-- Grommet admins: feedback that isn't marked done yet -->
+        <div id="feedback-notice" class="ui-card signup-notice" hidden>
+          <p class="signup-notice-text">
+            <span id="feedback-notice-text" class="signup-notice-title"></span>
+            <span class="ui-secondary">not marked done yet</span>
+          </p>
+          <a href="#admin" id="feedback-notice-link" class="ui-button ui-button-secondary ui-button-small">Read feedback</a>
+        </div>
 
         <!-- Scan a receipt. The real file picker is hidden; this button opens it.
              Phones: under the title. Tablet and desktop: top right, above the title. -->
@@ -308,6 +316,13 @@
           <h3 id="signups-heading" class="ui-section-title section-title-gap">Recent sign-ups</h3>
           <p id="signups-status" class="ui-secondary" role="status" aria-live="polite"></p>
           <ul id="signup-list" class="ui-list signup-list"></ul>
+        </section>
+
+        <!-- Bug reports and ideas sent from the app (sql/028), new first -->
+        <section aria-labelledby="feedback-heading">
+          <h3 id="feedback-heading" class="ui-section-title section-title-gap" tabindex="-1">Feedback</h3>
+          <p id="feedback-status" class="ui-secondary" role="status" aria-live="polite"></p>
+          <ul id="feedback-list" class="feedback-list"></ul>
         </section>
 
         <!-- How often people keep what the AI read (sql/027), per model -->
@@ -459,7 +474,7 @@
         </section>
 
         <section class="ui-card settings-card" aria-labelledby="account-heading">
-          <!-- Heading with a ⋯ menu: Edit name, Sign out, Delete account
+          <!-- Heading with a ⋯ menu: Edit name, Send feedback, Sign out, Delete account
                (opened and moved through like a thing's ⋯ menu, in app.js) -->
           <div class="ui-section-header account-header">
             <h3 id="account-heading" class="ui-section-title">Your account</h3>
@@ -468,6 +483,7 @@
               <div class="menu" role="menu" aria-label="Account options" hidden>
                 <!-- Edit name shows only once the household is set up (before that, it's on the top card) -->
                 <button type="button" id="edit-my-name-btn" class="menu-item" role="menuitem" tabindex="-1" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 20h4L19 9l-4-4L4 16Z"/><path d="m13.5 6.5 4 4"/></svg><span>Edit name</span></button>
+                <button type="button" id="feedback-menu-btn" class="menu-item" role="menuitem" tabindex="-1"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 5h16v11H9l-5 4Z"/><path d="M8 9h8M8 12h5"/></svg><span>Send feedback</span></button>
                 <button type="button" id="sign-out-btn" class="menu-item" role="menuitem" tabindex="-1"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/><path d="M10 16l-4-4 4-4"/><path d="M6 12h10"/></svg><span>Sign out</span></button>
                 <!-- A gap and a line, so Delete account isn't tapped by mistake instead of Sign out -->
                 <div class="menu-separator" role="separator"></div>
@@ -1008,6 +1024,33 @@
         </form>
       </dialog>
 
+      <!-- Send feedback: a bug, an idea or anything else. The app adds the
+           version, page, browser and screen size itself (sql/028). -->
+      <dialog id="feedback-dialog" aria-labelledby="feedback-dialog-heading">
+        <form id="feedback-form" novalidate>
+          <h3 id="feedback-dialog-heading" tabindex="-1" autofocus>Send feedback</h3>
+          <fieldset class="ui-field">
+            <legend>What&rsquo;s it about?</legend>
+            <label class="radio"><input type="radio" name="kind" value="bug" checked> Something&rsquo;s broken</label>
+            <label class="radio"><input type="radio" name="kind" value="idea"> An idea</label>
+            <label class="radio"><input type="radio" name="kind" value="other"> Something else</label>
+          </fieldset>
+          <div class="ui-field">
+            <label for="feedback-message">What happened?</label>
+            <textarea id="feedback-message" name="message" rows="5" maxlength="2000" required
+                      aria-describedby="feedback-hint"></textarea>
+            <p id="feedback-hint" class="ui-hint">For a bug: what you tapped, what you expected and what happened instead. We add the app version, this page, your browser and screen size for you. Nothing else is sent.</p>
+          </div>
+
+          <p id="feedback-form-error" class="message error" role="alert"></p>
+
+          <div class="actions">
+            <button type="submit" id="send-feedback-btn" class="ui-button ui-button-primary">Send</button>
+            <button type="button" id="cancel-feedback-btn" class="ui-button ui-button-secondary">Cancel</button>
+          </div>
+        </form>
+      </dialog>
+
       <dialog id="my-name-dialog" aria-labelledby="my-name-dialog-heading">
         <form id="my-name-form" novalidate>
           <h3 id="my-name-dialog-heading">Your name</h3>
@@ -1111,8 +1154,10 @@
 
   <footer class="site-footer">
     <p>Grommet · <span id="year"></span> · <a href="privacy.html">Privacy</a>
+      <!-- Signed in only: opens the feedback pop-up -->
+      <span class="footer-feedback" hidden>· <button type="button" id="feedback-footer-btn" class="footer-link-button">Send feedback</button></span>
       <!-- The app's version. Raise it with every update (see CLAUDE.md, "Versions"). -->
-      <span class="app-version">Version 0.13.0</span>
+      <span class="app-version">Version 0.14.0</span>
     </p>
   </footer>
 </body>
