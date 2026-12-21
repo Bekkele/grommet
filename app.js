@@ -4435,7 +4435,12 @@ function renderReminders() {
 // already loaded: by month, by thing, biggest costs, cost per km and
 // by year. Records left out of totals and records with no cost don't count.
 const insightsYearSelect = document.getElementById("insights-year");
-let insightsYear = null;   // the year picked, e.g. "2026"
+let insightsYear = null;   // the year picked, e.g. "2026", or "all" for All years
+
+// Words for the chosen period: "in 2026" or "in all years".
+function insightsPeriod() {
+  return insightsYear === "all" ? "all years" : insightsYear;
+}
 
 insightsYearSelect.addEventListener("change", () => {
   insightsYear = insightsYearSelect.value;
@@ -4474,11 +4479,17 @@ function renderInsights() {
   // Years with spending, newest first, always including this year.
   const thisYear = todayISO().slice(0, 4);
   const years = [...new Set([thisYear, ...records.map((r) => r.done_on.slice(0, 4))])].sort().reverse();
-  if (!years.includes(insightsYear)) insightsYear = thisYear;
-  insightsYearSelect.replaceChildren(...years.map((year) => new Option(year, year, false, year === insightsYear)));
+  if (insightsYear !== "all" && !years.includes(insightsYear)) insightsYear = thisYear;
+  insightsYearSelect.replaceChildren(
+    new Option("All years", "all", false, insightsYear === "all"),
+    ...years.map((year) => new Option(year, year, false, year === insightsYear)));
 
-  const yearRecords = records.filter((r) => r.done_on.startsWith(insightsYear));
-  document.getElementById("insights-months").replaceChildren(...buildMonthChart(yearRecords));
+  // All years: everything, with a bar per year on top instead of per month
+  // (so the "By year" list at the bottom would only repeat it).
+  const allYears = insightsYear === "all";
+  const yearRecords = allYears ? records : records.filter((r) => r.done_on.startsWith(insightsYear));
+  document.getElementById("insights-months-heading").textContent = allYears ? "By year" : "By month";
+  document.getElementById("insights-months").replaceChildren(...buildSpendingChart(yearRecords, allYears ? years.slice().reverse() : null));
   document.getElementById("insights-things").replaceChildren(buildSpendingByThing(yearRecords));
   document.getElementById("insights-kinds").replaceChildren(buildSpendingByKind(yearRecords));
   document.getElementById("insights-biggest").replaceChildren(buildBiggestCosts(yearRecords));
@@ -4487,32 +4498,40 @@ function renderInsights() {
   document.getElementById("insights-km-section").hidden = vehicles.length === 0;
   document.getElementById("insights-km").replaceChildren(buildCostPerKm(vehicles));
 
+  document.getElementById("insights-years-section").hidden = allYears;
   document.getElementById("insights-years").replaceChildren(buildSpendingByYear(records));
 }
 
-// A bar for each month of the chosen year, with the year's total above.
-// Screen readers get each month as text ("March: $1,240"); a mouse or a
+// A bar chart with the total above it: a bar for each month of the chosen
+// year, or (years given, oldest first) a bar for each year.
+// Screen readers get each bar as text ("March: $1,240"); a mouse or a
 // tap shows the same as a small label over the bar.
-function buildMonthChart(yearRecords) {
-  const totals = Array(12).fill(0);
-  for (const r of yearRecords) totals[Number(r.done_on.slice(5, 7)) - 1] += Number(r.cost);
-  const total = totals.reduce((a, b) => a + b, 0);
-  const max = Math.max(...totals);
+function buildSpendingChart(periodRecords, years) {
+  const bars = years
+    ? years.map((year) => ({ short: year, long: year, amount: 0 }))
+    : MONTH_NAMES.map((name) => ({ short: name.slice(0, 3), long: name, amount: 0 }));
+  for (const r of periodRecords) {
+    const i = years ? years.indexOf(r.done_on.slice(0, 4)) : Number(r.done_on.slice(5, 7)) - 1;
+    bars[i].amount += Number(r.cost);
+  }
+  const total = bars.reduce((sum, bar) => sum + bar.amount, 0);
+  const max = Math.max(...bars.map((bar) => bar.amount));
 
   const summary = document.createElement("p");
   summary.className = "insights-total";
-  summary.textContent = wholeDollarFormat.format(total) + " spent in " + insightsYear;
-  if (total === 0) return [summary, makeEmptyCard("Nothing spent in " + insightsYear + " yet.")];
+  summary.textContent = wholeDollarFormat.format(total) + " spent in " + insightsPeriod();
+  if (total === 0) return [summary, makeEmptyCard("Nothing spent in " + insightsPeriod() + " yet.")];
 
   const card = document.createElement("div");
   card.className = "ui-card month-chart-card";
   const chart = document.createElement("ol");
   chart.className = "month-chart";
-  chart.setAttribute("aria-label", "Spending each month in " + insightsYear);
-  totals.forEach((amount, i) => {
+  chart.style.gridTemplateColumns = "repeat(" + bars.length + ", minmax(0, 1fr))";
+  chart.setAttribute("aria-label", years ? "Spending each year" : "Spending each month in " + insightsYear);
+  bars.forEach(({ short, long, amount }) => {
     const li = document.createElement("li");
     li.className = "month-bar";
-    li.dataset.tip = MONTH_NAMES[i].slice(0, 3) + " · " + wholeDollarFormat.format(amount);
+    li.dataset.tip = short + " · " + wholeDollarFormat.format(amount);
 
     const track = document.createElement("span");
     track.className = "month-bar-track";
@@ -4533,11 +4552,11 @@ function buildMonthChart(yearRecords) {
     const label = document.createElement("span");
     label.className = "month-bar-label";
     label.setAttribute("aria-hidden", "true");
-    label.textContent = MONTH_NAMES[i].slice(0, 3);
+    label.textContent = short;
 
     const text = document.createElement("span");
     text.className = "visually-hidden";
-    text.textContent = MONTH_NAMES[i] + ": " + wholeDollarFormat.format(amount);
+    text.textContent = long + ": " + wholeDollarFormat.format(amount);
 
     li.append(track, label, text);
     chart.append(li);
@@ -4606,7 +4625,7 @@ function buildSpendingByThing(yearRecords) {
     if (!byAsset.has(r.asset_id)) byAsset.set(r.asset_id, []);
     byAsset.get(r.asset_id).push(r);
   }
-  if (byAsset.size === 0) return makeEmptyCard("Nothing spent in " + insightsYear + " yet.");
+  if (byAsset.size === 0) return makeEmptyCard("Nothing spent in " + insightsPeriod() + " yet.");
   const yearTotal = sumCosts(yearRecords);
   const rows = [...byAsset].map(([assetId, records]) => ({ asset: assetsById.get(assetId), records, total: sumCosts(records) }))
     .sort((a, b) => b.total - a.total)
@@ -4614,7 +4633,7 @@ function buildSpendingByThing(yearRecords) {
       tile: makeTile(asset),
       title: assetTitle(asset),
       subtitle: plural(records.length, recordWord(asset)) + " · " +
-        Math.round(yearTotal > 0 ? total / yearTotal * 100 : 0) + "% of " + insightsYear,
+        Math.round(yearTotal > 0 ? total / yearTotal * 100 : 0) + "% of " + (insightsYear === "all" ? "the total" : insightsYear),
       amount: wholeDollarFormat.format(total),
       href: "#asset/" + asset.id,
       share: yearTotal > 0 ? total / yearTotal : 0,
@@ -4625,7 +4644,7 @@ function buildSpendingByThing(yearRecords) {
 // The chosen year's spending grouped by kind (dental, oil changes…),
 // using the same words that pick each record's sticker. Biggest first.
 function buildSpendingByKind(yearRecords) {
-  if (yearRecords.length === 0) return makeEmptyCard("Nothing spent in " + insightsYear + " yet.");
+  if (yearRecords.length === 0) return makeEmptyCard("Nothing spent in " + insightsPeriod() + " yet.");
   const byKind = new Map();
   for (const r of yearRecords) {
     const kind = serviceStickerFor(r) || "other";
@@ -4664,7 +4683,7 @@ function buildSpendingByKind(yearRecords) {
 
 // The 5 most expensive records in the chosen year.
 function buildBiggestCosts(yearRecords) {
-  if (yearRecords.length === 0) return makeEmptyCard("Nothing spent in " + insightsYear + " yet.");
+  if (yearRecords.length === 0) return makeEmptyCard("Nothing spent in " + insightsPeriod() + " yet.");
   const top = [...yearRecords].sort((a, b) => Number(b.cost) - Number(a.cost)).slice(0, 5);
   return makeAmountList(top.map((record) => {
     const asset = assetsById.get(record.asset_id);
