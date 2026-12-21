@@ -4211,6 +4211,18 @@ const SERVICE_WORDS = [
   ["wrench", /\b(service|repair|maintenance|install|replace|fix|tune|spark plug|fluid|coolant|undercoat|tint|parts?\b)/],
 ];
 
+// What each sticker's group is called on Insights' "By kind".
+// Records that match no words are "Other".
+const KIND_NAMES = {
+  tooth: "Dental", vaccine: "Vaccines", eyes: "Eyes and glasses",
+  filament: "Filament", printer: "3D printer parts", pills: "Prescriptions and medicine",
+  checkup: "Appointments and checkups", grooming: "Grooming", food: "Pet food",
+  oil: "Oil changes", brakes: "Brakes", tires: "Tires and wheels", battery: "Batteries",
+  wash: "Washing and cleaning", purchase: "Purchases", subscription: "Subscriptions",
+  inspection: "Inspections", plumbing: "Plumbing", heating: "Heating and cooling",
+  electrical: "Electrical", garden: "Yard and garden", wrench: "Repairs and service",
+};
+
 // Lower case, accents taken off ("Détail" → "detail").
 function plainWords(text) {
   return (text || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
@@ -4468,6 +4480,7 @@ function renderInsights() {
   const yearRecords = records.filter((r) => r.done_on.startsWith(insightsYear));
   document.getElementById("insights-months").replaceChildren(...buildMonthChart(yearRecords));
   document.getElementById("insights-things").replaceChildren(buildSpendingByThing(yearRecords));
+  document.getElementById("insights-kinds").replaceChildren(buildSpendingByKind(yearRecords));
   document.getElementById("insights-biggest").replaceChildren(buildBiggestCosts(yearRecords));
 
   const vehicles = allAssets.filter((asset) => asset.type === "vehicle");
@@ -4606,6 +4619,46 @@ function buildSpendingByThing(yearRecords) {
       href: "#asset/" + asset.id,
       share: yearTotal > 0 ? total / yearTotal : 0,
     }));
+  return makeAmountList(rows);
+}
+
+// The chosen year's spending grouped by kind (dental, oil changes…),
+// using the same words that pick each record's sticker. Biggest first.
+function buildSpendingByKind(yearRecords) {
+  if (yearRecords.length === 0) return makeEmptyCard("Nothing spent in " + insightsYear + " yet.");
+  const byKind = new Map();
+  for (const r of yearRecords) {
+    const kind = serviceStickerFor(r) || "other";
+    if (!byKind.has(kind)) byKind.set(kind, []);
+    byKind.get(kind).push(r);
+  }
+  const yearTotal = sumCosts(yearRecords);
+  const rows = [...byKind].map(([kind, records]) => ({ kind, records, total: sumCosts(records) }))
+    // Biggest first, but "Other" always last.
+    .sort((a, b) => (a.kind === "other") - (b.kind === "other") || b.total - a.total)
+    .map(({ kind, records, total }) => {
+      // The tile takes the colour of the thing that spent most on this kind.
+      const perAsset = new Map();
+      for (const r of records) perAsset.set(r.asset_id, (perAsset.get(r.asset_id) || 0) + Number(r.cost));
+      const names = [...perAsset].sort((a, b) => b[1] - a[1]).map(([id]) => assetTitle(assetsById.get(id)));
+      const topAsset = assetsById.get([...perAsset].sort((a, b) => b[1] - a[1])[0][0]);
+      let tile;
+      if (kind === "other") {
+        tile = makeTile(topAsset);
+      } else {
+        tile = document.createElement("span");
+        tile.className = "ui-tile ui-tile-" + topAsset.type;
+        tile.append(makeSticker(SERVICE_STICKERS[kind], 32));
+      }
+      return buildAmountRow({
+        tile,
+        title: KIND_NAMES[kind] || "Other",
+        subtitle: plural(records.length, "record") + " · " +
+          (names.length <= 2 ? names.join(" and ") : plural(names.length, "thing")),
+        amount: wholeDollarFormat.format(total),
+        share: yearTotal > 0 ? total / yearTotal : 0,
+      });
+    });
   return makeAmountList(rows);
 }
 
