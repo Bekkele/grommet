@@ -646,6 +646,10 @@ function planTag(plan) {
   return note ? [tag, " " + note] : [tag];
 }
 
+// My household's plan, from my_plan. null until it loads (or if it fails).
+// Insights (Pro only) and Home's Spent card look at it.
+let currentPlan = null;
+
 // The hint under Scan a receipt, as written in index.html.
 const RECEIPT_HINT = document.getElementById("receipt-hint").textContent;
 
@@ -654,6 +658,7 @@ const RECEIPT_HINT = document.getElementById("receipt-hint").textContent;
 async function refreshPlan() {
   const { data } = await db.rpc("my_plan");
   const plan = data && data[0];
+  currentPlan = plan || null;
   const line = document.getElementById("household-plan");
   if (line) line.replaceChildren(...(plan ? planTag(plan) : []));
   showProIfNew(plan);
@@ -1531,6 +1536,7 @@ function buildRecordRow(record, showAsset) {
   const li = document.createElement("li");
   const details = document.createElement("details");
   details.className = "record-row";
+  details.dataset.recordId = record.id;   // so a link can open this record
 
   const summary = document.createElement("summary");
   summary.className = "ui-row";
@@ -2073,23 +2079,25 @@ const homeView = document.getElementById("home-view");
 const thingsView = document.getElementById("things-view");
 const historyView = document.getElementById("history-view");
 const remindersView = document.getElementById("reminders-view");
+const insightsView = document.getElementById("insights-view");
 const householdView = document.getElementById("household-view");
 const adminView = document.getElementById("admin-view");
 const assetView = document.getElementById("asset-view");
 
 // Each screen: its view, the heading that gets focus when you open it,
-// and its browser-tab title. The first four are the tabs.
+// and its browser-tab title. The first five are the tabs.
 const TABS = {
   home: { view: homeView, heading: "home-heading", title: "Grommet" },
   things: { view: thingsView, heading: "assets-heading", title: "Things · Grommet" },
   history: { view: historyView, heading: "household-timeline-heading", title: "History · Grommet" },
   reminders: { view: remindersView, heading: "reminders-heading", title: "Reminders · Grommet" },
+  insights: { view: insightsView, heading: "insights-heading", title: "Insights · Grommet" },
   household: { view: householdView, heading: "household-heading", title: "Household · Grommet" },
   admin: { view: adminView, heading: "admin-heading", title: "Admin · Grommet" },
 };
 
 // Names for "Back to …" on Household's back button
-const BACK_NAMES = { home: "Home", things: "Things", history: "History", reminders: "Reminders" };
+const BACK_NAMES = { home: "Home", things: "Things", history: "History", reminders: "Reminders", insights: "Insights" };
 
 // Which tab the address asks for. Anything unknown means Home.
 function routeTab() {
@@ -2128,6 +2136,8 @@ function renderTabs() {
   renderThings();
 
   renderHistory();
+
+  renderInsights();
 }
 
 // ---------- Search (History and Things) ----------
@@ -2227,6 +2237,12 @@ function renderThings(openAssetId = null) {
 // Draw one asset's page.
 function renderAssetPage(asset) {
   if (showAllRecordsFor !== asset.id) showAllRecordsFor = null; // a different thing starts short again
+  // Opening a record that's past the first few: show them all, so it's there.
+  const wanted = recordsById.get(openRecordAfterRoute);
+  if (wanted && wanted.asset_id === asset.id &&
+      (recordsFor(asset.id) || []).indexOf(wanted) >= RECORDS_SHOWN_AT_FIRST) {
+    showAllRecordsFor = asset.id;
+  }
   // e.g. "Vehicle · 84,500 km" or "Home system or appliance · Basement"
   assetPageType.textContent = [TYPE_LABELS[asset.type], ...assetDetails(asset)].join(" · ");
   assetPageTitle.textContent = assetTitle(asset);
@@ -2278,6 +2294,9 @@ function buildAssetTimeline(asset, records) {
 
 // Set by a link that should land on part of the next page (see hashchange).
 let focusAfterRoute = null;
+// Set by a link to one record (e.g. Insights' Biggest costs): its thing's
+// page opens with that record opened, scrolled to and focused.
+let openRecordAfterRoute = null;
 
 // Show the view the address asks for.
 // moveFocus: true when the person just navigated, so keyboard and
@@ -2346,6 +2365,16 @@ window.addEventListener("hashchange", () => {
   const target = focusAfterRoute && document.getElementById(focusAfterRoute);
   focusAfterRoute = null;
   if (target) target.focus();
+
+  // A link to one record: open it, bring it into view and focus it.
+  const recordRow = openRecordAfterRoute &&
+    assetTimeline.querySelector('[data-record-id="' + openRecordAfterRoute + '"]');
+  openRecordAfterRoute = null;
+  if (recordRow) {
+    recordRow.open = true;
+    recordRow.querySelector("summary").focus({ preventScroll: true });
+    recordRow.scrollIntoView({ block: "center" });
+  }
 });
 
 // Move focus to a button in whichever view is showing.
@@ -4328,7 +4357,8 @@ function renderHome() {
   const soonCount = remindersFailed ? "—" : numberFormat.format(due.length - late.length);
   const lateCount = remindersFailed ? "—" : numberFormat.format(late.length);
   homeStats.replaceChildren(...buildStatItems([
-    { value: spentThisYear, label: "Spent", note: "In " + year, href: "#history" },
+    { value: spentThisYear, label: "Spent", note: "In " + year,
+      href: currentPlan && currentPlan.is_pro ? "#insights" : "#history" },
     { value: soonCount, label: "Due soon", note: "Next 30 days",
       href: "#reminders", focusId: "reminders-due-soon" },
     { value: lateCount, label: "Overdue", note: "Past due",
@@ -4386,6 +4416,252 @@ function renderReminders() {
     sections.push(section);
   }
   allRemindersEl.replaceChildren(...sections);
+}
+
+// ---------- Insights (Pro only) ----------
+// Where the money went, worked out in the browser from the records
+// already loaded: by month, by thing, biggest costs, cost per km and
+// by year. Records left out of totals and records with no cost don't count.
+const insightsYearSelect = document.getElementById("insights-year");
+let insightsYear = null;   // the year picked, e.g. "2026"
+
+insightsYearSelect.addEventListener("change", () => {
+  insightsYear = insightsYearSelect.value;
+  renderInsights();
+});
+
+const MONTH_NAMES = ["January", "February", "March", "April", "May", "June",
+  "July", "August", "September", "October", "November", "December"];
+
+// Records that count toward spending, on things we know about.
+function spendingRecords() {
+  return allRecords.filter((r) => assetsById.has(r.asset_id) && r.cost !== null && countsInTotals(r));
+}
+
+function sumCosts(records) {
+  return records.reduce((sum, r) => sum + Number(r.cost), 0);
+}
+
+function renderInsights() {
+  const isPro = Boolean(currentPlan && currentPlan.is_pro);
+  document.getElementById("insights-pro").hidden = isPro;
+  const content = document.getElementById("insights-content");
+  content.hidden = !isPro;
+  if (!isPro) {
+    document.getElementById("insights-error").hidden = true;
+    return;
+  }
+
+  // Records didn't load: say so once, instead of a page of $0.
+  document.getElementById("insights-error").hidden = !recordsFailed;
+  content.hidden = recordsFailed;
+  if (recordsFailed) return;
+
+  const records = spendingRecords();
+
+  // Years with spending, newest first, always including this year.
+  const thisYear = todayISO().slice(0, 4);
+  const years = [...new Set([thisYear, ...records.map((r) => r.done_on.slice(0, 4))])].sort().reverse();
+  if (!years.includes(insightsYear)) insightsYear = thisYear;
+  insightsYearSelect.replaceChildren(...years.map((year) => new Option(year, year, false, year === insightsYear)));
+
+  const yearRecords = records.filter((r) => r.done_on.startsWith(insightsYear));
+  document.getElementById("insights-months").replaceChildren(...buildMonthChart(yearRecords));
+  document.getElementById("insights-things").replaceChildren(buildSpendingByThing(yearRecords));
+  document.getElementById("insights-biggest").replaceChildren(buildBiggestCosts(yearRecords));
+
+  const vehicles = allAssets.filter((asset) => asset.type === "vehicle");
+  document.getElementById("insights-km-section").hidden = vehicles.length === 0;
+  document.getElementById("insights-km").replaceChildren(buildCostPerKm(vehicles));
+
+  document.getElementById("insights-years").replaceChildren(buildSpendingByYear(records));
+}
+
+// A bar for each month of the chosen year, with the year's total above.
+// Screen readers get each month as text ("March: $1,240"); a mouse or a
+// tap shows the same as a small label over the bar.
+function buildMonthChart(yearRecords) {
+  const totals = Array(12).fill(0);
+  for (const r of yearRecords) totals[Number(r.done_on.slice(5, 7)) - 1] += Number(r.cost);
+  const total = totals.reduce((a, b) => a + b, 0);
+  const max = Math.max(...totals);
+
+  const summary = document.createElement("p");
+  summary.className = "insights-total";
+  summary.textContent = wholeDollarFormat.format(total) + " spent in " + insightsYear;
+  if (total === 0) return [summary, makeEmptyCard("Nothing spent in " + insightsYear + " yet.")];
+
+  const card = document.createElement("div");
+  card.className = "ui-card month-chart-card";
+  const chart = document.createElement("ol");
+  chart.className = "month-chart";
+  chart.setAttribute("aria-label", "Spending each month in " + insightsYear);
+  totals.forEach((amount, i) => {
+    const li = document.createElement("li");
+    li.className = "month-bar";
+    li.dataset.tip = MONTH_NAMES[i].slice(0, 3) + " · " + wholeDollarFormat.format(amount);
+
+    const track = document.createElement("span");
+    track.className = "month-bar-track";
+    track.setAttribute("aria-hidden", "true");
+    // The biggest month gets its amount written above it.
+    if (amount === max) {
+      const peak = document.createElement("span");
+      peak.className = "month-bar-peak";
+      peak.textContent = wholeDollarFormat.format(amount);
+      track.append(peak);
+    }
+    const fill = document.createElement("span");
+    fill.className = "month-bar-fill";
+    // Tiny amounts still show as a sliver, so they don't look like $0.
+    fill.style.height = amount > 0 ? Math.max(amount / max * 100, 3) + "%" : "0";
+    track.append(fill);
+
+    const label = document.createElement("span");
+    label.className = "month-bar-label";
+    label.setAttribute("aria-hidden", "true");
+    label.textContent = MONTH_NAMES[i].slice(0, 3);
+
+    const text = document.createElement("span");
+    text.className = "visually-hidden";
+    text.textContent = MONTH_NAMES[i] + ": " + wholeDollarFormat.format(amount);
+
+    li.append(track, label, text);
+    chart.append(li);
+  });
+  // A tap on a phone shows that month's label (there's no hover there).
+  chart.addEventListener("click", (event) => {
+    const bar = event.target.closest(".month-bar");
+    for (const li of chart.children) li.classList.toggle("is-shown", li === bar && !bar.classList.contains("is-shown"));
+  });
+  card.append(chart);
+  return [summary, card];
+}
+
+// One row with a tile, name, small grey line and an amount on the right.
+// href: where the row goes (a thing's page), or none for a plain row.
+// share: 0–1 draws a thin bar under the name (its share of the year).
+// recordId: open that record on the thing's page.
+function buildAmountRow({ tile, title, subtitle, amount, href, share, recordId }) {
+  const li = document.createElement("li");
+  const row = document.createElement(href ? "a" : "div");
+  row.className = "ui-row";
+  if (href) row.href = href;
+  if (recordId) row.addEventListener("click", () => { openRecordAfterRoute = recordId; });
+
+  const text = document.createElement("span");
+  text.className = "ui-row-text";
+  const name = document.createElement("span");
+  name.className = "ui-row-title";
+  name.textContent = title;
+  text.append(name);
+  if (share !== undefined) {
+    const bar = document.createElement("span");
+    bar.className = "share-bar";
+    bar.setAttribute("aria-hidden", "true");
+    const fill = document.createElement("span");
+    fill.style.width = Math.max(share * 100, 1) + "%";
+    bar.append(fill);
+    text.append(bar);
+  }
+  const sub = document.createElement("span");
+  sub.className = "ui-row-subtitle";
+  sub.textContent = subtitle;
+  text.append(sub);
+
+  const value = document.createElement("span");
+  value.className = "insights-amount";
+  value.textContent = amount;
+
+  if (tile) row.append(tile);
+  row.append(text, value);
+  li.append(row);
+  return li;
+}
+
+function makeAmountList(rows) {
+  const list = document.createElement("ul");
+  list.className = "ui-list";
+  list.append(...rows);
+  return list;
+}
+
+// Each thing's spending in the chosen year, biggest first.
+function buildSpendingByThing(yearRecords) {
+  const byAsset = new Map();
+  for (const r of yearRecords) {
+    if (!byAsset.has(r.asset_id)) byAsset.set(r.asset_id, []);
+    byAsset.get(r.asset_id).push(r);
+  }
+  if (byAsset.size === 0) return makeEmptyCard("Nothing spent in " + insightsYear + " yet.");
+  const yearTotal = sumCosts(yearRecords);
+  const rows = [...byAsset].map(([assetId, records]) => ({ asset: assetsById.get(assetId), records, total: sumCosts(records) }))
+    .sort((a, b) => b.total - a.total)
+    .map(({ asset, records, total }) => buildAmountRow({
+      tile: makeTile(asset),
+      title: assetTitle(asset),
+      subtitle: plural(records.length, recordWord(asset)) + " · " +
+        Math.round(yearTotal > 0 ? total / yearTotal * 100 : 0) + "% of " + insightsYear,
+      amount: wholeDollarFormat.format(total),
+      href: "#asset/" + asset.id,
+      share: yearTotal > 0 ? total / yearTotal : 0,
+    }));
+  return makeAmountList(rows);
+}
+
+// The 5 most expensive records in the chosen year.
+function buildBiggestCosts(yearRecords) {
+  if (yearRecords.length === 0) return makeEmptyCard("Nothing spent in " + insightsYear + " yet.");
+  const top = [...yearRecords].sort((a, b) => Number(b.cost) - Number(a.cost)).slice(0, 5);
+  return makeAmountList(top.map((record) => {
+    const asset = assetsById.get(record.asset_id);
+    return buildAmountRow({
+      tile: makeRecordTile(record, asset),
+      title: record.description,
+      subtitle: record.done_on + " · " + assetTitle(asset),
+      amount: moneyFormat.format(record.cost),
+      href: "#asset/" + asset.id,
+      recordId: record.id,
+    });
+  }));
+}
+
+// Each vehicle, all time: what it cost ÷ the km driven since its first
+// record with a cost. Older records without costs (e.g. a CARFAX history)
+// don't count, or their km would make the cost per km look far too low.
+function buildCostPerKm(vehicles) {
+  const kmFormat = new Intl.NumberFormat("en-CA", { style: "currency", currency: "CAD", minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return makeAmountList(vehicles.map((asset) => {
+    const records = recordsFor(asset.id) || [];
+    const costed = records.filter((r) => r.cost !== null && countsInTotals(r));
+    // The first date with a cost (dates are YYYY-MM-DD, so they sort as text).
+    const start = costed.map((r) => r.done_on).sort()[0];
+    const readings = records.filter((r) => start && r.done_on >= start).map((r) => r.mileage_km)
+      .concat(asset.mileage_km).filter((km) => km !== null);
+    const kmDriven = readings.length > 1 ? Math.max(...readings) - Math.min(...readings) : 0;
+    const spent = sumCosts(costed);
+    const row = { tile: makeTile(asset), title: assetTitle(asset), href: "#asset/" + asset.id };
+    if (kmDriven === 0) {
+      return buildAmountRow({ ...row, subtitle: "Needs two records with km, from the first one with a cost", amount: "—" });
+    }
+    return buildAmountRow({ ...row,
+      subtitle: wholeDollarFormat.format(spent) + " over " + numberFormat.format(kmDriven) + " km",
+      amount: kmFormat.format(spent / kmDriven) + "/km",
+    });
+  }));
+}
+
+// Every year's total, newest first.
+function buildSpendingByYear(records) {
+  const byYear = new Map();
+  for (const r of records) {
+    const year = r.done_on.slice(0, 4);
+    if (!byYear.has(year)) byYear.set(year, []);
+    byYear.get(year).push(r);
+  }
+  if (byYear.size === 0) return makeEmptyCard("No spending yet. Records with a cost show up here.");
+  return makeAmountList([...byYear].sort((a, b) => b[0].localeCompare(a[0])).map(([year, list]) =>
+    buildAmountRow({ title: year, subtitle: plural(list.length, "record"), amount: wholeDollarFormat.format(sumCosts(list)) })));
 }
 
 // All of one asset's reminders, on its page.
@@ -5314,6 +5590,7 @@ function resetHouseholdUI() {
   thingsView.hidden = true;
   historyView.hidden = true;
   remindersView.hidden = true;
+  insightsView.hidden = true;
   householdView.hidden = true;
   adminView.hidden = true;
   adminList.replaceChildren();

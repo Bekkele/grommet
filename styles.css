@@ -3702,3 +3702,163 @@ body.scrolled .screen-header {
   background: var(--color-bg);
   color: var(--color-accent);
 }
+
+/* ---------- Insights (Pro only) ---------- */
+.insights-screen,
+.insights-content {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+/* Free households: Grommy, a Pro tag and a few words */
+.insights-pro {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 20px;
+}
+
+.insights-pro p {
+  margin: 0;
+}
+
+/* "Year" with its box beside it */
+.insights-year-field {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.insights-year-field label {
+  font-weight: 700;
+}
+
+.ui-page .insights-year-field select {
+  width: auto;
+  min-width: 7rem;
+}
+
+/* "$3,210 spent in 2026" above the chart */
+.insights-total {
+  margin: 0 0 8px;
+  font-size: 22px;
+  font-weight: 800;
+}
+
+/* ----- By month: 12 bars ----- */
+.month-chart-card {
+  padding: 16px 12px 10px;
+}
+
+.month-chart {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.month-bar {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+}
+
+/* The bar's space. The top 20px holds the biggest month's amount. */
+.month-bar-track {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  height: 150px;
+  padding-top: 20px;
+  border-bottom: 1px solid var(--color-separator);   /* the baseline */
+}
+
+.month-bar-fill {
+  width: 100%;
+  max-width: 22px;
+  border-radius: 4px 4px 0 0;
+  background: var(--color-accent);
+}
+
+.month-bar-peak {
+  margin-bottom: 4px;
+  font-size: var(--text-small);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.month-bar-label {
+  font-size: var(--text-tab);
+  font-weight: 600;
+  text-align: center;
+  color: var(--color-text-secondary);
+}
+
+/* Hover (or a tap on a phone): "Mar · $1,240" over the bar */
+.month-bar:hover::before,
+.month-bar.is-shown::before {
+  content: attr(data-tip);
+  position: absolute;
+  bottom: calc(100% - 8px);
+  left: 50%;
+  z-index: 1;
+  transform: translateX(-50%);
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: #1B1B1F;
+  color: #FFFFFF;
+  font-size: var(--text-small);
+  font-weight: 700;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* The first and last months' labels stay inside the card */
+.month-bar:first-child:hover::before,
+.month-bar:first-child.is-shown::before {
+  left: 0;
+  transform: none;
+}
+
+.month-bar:last-child:hover::before,
+.month-bar:last-child.is-shown::before {
+  left: auto;
+  right: 0;
+  transform: none;
+}
+
+.month-bar:hover .month-bar-fill,
+.month-bar.is-shown .month-bar-fill {
+  background: var(--color-accent-pressed);
+}
+
+/* ----- Rows with an amount on the right ----- */
+.insights-amount {
+  flex-shrink: 0;
+  font-size: var(--text-list-title);
+  font-weight: 700;
+}
+
+/* A thing's share of the year, as a thin bar under its name */
+.share-bar {
+  display: block;
+  height: 6px;
+  margin: 3px 0 2px;
+  border-radius: var(--radius-pill);
+  background: var(--color-separator);
+  overflow: hidden;
+}
+
+.share-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: var(--color-accent);
+}

@@ -30,13 +30,13 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Grommet">
-  <link rel="stylesheet" href="styles.css?v=74">
+  <link rel="stylesheet" href="styles.css?v=75">
   <!-- Supabase library (loads window.supabase). "defer" runs scripts in order after the page loads. -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
   <!-- Google's own sign-in button (Google Identity Services) -->
   <script src="https://accounts.google.com/gsi/client" async></script>
   <script src="vehicle-models.js?v=1" defer></script>
-  <script src="app.js?v=77" defer></script>
+  <script src="app.js?v=80" defer></script>
 </head>
 <body class="ui-page">
   <a class="skip-link" href="#main">Skip to main content</a>
@@ -70,6 +70,10 @@
     <a class="ui-tab" href="#reminders" data-tab="reminders">
       <span class="ui-tab-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="tab-fill" d="M6 16V11a6 6 0 1 1 12 0v5l2 2H4l2-2Z"/><path d="M10 21h4"/></svg></span>
       Reminders
+    </a>
+    <a class="ui-tab" href="#insights" data-tab="insights">
+      <span class="ui-tab-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><g class="tab-fill"><rect x="4" y="12" width="4" height="8" rx="1"/><rect x="10" y="5" width="4" height="15" rx="1"/><rect x="16" y="9" width="4" height="11" rx="1"/></g></svg></span>
+      Insights
     </a>
     </nav>
 
@@ -319,6 +323,51 @@
         </div>
         <div id="all-reminders"></div>
         <button type="button" id="starter-tasks-btn" class="ui-button ui-button-secondary ui-button-block">Add seasonal starter tasks</button>
+      </div>
+
+      <!-- ===== Insights (#insights): where the money went. Pro only. ===== -->
+      <div id="insights-view" class="insights-screen" hidden>
+        <div class="screen-header">
+          <h2 id="insights-heading" class="ui-page-title" tabindex="-1" aria-describedby="insights-description">Insights</h2>
+          <p id="insights-description" class="page-description">Where your money went: by month, by thing, per km for vehicles, and your biggest costs. Records left out of totals aren&rsquo;t counted.</p>
+        </div>
+
+        <!-- Free households see this instead of the charts -->
+        <div id="insights-pro" class="ui-card insights-pro" hidden>
+          <img src="grommy.svg" alt="" width="72" height="72">
+          <span class="ui-tag ui-tag-pro">Pro</span>
+          <h3 class="ui-section-title">Insights are part of Grommet Pro</h3>
+          <p class="ui-secondary">See where your money goes: spending by month and by thing, cost per km for your vehicles, and your biggest costs. Pro isn&rsquo;t for sale yet.</p>
+        </div>
+
+        <p id="insights-error" class="record-meta" hidden>Records couldn&rsquo;t load. Try refreshing the page.</p>
+        <div id="insights-content" class="insights-content" hidden>
+          <div class="insights-year-field">
+            <label for="insights-year">Year</label>
+            <select id="insights-year"></select>
+          </div>
+          <section aria-labelledby="insights-months-heading">
+            <h3 id="insights-months-heading" class="ui-section-title section-title-gap">By month</h3>
+            <div id="insights-months"></div>
+          </section>
+          <section aria-labelledby="insights-things-heading">
+            <h3 id="insights-things-heading" class="ui-section-title section-title-gap">By thing</h3>
+            <div id="insights-things"></div>
+          </section>
+          <section aria-labelledby="insights-biggest-heading">
+            <h3 id="insights-biggest-heading" class="ui-section-title section-title-gap">Biggest costs</h3>
+            <div id="insights-biggest"></div>
+          </section>
+          <section id="insights-km-section" aria-labelledby="insights-km-heading">
+            <h3 id="insights-km-heading" class="ui-section-title">Cost per km</h3>
+            <p class="ui-secondary section-title-gap">All time: each vehicle&rsquo;s spending divided by the km driven since its first record with a cost.</p>
+            <div id="insights-km"></div>
+          </section>
+          <section aria-labelledby="insights-years-heading">
+            <h3 id="insights-years-heading" class="ui-section-title section-title-gap">By year</h3>
+            <div id="insights-years"></div>
+          </section>
+        </div>
       </div>
 
       <!-- ===== Household (opened from the household button, not a tab) ===== -->
@@ -1050,7 +1099,7 @@
   <footer class="site-footer">
     <p>Grommet · <span id="year"></span> · <a href="privacy.html">Privacy</a>
       <!-- The app's version. Raise it with every update (see CLAUDE.md, "Versions"). -->
-      <span class="app-version">Version 0.10.0</span>
+      <span class="app-version">Version 0.11.0</span>
     </p>
   </footer>
 </body>
