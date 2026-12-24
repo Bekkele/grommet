@@ -375,7 +375,26 @@ googleBtn.addEventListener("click", async () => {
 // data-version (e.g. "2") and change WELCOME_VERSION to match.
 // We remember the highest version each person has seen in their
 // Supabase account (user_metadata), so it follows them to every device.
-const WELCOME_VERSION = 1;
+// A slide with data-feature is skipped for returning people who have
+// already opened that feature (see markFeatureUsed).
+const WELCOME_VERSION = 2;
+
+// Features this person has opened, e.g. "insights". Saved in their
+// account as used_insights: true, and read again at each sign-in.
+let usedFeatures = new Set();
+
+function loadUsedFeatures(user) {
+  const meta = user.user_metadata || {};
+  usedFeatures = new Set(["insights", "feedback"].filter((name) => meta["used_" + name]));
+}
+
+// Remember that a feature was opened. Saved once, the first time.
+async function markFeatureUsed(name) {
+  if (!currentUserId || usedFeatures.has(name)) return;
+  usedFeatures.add(name);
+  const { error } = await db.auth.updateUser({ data: { ["used_" + name]: true } });
+  if (error) console.error("Couldn't save that " + name + " was opened:", error.message);
+}
 
 const welcomeDialog = document.getElementById("welcome-dialog");
 const carouselTrack = document.getElementById("carousel-track");
@@ -430,20 +449,33 @@ welcomeNextBtn.addEventListener("click", () => {
 document.getElementById("welcome-skip-btn").addEventListener("click", () => welcomeDialog.close());
 
 // However it closes (Get started, Skip or Esc), remember it was seen.
-welcomeDialog.addEventListener("close", async () => {
+welcomeDialog.addEventListener("close", saveWelcomeSeen);
+
+async function saveWelcomeSeen() {
   const { error } = await db.auth.updateUser({ data: { welcome_seen: WELCOME_VERSION } });
   if (error) console.error("Couldn't save that the welcome was seen:", error.message);
-});
+}
 
 // Called after sign-in. Opens the dialog if there's anything new to show.
 function showWelcomeIfNew(user) {
   const seen = (user.user_metadata || {}).welcome_seen || 0;
   if (seen >= WELCOME_VERSION) return;
 
-  // Only slides newer than what this person has already seen.
+  // Opening the app straight on Insights counts as having found it.
+  if (routeTab() === "insights") markFeatureUsed("insights");
+
+  // First time: every slide. Later: only slides newer than what this person
+  // has seen, minus features they've already opened.
   const slides = [...carouselTrack.children];
-  for (const slide of slides) slide.hidden = Number(slide.dataset.version) <= seen;
+  for (const slide of slides) {
+    slide.hidden = seen > 0 &&
+      (Number(slide.dataset.version) <= seen || usedFeatures.has(slide.dataset.feature));
+  }
   const shown = visibleSlides();
+  if (shown.length === 0) {
+    saveWelcomeSeen(); // they've found everything new already
+    return;
+  }
 
   // First time: a welcome. Later: what's new.
   document.getElementById("welcome-heading").textContent = seen === 0 ? "Welcome to Grommet" : "What's new";
@@ -846,6 +878,7 @@ for (const button of [document.getElementById("feedback-footer-btn"), document.g
     // From the ⋯ menu, go back to the ⋯ button afterwards (the menu is closed by then)
     feedbackOpenedFrom = button.closest(".asset-menu")?.querySelector(".menu-toggle") ?? button;
     feedbackDialog.showModal();
+    markFeatureUsed("feedback");
   });
 }
 
@@ -2561,6 +2594,7 @@ function renderView(moveFocus) {
   else if (asset) renderAssetPage(asset);
   else renderTabs();
   if (onTab && tab === "admin") loadAdmin();
+  if (onTab && tab === "insights") markFeatureUsed("insights");
 
   // The title is also the file name the browser suggests when saving as PDF.
   if (exportAsset) document.title = assetTitle(exportAsset) + (hasExpenses(exportAsset) ? " expenses" : " maintenance history");
@@ -5989,6 +6023,7 @@ db.auth.onAuthStateChange((event, session) => {
   // Assets load after the household, because a brand-new user
   // needs their household created first.
   if (session) {
+    loadUsedFeatures(session.user);
     setTimeout(async () => {
       await loadHousehold();
       loadAssets();

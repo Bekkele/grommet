@@ -2732,6 +2732,8 @@ body:has(#auth-screen:not([hidden])) .site-header {
 .tint-red   { --tint: #FCE3DF; }
 .tint-green { --tint: #DDF1E5; }
 .tint-blue  { --tint: #DDE9FA; }
+.tint-purple { --tint: #EBE1F8; }
+.tint-teal  { --tint: #D9F0EE; }
 
 .carousel-art {
   flex: 1;

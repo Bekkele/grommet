@@ -30,13 +30,13 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Grommet">
-  <link rel="stylesheet" href="styles.css?v=78">
+  <link rel="stylesheet" href="styles.css?v=79">
   <!-- Supabase library (loads window.supabase). "defer" runs scripts in order after the page loads. -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
   <!-- Google's own sign-in button (Google Identity Services) -->
   <script src="https://accounts.google.com/gsi/client" async></script>
   <script src="vehicle-models.js?v=1" defer></script>
-  <script src="app.js?v=84" defer></script>
+  <script src="app.js?v=85" defer></script>
 </head>
 <body class="ui-page">
   <a class="skip-link" href="#main">Skip to main content</a>
@@ -951,6 +951,21 @@
                 <p>Grommet tells you when the oil change or furnace filter is coming up.</p>
               </div>
             </li>
+            <!-- data-feature: returning people who've already opened it don't get this slide -->
+            <li class="carousel-slide tint-purple" data-version="2" data-feature="insights" aria-roledescription="slide">
+              <div class="carousel-art"><img src="images/onboarding-insights.svg?v=1" alt="" width="200" height="200"></div>
+              <div class="carousel-text">
+                <h3>See where the money goes</h3>
+                <p>The Insights tab adds up your spending by month, by thing and by kind. It's part of Grommet Pro.</p>
+              </div>
+            </li>
+            <li class="carousel-slide tint-teal" data-version="2" data-feature="feedback" aria-roledescription="slide">
+              <div class="carousel-art"><img src="images/onboarding-feedback.svg?v=1" alt="" width="200" height="200"></div>
+              <div class="carousel-text">
+                <h3>Tell us what you think</h3>
+                <p>Found a bug or have an idea? Tap Send feedback at the bottom of any page.</p>
+              </div>
+            </li>
           </ul>
           <!-- First slide: Continue only. Then Skip and Next side by side.
                Last slide: Get started only (Skip would do the same). -->
@@ -1157,7 +1172,7 @@
       <!-- Signed in only: opens the feedback pop-up -->
       <span class="footer-feedback" hidden>· <button type="button" id="feedback-footer-btn" class="footer-link-button">Send feedback</button></span>
       <!-- The app's version. Raise it with every update (see CLAUDE.md, "Versions"). -->
-      <span class="app-version">Version 0.14.0</span>
+      <span class="app-version">Version 0.15.0</span>
     </p>
   </footer>
 </body>
