@@ -2716,6 +2716,11 @@ body:has(#auth-screen:not([hidden])) .site-header {
   scrollbar-width: none;           /* the dots show where you are instead */
 }
 
+/* Keyboard focus: drawn inside, because the pop-up cuts off anything outside */
+.ui-page .carousel-track:focus-visible {
+  outline-offset: -4px;
+}
+
 .carousel-track::-webkit-scrollbar {
   display: none;
 }

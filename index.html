@@ -30,7 +30,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Grommet">
-  <link rel="stylesheet" href="styles.css?v=79">
+  <link rel="stylesheet" href="styles.css?v=80">
   <!-- Supabase library (loads window.supabase). "defer" runs scripts in order after the page loads. -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
   <!-- Google's own sign-in button (Google Identity Services) -->
@@ -925,7 +925,7 @@
            each slide; see showWelcomeIfNew() in app.js. -->
       <dialog id="welcome-dialog" class="welcome-dialog" aria-labelledby="welcome-heading">
         <!-- Sits at the top left, over the first picture -->
-        <h2 id="welcome-heading" class="welcome-heading">Welcome to Grommet</h2>
+        <h2 id="welcome-heading" class="welcome-heading" tabindex="-1" autofocus>Welcome to Grommet</h2>
         <!-- Swipe, scroll, or use the buttons and dots. It never moves by itself.
              Each slide: a picture on a soft tint, then a white sheet with the words. -->
         <section class="carousel" aria-roledescription="carousel" aria-label="How Grommet works">
@@ -1172,7 +1172,7 @@
       <!-- Signed in only: opens the feedback pop-up -->
       <span class="footer-feedback" hidden>· <button type="button" id="feedback-footer-btn" class="footer-link-button">Send feedback</button></span>
       <!-- The app's version. Raise it with every update (see CLAUDE.md, "Versions"). -->
-      <span class="app-version">Version 0.15.0</span>
+      <span class="app-version">Version 0.15.1</span>
     </p>
   </footer>
 </body>
