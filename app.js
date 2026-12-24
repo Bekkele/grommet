@@ -514,6 +514,7 @@ signOutBtn.addEventListener("click", async () => {
 // The signed-in user's household id (receipts are saved in a folder named after it).
 let currentHouseholdId = null;
 let currentHouseholdName = "";
+let iAmOnlyAdmin = false;
 let householdMemberCount = 1; // 1 = just you (Delete account then deletes everything)
 
 // Each household member's id → how to show them ("you", a name or an email).
@@ -552,6 +553,7 @@ async function loadHousehold() {
   householdMemberCount = count;
   const me = members.find((member) => member.is_me);
   const iAmAdmin = Boolean(me && me.role === "admin");
+  iAmOnlyAdmin = iAmAdmin && members.filter((member) => member.role === "admin").length === 1;
   myDisplayName = me ? me.display_name || "" : "";
   updateGreeting(); // "Hi Bekkele" now that we know your Grommet name
   const myLabel = me ? me.display_name || me.email : "";
@@ -1325,7 +1327,7 @@ memberList.addEventListener("click", async (event) => {
   const { action, userId, email } = button.dataset;
 
   if (action === "remove") {
-    if (!confirm("Remove " + email + " from the household? They'll lose access to its things and records.")) return;
+    if (!confirm("Remove " + email + " from the household? They'll lose access to its things and records. Anything they've set to Only me goes with them.")) return;
   } else {
     if (!confirm("Make " + email + " an admin? They'll be able to remove people, including you.")) return;
   }
@@ -1364,7 +1366,9 @@ document.getElementById("delete-account-btn").addEventListener("click", () => {
     ? "This deletes your account and everything in Grommet: " + plural(allAssets.length, "thing") +
       (allAssets.length === 1 ? ", with its" : ", with their") + " records, receipts and reminders. This can't be undone."
     : "This deletes your account and your name. " + currentHouseholdName +
-      " keeps its things, records and receipts, and records you added will say \"a former member\". This can't be undone.";
+      " keeps its things, records and receipts, and records you added will say \"a former member\"." +
+      (hasPrivateThings() ? " Things set to Only me are deleted, with their records and receipts." : "") +
+      " This can't be undone.";
   deleteAccountConfirm.value = "";
   deleteAccountConfirm.removeAttribute("aria-invalid");
   deleteAccountError.textContent = "";
@@ -1390,7 +1394,7 @@ document.getElementById("delete-account-form").addEventListener("submit", async 
   deleteAccountConfirm.removeAttribute("aria-invalid");
   confirmDeleteAccountBtn.disabled = true;
 
-  const problem = householdMemberCount <= 1 ? await deleteMyThingsAndReceipts() : null;
+  const problem = householdMemberCount <= 1 ? await deleteMyThingsAndReceipts() : await deletePrivateThings();
   if (problem) {
     deleteAccountStatus.textContent = "";
     deleteAccountError.textContent = problem;
@@ -1441,6 +1445,32 @@ async function deleteMyThingsAndReceipts() {
   return null;
 }
 
+// Sharing a household: delete only the things set to "Only me", then their
+// receipts. Returns a sentence saying what went wrong, or null.
+async function deletePrivateThings() {
+  // The database refuses this too, but by then the things would be gone.
+  if (iAmOnlyAdmin) return "You're the only admin. Make someone else admin before you delete your account.";
+  if (recordsFailed) return "Your records didn't load, so the receipts can't be found. Refresh the page and try again.";
+  if (!hasPrivateThings()) return null;
+
+  const privateIds = new Set(allAssets.filter((asset) => asset.private_to).map((asset) => asset.id));
+  // A receipt split with a shared thing stays with the household.
+  const shared = new Set(allRecords.filter((r) => !privateIds.has(r.asset_id)).map((r) => r.receipt_path));
+  const paths = [...new Set(allRecords.filter((r) => privateIds.has(r.asset_id)).map((r) => r.receipt_path))]
+    .filter((path) => path && !shared.has(path));
+
+  deleteAccountStatus.textContent = "Deleting your things…";
+  const { error } = await db.from("assets").delete().in("id", [...privateIds]);
+  if (error) return "Couldn't delete your things: " + error.message;
+
+  if (paths.length > 0) {
+    deleteAccountStatus.textContent = "Deleting your receipts…";
+    const { error: filesError } = await db.storage.from("receipts").remove(paths);
+    if (filesError) return "Your things were deleted, but their receipts couldn't be. Try again.";
+  }
+  return null;
+}
+
 // The receipt files in your household's folder (names only).
 async function receiptFileNames() {
   const { data } = await db.storage.from("receipts").list(currentHouseholdId, { limit: 1000 });
@@ -1450,7 +1480,8 @@ async function receiptFileNames() {
 
 // Leave the household. You start again in a new, empty one.
 leaveBtn.addEventListener("click", async () => {
-  if (!confirm("Leave this household? Its things and records stay with it, and you'll start again on your own.")) return;
+  if (!confirm("Leave this household? Its things and records stay with it, and you'll start again on your own." +
+      (hasPrivateThings() ? " Things set to Only me go with you." : ""))) return;
 
   leaveBtn.disabled = true;
   const { error } = await db.rpc("leave_household");
@@ -2513,6 +2544,8 @@ function renderAssetPage(asset) {
   }
   // e.g. "Vehicle · 84,500 km" or "Home system or appliance · Basement"
   assetPageType.textContent = [TYPE_LABELS[asset.type], ...assetDetails(asset)].join(" · ");
+  const privateTag = makePrivateTag(asset);
+  if (privateTag) assetPageType.append(" ", privateTag);
   assetPageTitle.textContent = assetTitle(asset);
   document.getElementById("asset-timeline-heading").textContent =
     hasExpenses(asset) ? "Expenses" : "Service history";
@@ -2843,6 +2876,36 @@ assetForm.addEventListener("change", (event) => {
 const assetDialogHeading = document.getElementById("asset-dialog-heading");
 
 // Open the form. Pass an asset to edit it, or nothing to add a new one.
+// "Only me": a thing with private_to set is hidden from everyone else in the
+// household, by the database (sql/030). So if you can see one, it's yours.
+function hasPrivateThings() {
+  return allAssets.some((asset) => asset.private_to);
+}
+
+// The small "Only me" tag, or null for a thing the household shares.
+function makePrivateTag(asset) {
+  if (!asset.private_to) return null;
+  const tag = document.createElement("span");
+  tag.className = "ui-tag ui-tag-private";
+  tag.textContent = "Only me";
+  return tag;
+}
+
+const visibilityField = document.getElementById("visibility-field");
+
+// "Who can see this?" shows when there's a household to hide from, and only
+// to the person who added the thing (the database checks that too).
+function showVisibilityField(asset) {
+  const isMine = !asset || asset.created_by === currentUserId;
+  const isPrivate = Boolean(asset && asset.private_to);
+  visibilityField.hidden = !(isPrivate || (householdIsSetUp && isMine));
+  visibilityField.disabled = visibilityField.hidden; // so it isn't sent when hidden
+  document.getElementById("visibility-hint").hidden = visibilityField.hidden;
+  document.getElementById("visibility-everyone-label").textContent =
+    householdIsSetUp ? "Everyone in " + currentHouseholdName : "Anyone who joins your household";
+  assetForm.elements.visibility.value = isPrivate ? "me" : "everyone";
+}
+
 function openAssetForm(asset = null) {
   editingAssetId = asset ? asset.id : null;
   assetForm.reset();
@@ -2862,6 +2925,7 @@ function openAssetForm(asset = null) {
     }
   }
 
+  showVisibilityField(asset);
   updateModelSuggestions(); // models for the saved make, or none
   assetDialog.showModal(); // opens as a pop-up; Escape closes it
 }
@@ -2982,7 +3046,9 @@ function readAssetForm() {
   for (const field of ASSET_FIELDS) row[field] = null;
   for (const [key, value] of new FormData(assetForm)) {
     const text = value.trim();
-    if (text === "") row[key] = null;
+    // Only sent when "Who can see this?" is showing, so other edits never change it.
+    if (key === "visibility") row.private_to = text === "me" ? currentUserId : null;
+    else if (text === "") row[key] = null;
     else if (key === "year" || key === "mileage_km" || key === "year_end_month") row[key] = parseInt(text, 10);
     else row[key] = text;
   }
@@ -3081,13 +3147,14 @@ function showLineItems(on, canSplit) {
 // When a receipt is split across assets, "What was done" and "Cost" come
 // from each asset's items instead, so hide those two boxes and show a summary.
 // A disabled field is skipped when saving and when checking required fields.
-function setSplitView(isSplit, tooManyVehicles) {
+function setSplitView(isSplit, tooManyVehicles, mixesPrivate = false) {
   recordDescriptionField.hidden = isSplit;
   recordDescriptionField.querySelector("input").disabled = isSplit;
   recordCostField.hidden = isSplit;
   recordCostField.querySelector("input").disabled = isSplit;
   splitSummary.hidden = !isSplit;
   splitMileageNote.hidden = !tooManyVehicles;
+  document.getElementById("split-private-note").hidden = !mixesPrivate;
   if (!isSplit) splitSummaryHeading.textContent = "";
 }
 
@@ -3133,7 +3200,11 @@ function updateSplit() {
   const vehicles = assetsForSave(groups).filter((asset) => asset.type === "vehicle");
   const tooManyVehicles = isSplit && vehicles.length > 1;
 
-  setSplitView(isSplit, tooManyVehicles);
+  // One receipt file for both: the household can open it and see every item.
+  const assets = assetsForSave(groups);
+  const mixesPrivate = isSplit && assets.some((asset) => asset.private_to) && assets.some((asset) => !asset.private_to);
+
+  setSplitView(isSplit, tooManyVehicles, mixesPrivate);
   // Mileage only when exactly one vehicle is involved, so it can't land on the wrong car.
   showMileageFor(vehicles.length === 1 ? vehicles[0] : null);
 
@@ -4711,6 +4782,8 @@ function buildThingCard(asset) {
   const records = recordsFor(asset.id);
   count.textContent = records === null ? "History couldn't load" : plural(records.length, recordWord(asset));
   text.append(name, count);
+  const privateTag = makePrivateTag(asset);
+  if (privateTag) text.append(privateTag);
 
   link.append(makeTile(asset, true), text);
   li.append(link);
@@ -4882,6 +4955,8 @@ function renderInsights() {
   document.getElementById("insights-things").replaceChildren(buildSpendingByThing(yearRecords));
   document.getElementById("insights-kinds").replaceChildren(buildSpendingByKind(yearRecords));
   document.getElementById("insights-biggest").replaceChildren(buildBiggestCosts(yearRecords));
+
+  document.getElementById("insights-private-note").hidden = !(hasPrivateThings() && householdMemberCount > 1);
 
   const vehicles = allAssets.filter((asset) => asset.type === "vehicle");
   document.getElementById("insights-km-section").hidden = vehicles.length === 0;

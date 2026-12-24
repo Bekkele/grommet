@@ -30,13 +30,13 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Grommet">
-  <link rel="stylesheet" href="styles.css?v=81">
+  <link rel="stylesheet" href="styles.css?v=82">
   <!-- Supabase library (loads window.supabase). "defer" runs scripts in order after the page loads. -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
   <!-- Google's own sign-in button (Google Identity Services) -->
   <script src="https://accounts.google.com/gsi/client" async></script>
   <script src="vehicle-models.js?v=1" defer></script>
-  <script src="app.js?v=86" defer></script>
+  <script src="app.js?v=87" defer></script>
 </head>
 <body class="ui-page">
   <a class="skip-link" href="#main">Skip to main content</a>
@@ -369,6 +369,7 @@
             <label for="insights-year">Year</label>
             <select id="insights-year"></select>
           </div>
+          <p id="insights-private-note" class="ui-hint" hidden>Includes your Only me things, so others in your household see lower totals.</p>
           <section aria-labelledby="insights-months-heading">
             <h3 id="insights-months-heading" class="ui-section-title section-title-gap">By month</h3>
             <div id="insights-months"></div>
@@ -459,7 +460,7 @@
               <input id="invite-code" name="invite-code" type="text" required
                      autocomplete="off" autocapitalize="characters" spellcheck="false"
                      minlength="8" maxlength="8" aria-describedby="invite-code-hint">
-              <p id="invite-code-hint" class="ui-hint">8 letters and numbers. Your things come with you.</p>
+              <p id="invite-code-hint" class="ui-hint">8 letters and numbers. Your things come with you, and everyone in the household can see them. You can then set any of them to Only me.</p>
             </div>
             <button type="submit" id="join-btn" class="ui-button ui-button-secondary">Join household</button>
           </form>
@@ -778,6 +779,14 @@
             </div>
           </fieldset>
 
+          <!-- Only shown to the person who added the thing, in a household (app.js: showVisibilityField) -->
+          <fieldset id="visibility-field" class="ui-field" aria-describedby="visibility-hint" hidden disabled>
+            <legend>Who can see this?</legend>
+            <label class="radio"><input type="radio" name="visibility" value="everyone" checked> <span id="visibility-everyone-label">Everyone in your household</span></label>
+            <label class="radio"><input type="radio" name="visibility" value="me"> Only me</label>
+          </fieldset>
+          <p id="visibility-hint" class="ui-hint">Only me also hides its records, receipts and reminders from everyone else. If you leave the household, it goes with you.</p>
+
           <p id="asset-form-error" class="message error" role="alert"></p>
 
           <div class="actions">
@@ -859,6 +868,8 @@
               Tax and other charges aren't split.</p>
             <p id="split-mileage-note" class="ui-hint" hidden>Mileage isn't saved, because this
               receipt covers more than one vehicle.</p>
+            <p id="split-private-note" class="split-private-note" hidden>Others in your household will be able to open
+              this whole receipt, including the items for your Only me thing.</p>
           </div>
 
           <div class="ui-field">
@@ -1208,7 +1219,7 @@
       <!-- Signed in only: opens the feedback pop-up -->
       <span class="footer-feedback" hidden>· <button type="button" id="feedback-footer-btn" class="footer-link-button">Send feedback</button></span>
       <!-- The app's version. Raise it with every update (see CLAUDE.md, "Versions"). -->
-      <span class="app-version">Version 0.16.0</span>
+      <span class="app-version">Version 0.17.0</span>
     </p>
   </footer>
 </body>

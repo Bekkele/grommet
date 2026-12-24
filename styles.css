@@ -608,6 +608,10 @@ select {
   font-weight: 600;
 }
 
+.split-private-note {
+  font-weight: 700;
+}
+
 .split-summary ul {
   margin: 0.25rem 0 0.5rem;
   padding-left: 1.25rem;
@@ -1283,6 +1287,19 @@ textarea.ui-input {
 .ui-tag-person {
   background: #FBE4EE;
   color: #8A2753;                    /* about 7:1 on the pink */
+}
+
+/* "Only me": hidden from the rest of the household. Darker than the plain
+   grey, so it also shows on the grey page background (about 9:1) */
+.ui-tag-private {
+  background: #DCDCE4;
+  color: #33333D;
+}
+
+/* On a thing's card the text is a column: keep the tag as wide as its words */
+.ui-thing-card .ui-tag {
+  align-self: flex-start;
+  margin-top: 3px;
 }
 
 /* Pro plan and "New": blue tint, dark blue text (about 7:1) */
