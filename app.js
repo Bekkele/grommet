@@ -1948,6 +1948,9 @@ function buildRecordRow(record, showAsset) {
     }
   }
 
+  // A business expense's tax, e.g. "Tax paid: GST/HST $5.00 · QST $9.98".
+  if (asset.type === "business" && taxText(record)) body.append(makeMeta("Tax paid: " + taxText(record), "ui-secondary"));
+
   if (record.notes) {
     const notes = makeMeta(record.notes, "ui-secondary record-notes");
     body.append(notes);
@@ -2558,6 +2561,7 @@ function renderAssetPage(asset) {
   document.getElementById("asset-page-stats").replaceChildren(...buildAssetStats(asset));
 
   const records = recordsFor(asset.id);
+  renderTaxPaid(asset, records);
   if (records === null) assetTimeline.replaceChildren(makeMeta("History couldn't load. Try refreshing the page."));
   else if (records.length === 0) assetTimeline.replaceChildren(makeEmptyCard("No " + recordWord(asset) + "s yet. Scan a receipt, or use ⋯ to add one manually."));
   else assetTimeline.replaceChildren(...buildAssetTimeline(asset, records));
@@ -3120,6 +3124,136 @@ function showMileageFor(asset) {
   recordLocationInput.disabled = !isVehicle;
 }
 
+// ---------- Tax paid (small businesses only, sql/031) ----------
+const recordTaxField = document.getElementById("record-tax-field");
+const recordTaxHint = document.getElementById("record-tax-hint");
+const taxInputs = [document.getElementById("record-gst"), document.getElementById("record-qst")];
+
+// The whole receipt's tax: { gst_paid, qst_paid }, as read by the AI or typed.
+let receiptTax = {};
+// True once someone changes the estimated share of a split receipt:
+// after that we leave their numbers alone.
+let taxShareEdited = false;
+
+function showTaxFor(show) {
+  recordTaxField.hidden = !show;
+  recordTaxField.disabled = !show; // so it isn't saved when hidden
+}
+
+const isBusinessGroup = (group) => assetsById.get(group.assetId)?.type === "business";
+
+// Confirm screen: show the tax boxes when a business is involved.
+// Split receipt: the business gets a share of the tax, by its items' share
+// of the prices. It's an estimate, because some items may not be taxed.
+function updateTaxFields(groups, isSplit) {
+  showTaxFor(assetsForSave(groups).some((asset) => asset.type === "business"));
+
+  if (!isSplit) {
+    taxShareEdited = false;
+    for (const input of taxInputs) input.value = asMoneyText(receiptTax[input.name]);
+    recordTaxHint.textContent = "Part of the cost above, not added to it.";
+    return;
+  }
+  if (taxShareEdited) return;
+
+  const allItems = subtotal(groups.flatMap((group) => group.items));
+  const businessItems = subtotal(groups.filter(isBusinessGroup).flatMap((group) => group.items)) || 0;
+  const share = allItems > 0 ? businessItems / allItems : null;
+  for (const input of taxInputs) {
+    const whole = receiptTax[input.name];
+    input.value = share === null || whole == null ? "" : asMoneyText(whole * share);
+  }
+  recordTaxHint.textContent = share === null
+    ? "Add the item prices to estimate the business's share."
+    : "An estimate: the business's items are " + Math.round(share * 100) +
+      "% of this receipt, so it gets that much of the tax. Change it if some items weren't taxed.";
+}
+
+// 5 → "5.00"; nothing → "".
+function asMoneyText(amount) {
+  return amount === null || amount === undefined || amount === "" ? "" : Number(amount).toFixed(2);
+}
+
+for (const input of taxInputs) {
+  input.addEventListener("input", () => {
+    if (!splitSummary.hidden) taxShareEdited = true;
+    else receiptTax[input.name] = input.value === "" ? null : Number(input.value);
+  });
+}
+
+// Share an amount between the business parts of a split receipt, by
+// subtotal. The last one gets what's left, so the cents always add up.
+function shareTax(amount, groups) {
+  const shares = new Map();
+  const businesses = groups.filter(isBusinessGroup);
+  if (amount === null || amount === undefined || businesses.length === 0) return shares;
+  const all = businesses.reduce((sum, group) => sum + (subtotal(group.items) || 0), 0);
+  let left = Math.round(amount * 100);
+  businesses.forEach((group, i) => {
+    const part = all > 0 ? (subtotal(group.items) || 0) / all : 1 / businesses.length;
+    const cents = i === businesses.length - 1 ? left : Math.min(left, Math.round(amount * 100 * part));
+    left -= cents;
+    shares.set(group.assetId, cents / 100);
+  });
+  return shares;
+}
+
+// "GST/HST $5.00 · QST $9.98", or "" when no tax is recorded.
+function taxText(record) {
+  return [["GST/HST", record.gst_paid], ["QST", record.qst_paid]]
+    .filter(([, amount]) => amount !== null && amount !== undefined)
+    .map(([name, amount]) => name + " " + moneyFormat.format(amount)).join(" · ");
+}
+
+// Add up one kind of tax. null if none of the records has it.
+function taxTotal(records, field) {
+  return subtotal(records.map((r) => ({ cost: r[field] === undefined || r[field] === null ? null : Number(r[field]) })));
+}
+
+// A business's page: tax paid each year, newest first. Years follow its
+// fiscal year ("Year ending March 2027") when that doesn't end in December.
+// Expenses left out of spending totals still count: the tax was still paid.
+function renderTaxPaid(asset, records) {
+  const section = document.getElementById("asset-tax");
+  const taxed = asset.type === "business" ? (records || []).filter((r) => taxText(r)) : [];
+  section.hidden = taxed.length === 0;
+  if (taxed.length === 0) return;
+
+  const endMonth = asset.year_end_month || 12;
+  const byYear = new Map();
+  for (const record of taxed) {
+    const [year, month] = record.done_on.split("-").map(Number);
+    const endsIn = month > endMonth ? year + 1 : year;
+    if (!byYear.has(endsIn)) byYear.set(endsIn, []);
+    byYear.get(endsIn).push(record);
+  }
+
+  // The QST column only shows if any was paid.
+  const columns = [["GST/HST", "gst_paid"], ["QST", "qst_paid"]]
+    .filter(([, field]) => field === "gst_paid" || taxTotal(taxed, field) !== null);
+
+  const table = document.getElementById("asset-tax-table");
+  table.replaceChildren();
+  const addHeading = (row, scope, text) => {
+    const th = document.createElement("th");
+    th.scope = scope;
+    th.textContent = text;
+    row.append(th);
+  };
+  const headRow = table.createTHead().insertRow();
+  addHeading(headRow, "col", "Year");
+  for (const [name] of columns) addHeading(headRow, "col", name);
+
+  const body = table.createTBody();
+  for (const year of [...byYear.keys()].sort((a, b) => b - a)) {
+    const row = body.insertRow();
+    addHeading(row, "row", endMonth === 12 ? String(year) : "Year ending " + monthName(endMonth) + " " + year);
+    for (const [, field] of columns) {
+      row.insertCell().textContent = moneyFormat.format(taxTotal(byYear.get(year), field) || 0);
+    }
+  }
+}
+
 // Switch the receipt-only parts of the form (hint + asset dropdown) on or off.
 function setReceiptMode(on) {
   receiptConfirmHint.hidden = !on;
@@ -3207,6 +3341,7 @@ function updateSplit() {
   setSplitView(isSplit, tooManyVehicles, mixesPrivate);
   // Mileage only when exactly one vehicle is involved, so it can't land on the wrong car.
   showMileageFor(vehicles.length === 1 ? vehicles[0] : null);
+  updateTaxFields(groups, isSplit);
 
   if (!isSplit) return;
   const heading = "Saving as " + groups.length + " records:";
@@ -3507,8 +3642,10 @@ function openRecordForm(asset, record = null) {
   dateInput.value = todayISO();
   dateInput.max = todayISO();
 
-  // Mileage only makes sense for vehicles.
+  // Mileage only makes sense for vehicles, tax paid only for businesses.
   showMileageFor(asset);
+  showTaxFor(asset.type === "business");
+  recordTaxHint.textContent = "Part of the cost above, not added to it.";
 
   // Fill in the saved values when editing.
   if (record) {
@@ -3551,13 +3688,23 @@ function receiptWarnings(r, items) {
     warnings.push({ input: costInput, label: "Cost", text: "No total found. Add the cost if you know it." });
   }
 
-  // Compare the items with the total. Tax (up to 15% in Canada) makes the
-  // total a bit higher than the items, so only flag bigger gaps.
+  // Compare the items with the total. With the tax printed, items + tax
+  // should match it (or the items alone, when prices include tax).
+  // Without it, tax (up to 15% in Canada) makes the total a bit higher than
+  // the items, so only flag bigger gaps.
+  const taxes = [r.gst_hst, r.qst, r.pst].filter((tax) => typeof tax === "number" && tax > 0);
+  const taxSum = taxes.reduce((sum, tax) => sum + tax, 0);
   const costs = items.map((item) => item.cost).filter((cost) => typeof cost === "number");
   if (total !== null && costs.length > 0) {
     const itemsSum = Math.round(costs.reduce((sum, cost) => sum + cost, 0) * 100) / 100;
     if (itemsSum > total + 0.05) {
       warnings.push({ input: costInput, label: "Cost", text: "The items add up to " + moneyFormat.format(itemsSum) + ", more than this total. Check the prices." });
+    } else if (taxSum > 0) {
+      const withTax = Math.round((itemsSum + taxSum) * 100) / 100;
+      const matches = (sum) => Math.abs(sum - total) < 0.055; // cash totals round to 5 cents
+      if (!matches(withTax) && !matches(itemsSum)) {
+        warnings.push({ input: costInput, label: "Cost", text: "The items and tax add up to " + moneyFormat.format(withTax) + ", not this total. It may be a tip or fee, or something was misread." });
+      }
     } else if (itemsSum * 1.16 < total - 0.05) {
       warnings.push({ input: costInput, label: "Cost", text: "The items add up to " + moneyFormat.format(itemsSum) + ", much less than this total. An item may be missing." });
     }
@@ -3682,6 +3829,11 @@ function openReceiptConfirm(path, receipt, problem = null, model = null) {
   document.getElementById("record-shop").value = r.vendor ?? "";
   recordLocationInput.value = r.location ?? "";
   recordMileageInput.value = r.mileage_km ?? "";
+
+  // The tax lines printed on the receipt (shown if it's for a business).
+  const taxAmount = (value) => (typeof value === "number" && value >= 0 ? value : null);
+  receiptTax = { gst_paid: taxAmount(r.gst_hst), qst_paid: taxAmount(r.qst) };
+  taxShareEdited = false;
 
   // One editable row per line item on the receipt.
   for (const item of items) {
@@ -3811,7 +3963,7 @@ cancelRecordBtn.addEventListener("click", () => {
 // mileage_km starts as null, so a non-vehicle record always saves
 // with no mileage (the hidden mileage box isn't sent).
 function readRecordForm() {
-  const row = { asset_id: recordAssetId, mileage_km: null, location: null };
+  const row = { asset_id: recordAssetId, mileage_km: null, location: null, gst_paid: null, qst_paid: null };
   // On the confirm screen, attach the receipt (asset_id comes from the dropdown below).
   if (confirmingReceiptPath) row.receipt_path = confirmingReceiptPath;
   // A checkbox only appears in the form data when ticked, so read it directly.
@@ -3821,7 +3973,7 @@ function readRecordForm() {
     const text = value.trim();
     if (text === "") row[key] = null;
     else if (key === "mileage_km") row[key] = parseInt(text, 10);
-    else if (key === "cost") row[key] = Number(text);
+    else if (key === "cost" || key === "gst_paid" || key === "qst_paid") row[key] = Number(text);
     else row[key] = text;
   }
   return row;
@@ -3946,6 +4098,9 @@ function receiptRecords(row) {
   // Split: each asset gets its own items, a short name made from them and
   // their subtotal. Date, shop, notes and the receipt are shared. Mileage only
   // goes on the vehicle (updateSplit allows it only when there's one vehicle).
+  // Tax goes on the business parts only.
+  const gst = shareTax(row.gst_paid, groups);
+  const qst = shareTax(row.qst_paid, groups);
   return groups.map((group) => ({
     row: {
       ...row,
@@ -3954,6 +4109,8 @@ function receiptRecords(row) {
       cost: subtotal(group.items),
       mileage_km: assetsById.get(group.assetId).type === "vehicle" ? row.mileage_km : null,
       location: assetsById.get(group.assetId).type === "vehicle" ? row.location : null,
+      gst_paid: gst.get(group.assetId) ?? null,
+      qst_paid: qst.get(group.assetId) ?? null,
     },
     items: group.items,
   }));
@@ -4141,6 +4298,15 @@ function buildExportTable(asset, records) {
     }
   }
 
+  // Businesses: "2026 GST/HST paid" and "2026 QST paid", under the total.
+  function addTaxRows(section, period, periodRecords) {
+    if (asset.type !== "business") return;
+    for (const [name, field] of [["GST/HST", "gst_paid"], ["QST", "qst_paid"]]) {
+      const amount = taxTotal(periodRecords, field);
+      if (amount !== null) addSpanRow(section, "export-subtotal", period + " " + name + " paid", amount);
+    }
+  }
+
   // Records are newest first, so years come out newest first too.
   const years = [];
   for (const record of records) {
@@ -4159,6 +4325,7 @@ function buildExportTable(asset, records) {
       const title = document.createElement("strong");
       title.textContent = record.description;
       work.append(title);
+      if (asset.type === "business" && taxText(record)) work.append(makeMeta("Tax paid: " + taxText(record), "export-note"));
       if (record.notes) work.append(makeMeta(record.notes, "export-note"));
       if (record.receipt_path) work.append(makeMeta("Receipt on file", "export-note"));
       if (!countsInTotals(record)) work.append(makeMeta("Not in totals", "export-note"));
@@ -4193,12 +4360,14 @@ function buildExportTable(asset, records) {
     }
 
     addSpanRow(section, "export-subtotal", year + " total", subtotal(yearRecords.filter(countsInTotals)));
+    addTaxRows(section, year, yearRecords);
   }
 
   // The grand total, when there's more than one year.
   if (years.length > 1) {
     const foot = table.createTFoot();
     addSpanRow(foot, "export-grand-total", "Total, all years", subtotal(records.filter(countsInTotals)));
+    addTaxRows(foot, "All years:", records);
   }
   return table;
 }

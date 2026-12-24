@@ -1823,6 +1823,39 @@ body.exporting .ui-tabbar {
   height: 72px;
 }
 
+/* Tax paid: two boxes side by side on the record form, a small table per year on a business's page */
+.tax-boxes {
+  display: grid;
+  margin-top: 6px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.tax-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-secondary);
+}
+
+.tax-table th,
+.tax-table td {
+  padding: 8px 0;
+  text-align: right;
+}
+
+.tax-table th:first-child {
+  text-align: left;
+}
+
+.tax-table thead th {
+  padding-top: 0;
+  color: var(--color-text-secondary);
+}
+
+.tax-table tbody tr {
+  border-top: 1px solid var(--color-separator);
+}
+
 .section-title-gap {
   margin-bottom: 8px;
 }

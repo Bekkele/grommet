@@ -30,13 +30,13 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Grommet">
-  <link rel="stylesheet" href="styles.css?v=82">
+  <link rel="stylesheet" href="styles.css?v=83">
   <!-- Supabase library (loads window.supabase). "defer" runs scripts in order after the page loads. -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
   <!-- Google's own sign-in button (Google Identity Services) -->
   <script src="https://accounts.google.com/gsi/client" async></script>
   <script src="vehicle-models.js?v=1" defer></script>
-  <script src="app.js?v=87" defer></script>
+  <script src="app.js?v=88" defer></script>
 </head>
 <body class="ui-page">
   <a class="skip-link" href="#main">Skip to main content</a>
@@ -521,6 +521,14 @@
         <!-- Spent, Records and Next reminder -->
         <dl id="asset-page-stats" class="asset-stats"></dl>
 
+        <!-- Small businesses with tax recorded: GST/HST and QST paid each year -->
+        <section id="asset-tax" aria-labelledby="asset-tax-heading" hidden>
+          <h3 id="asset-tax-heading" class="ui-section-title section-title-gap">Tax paid</h3>
+          <div class="ui-card">
+            <table id="asset-tax-table" class="tax-table" aria-labelledby="asset-tax-heading"></table>
+          </div>
+        </section>
+
         <section aria-labelledby="asset-reminders-heading">
           <div class="ui-section-header">
             <h3 id="asset-reminders-heading" class="ui-section-title">Reminders</h3>
@@ -831,6 +839,22 @@
                      min="0" step="0.01" placeholder="0.00">
             </span>
           </div>
+          <!-- Only shown for small businesses. When a receipt is split, the
+               amounts are the business's estimated share (app.js: updateTaxFields) -->
+          <fieldset id="record-tax-field" class="ui-field tax-field" aria-describedby="record-tax-hint" hidden disabled>
+            <legend>Tax paid <span class="optional">(optional)</span></legend>
+            <div class="tax-boxes">
+              <div class="ui-field">
+                <label for="record-gst">GST/HST</label>
+                <span class="money-input"><input id="record-gst" name="gst_paid" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0.00"></span>
+              </div>
+              <div class="ui-field">
+                <label for="record-qst">QST</label>
+                <span class="money-input"><input id="record-qst" name="qst_paid" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0.00"></span>
+              </div>
+            </div>
+            <p id="record-tax-hint" class="ui-hint"></p>
+          </fieldset>
           <!-- Leave a big one-off (like buying the car) out of the Spent totals -->
           <div class="ui-field check-field">
             <input id="record-exclude" name="exclude_from_totals" type="checkbox" aria-describedby="record-exclude-hint">
@@ -864,8 +888,8 @@
           <div id="split-summary" class="split-summary" hidden>
             <p id="split-summary-heading" aria-live="polite"></p>
             <ul id="split-summary-list"></ul>
-            <p class="ui-hint">Each asset gets its own record with its items and their subtotal.
-              Tax and other charges aren't split.</p>
+            <p class="ui-hint">Each thing gets its own record with its items and their subtotal,
+              before tax and other charges.</p>
             <p id="split-mileage-note" class="ui-hint" hidden>Mileage isn't saved, because this
               receipt covers more than one vehicle.</p>
             <p id="split-private-note" class="split-private-note" hidden>Others in your household will be able to open
@@ -1219,7 +1243,7 @@
       <!-- Signed in only: opens the feedback pop-up -->
       <span class="footer-feedback" hidden>· <button type="button" id="feedback-footer-btn" class="footer-link-button">Send feedback</button></span>
       <!-- The app's version. Raise it with every update (see CLAUDE.md, "Versions"). -->
-      <span class="app-version">Version 0.17.0</span>
+      <span class="app-version">Version 0.18.0</span>
     </p>
   </footer>
 </body>

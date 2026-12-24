@@ -66,6 +66,12 @@ Return only what is printed on the receipt. If something isn't shown, use null.
   "Boisbriand, QC" (two-letter province or state code). null if not shown.
 - date: the purchase or service date as YYYY-MM-DD.
 - total: the final amount paid in dollars, including tax, as a number (e.g. 89.99).
+- gst_hst: the GST or HST charged, in dollars, from its own printed line
+  (also printed as TPS or TVH). null if no such line is printed.
+- qst: the QST charged (also printed as TVQ). null if not printed.
+- pst: the provincial sales tax charged (PST, RST or TVP, not QST). null if not printed.
+  Never work a tax out from the prices. Don't use tax registration numbers
+  or percentages as amounts. If a tax is printed on several lines, add them up.
 - mileage_km: the vehicle odometer reading if shown, as a whole number of kilometres.
   If it is shown in miles, convert to kilometres. Otherwise null.
 - line_items: each item or service bought.
@@ -91,6 +97,9 @@ const RECEIPT_SCHEMA = {
     location: { type: "STRING", nullable: true },
     date: { type: "STRING", nullable: true, description: "YYYY-MM-DD" },
     total: { type: "NUMBER", nullable: true },
+    gst_hst: { type: "NUMBER", nullable: true },
+    qst: { type: "NUMBER", nullable: true },
+    pst: { type: "NUMBER", nullable: true },
     mileage_km: { type: "INTEGER", nullable: true },
     line_items: {
       type: "ARRAY",
@@ -107,7 +116,7 @@ const RECEIPT_SCHEMA = {
       },
     },
   },
-  required: ["title", "vendor", "location", "date", "total", "mileage_km", "line_items"],
+  required: ["title", "vendor", "location", "date", "total", "gst_hst", "qst", "pst", "mileage_km", "line_items"],
 };
 
 // What we ask Gemini to read from a CarFax report.
