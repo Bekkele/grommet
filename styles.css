@@ -2269,6 +2269,98 @@ body.exporting .ui-tabbar {
   font: 700 16px var(--font);      /* 16px stops iPhones zooming in on tap */
 }
 
+/* Dropdowns: our own arrow, because the browser's sits tight against the
+   edge. Same arrow and spacing as the Make and Model boxes. Tapping still
+   opens the phone's or browser's own list. */
+.ui-page select {
+  -webkit-appearance: none;
+  appearance: none;
+  padding-right: 44px;             /* room for the arrow */
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236C6C70' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 15px center;
+  background-size: 14px;
+  text-overflow: ellipsis;         /* long names stop before the arrow */
+}
+
+/* The open list, on computers only (a mouse or trackpad): matches the Make
+   and Model list. Phones keep their own picker, which is easier with a thumb.
+   Browsers that can't style it yet keep their own list too. It's still a real
+   <select>, so the keyboard and screen readers work as before. */
+@supports (appearance: base-select) {
+  @media (hover: hover) and (pointer: fine) {
+    .ui-page select,
+    .ui-page select::picker(select) {
+      appearance: base-select;
+    }
+
+    .ui-page select {
+      position: relative;
+      align-items: center;
+      overflow: hidden;
+      white-space: nowrap;
+      background-image: none;        /* the arrow moves to ::picker-icon below */
+    }
+
+    /* "…" doesn't work here, so the arrow sits on a white patch that long
+       names fade out behind. */
+    .ui-page select::picker-icon {
+      content: "";
+      position: absolute;
+      top: 0;
+      right: 0;
+      width: 52px;
+      height: 100%;
+      background:
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236C6C70' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") right 15px center / 14px no-repeat,
+        linear-gradient(to right, transparent, var(--color-surface) 16px);
+    }
+
+    .ui-page select::picker(select) {
+      box-sizing: border-box;
+      width: anchor-size(width);     /* as wide as the box it belongs to */
+      min-width: 7rem;
+      max-height: 20rem;             /* then it scrolls */
+      margin: 4px 0;
+      padding: 4px 0;
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-nav);
+      background: var(--color-surface);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+    }
+
+    .ui-page select option {
+      min-height: var(--touch-target);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 12px;
+      color: var(--color-text);
+      font: 400 16px/1.3 var(--font);
+      white-space: normal;           /* long names wrap in the list */
+      cursor: pointer;
+    }
+
+    .ui-page select option:hover,
+    .ui-page select option:focus-visible {
+      background: var(--color-bg);
+      outline: none;
+      box-shadow: inset 3px 0 0 var(--color-accent);   /* not colour alone */
+    }
+
+    /* The chosen one: bold, with a blue tick at the end of the row */
+    .ui-page select option:checked {
+      font-weight: 700;
+    }
+
+    .ui-page select option::checkmark {
+      order: 1;
+      margin-left: auto;
+      color: var(--color-accent);
+    }
+  }
+}
+
 .ui-page textarea {
   font-weight: 400;
 }

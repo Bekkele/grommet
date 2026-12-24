@@ -3953,10 +3953,15 @@ function isOutsideDialog(dialog, event) {
     event.clientY < box.top || event.clientY > box.bottom;
 }
 
+// If a dropdown's list is open, that click only closes the list.
+// (Browsers that don't know ":open" show their own list, which already does this.)
+const canCheckOpenLists = CSS.supports("selector(select:open)");
+
 let pressStartedOutside = false;
 document.addEventListener("pointerdown", (event) => {
   const dialog = event.target;
-  pressStartedOutside = dialog instanceof HTMLDialogElement && dialog.open && isOutsideDialog(dialog, event);
+  const listIsOpen = canCheckOpenLists && document.querySelector("select:open") !== null;
+  pressStartedOutside = !listIsOpen && dialog instanceof HTMLDialogElement && dialog.open && isOutsideDialog(dialog, event);
 });
 
 document.addEventListener("click", (event) => {
