@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Grommet</title>
   <meta name="description" content="Track maintenance and expenses on your car, home, hobbies and other things you own.">
-  <!-- Inter, the design system's font (design/README.md) -->
+  <!-- Inter, the design system's font (design/README.md). Fredoka is the logo; Outfit is the sign-in headlines. -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Fredoka:wght@700&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Fredoka:wght@700&family=Outfit:wght@600&display=swap">
   <!-- "?v=" makes browsers fetch a fresh copy after each release, instead of
        a cached old one (GitHub Pages lets them keep files for 10 minutes).
        Change the number on both lines whenever styles.css or app.js changes. -->
@@ -30,13 +30,13 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Grommet">
-  <link rel="stylesheet" href="styles.css?v=83">
+  <link rel="stylesheet" href="styles.css?v=84">
   <!-- Supabase library (loads window.supabase). "defer" runs scripts in order after the page loads. -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
   <!-- Google's own sign-in button (Google Identity Services) -->
   <script src="https://accounts.google.com/gsi/client" async></script>
   <script src="vehicle-models.js?v=1" defer></script>
-  <script src="app.js?v=88" defer></script>
+  <script src="app.js?v=89" defer></script>
 </head>
 <body class="ui-page">
   <a class="skip-link" href="#main">Skip to main content</a>
@@ -94,14 +94,56 @@
 
     <!-- Sign-in screen -->
     <section id="auth-screen" class="auth-screen" aria-labelledby="auth-heading" hidden>
-      <!-- Logo and name -->
-      <!-- Logo: app icon + wordmark (the page's h1 already says "Grommet"
-           to screen readers, so this one is hidden from them) -->
-      <div class="auth-brand" aria-hidden="true">
-        <img class="auth-logo" src="grommy.svg" alt="" width="84" height="84">
-        <span class="wordmark">gr<svg class="wordmark-o" viewBox="0 0 100 100" width="0.56em" height="0.56em" focusable="false"><circle cx="50" cy="50" r="45" fill="#D99A2B" stroke="#1B1B1F" stroke-width="9"/><circle cx="50" cy="50" r="26" fill="#F4CF7A" stroke="#1B1B1F" stroke-width="8"/><circle cx="52" cy="53" r="13" fill="#FFFFFF"/></svg>mmet</span>
+      <!-- Wide screens: the tinted panel on the left. Phones: just the logo. -->
+      <div class="auth-panel">
+        <!-- Logo: app icon + wordmark (the page's h1 already says "Grommet"
+             to screen readers, so this one is hidden from them) -->
+        <div class="auth-brand" aria-hidden="true">
+          <img class="auth-logo" src="grommy.svg" alt="" width="48" height="48">
+          <span class="wordmark">gr<svg class="wordmark-o" viewBox="0 0 100 100" width="0.56em" height="0.56em" focusable="false"><circle cx="50" cy="50" r="45" fill="#D99A2B" stroke="#1B1B1F" stroke-width="9"/><circle cx="50" cy="50" r="26" fill="#F4CF7A" stroke="#1B1B1F" stroke-width="8"/><circle cx="52" cy="53" r="13" fill="#FFFFFF"/></svg>mmet</span>
+        </div>
+        <div class="auth-pitch">
+          <p class="auth-eyebrow">Car, home, pets and more</p>
+          <p class="auth-headline">Everything you <br>look after, sorted<span class="auth-dot">.</span></p>
+          <p class="auth-lead">Snap a receipt and Grommet fills in the details. See what you&rsquo;ve spent and what&rsquo;s due next, for your car, home, pets, health or small business.</p>
+        </div>
+        <!-- Picture: Grommy between a receipt and a reminder. The parts float
+             gently (styles.css: art-float), unless the person asked for less motion. -->
+        <svg class="auth-art" viewBox="0 0 480 300" aria-hidden="true" focusable="false">
+          <defs>
+            <pattern id="auth-dots" width="17" height="17" patternUnits="userSpaceOnUse"><circle cx="3" cy="3" r="1.2" fill="#B3CBE9"/></pattern>
+          </defs>
+          <rect width="480" height="300" fill="url(#auth-dots)"/>
+          <circle cx="240" cy="150" r="138" fill="#CFE1F8" stroke="#A9C8EF"/>
+          <circle class="art-ring" cx="240" cy="150" r="118" fill="none" stroke="#7FAEE6" stroke-dasharray="5 6"/>
+          <g class="art-float art-receipt"><g transform="rotate(-15 110 160)">
+            <rect x="68" y="104" width="100" height="112" rx="12" fill="#FFFFFF" stroke="#D5E3F5"/>
+            <g transform="translate(98 122) scale(1.15)" fill="none" stroke="#0A66D6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3v18l2.3-1.5L9.7 21l2.3-1.5 2.3 1.5 2.4-1.5L19 21V3l-2.3 1.5L14.3 3 12 4.5 9.7 3 7.3 4.5 5 3Z"/><path d="M9 9h6M9 13h6"/></g>
+            <path d="M92 166h40M98 178h28" stroke="#A9C8EF" stroke-width="3" stroke-linecap="round"/>
+          </g></g>
+          <g class="art-float art-grommy"><image href="grommy.svg" x="132" y="42" width="216" height="216" transform="rotate(-7 240 150)"/></g>
+          <g class="art-float art-bell"><g transform="rotate(12 384 168)">
+            <rect x="340" y="124" width="86" height="86" rx="18" fill="#FBE6B5" stroke="#F0D48C"/>
+            <g transform="translate(364 148) scale(1.6)" fill="none" stroke="#5E3B00" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 1 1 12 0v5l2 2H4l2-2Z"/><path d="M10 21h4"/></g>
+          </g>
+          <circle cx="429" cy="136" r="13" fill="#0A66D6"/>
+          <path d="m423 136 4 4 8-8" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></g>
+          <g stroke="#0A66D6" stroke-width="2" stroke-linecap="round"><path class="art-float art-plus-a" d="M36 62h28M50 48v28M400 252h32M416 236v32"/><path class="art-float art-plus-b" d="M420 50h24M432 38v24M76 262h22M87 251v22"/></g>
+          <circle class="art-float art-plus-b" cx="42" cy="206" r="3.5" fill="#0A66D6"/>
+        </svg>
+        <ul class="auth-points">
+          <li><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 3v18l2.3-1.5L9.7 21l2.3-1.5 2.3 1.5 2.4-1.5L19 21V3l-2.3 1.5L14.3 3 12 4.5 9.7 3 7.3 4.5 5 3Z"/><path d="M9 9h6M9 13h6"/></svg>Receipts</li>
+          <li><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 16V11a6 6 0 1 1 12 0v5l2 2H4l2-2Z"/><path d="M10 21h4"/></svg>Reminders</li>
+          <li><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 20v-8M12 20V5M18 20V9"/></svg>Spending</li>
+          <li><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.8a3.5 3.5 0 0 1 0 6.4M18.5 14.5a6.5 6.5 0 0 1 3 5.5"/></svg>Sharing</li>
+        </ul>
       </div>
-      <h2 id="auth-heading" class="auth-title" tabindex="-1">Every repair, receipt and reminder in one place</h2>
+
+      <div class="auth-main">
+      <p class="auth-pill"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Private to your household</p>
+      <!-- The words here change between signing in and creating an account (app.js: setAuthMode) -->
+      <h2 id="auth-heading" class="auth-title" tabindex="-1">Welcome back.</h2>
+      <p id="auth-intro" class="auth-lead">Sign in to see what&rsquo;s due, what you&rsquo;ve spent and every receipt.</p>
 
       <!-- Google draws its own "Continue with Google" button here (app.js:
            setUpGoogleButton). Signing in happens in a Google pop-up, so
@@ -121,10 +163,10 @@
       <p class="auth-or" aria-hidden="true">or use your email</p>
       <form id="auth-form" novalidate>
         <div class="ui-field">
-          <label for="email">Email</label>
+          <label for="email">Email address</label>
           <div class="input-with-icon">
             <svg class="input-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>
-            <input id="email" name="email" type="email" autocomplete="email" required>
+            <input id="email" name="email" type="email" autocomplete="email" required placeholder="you@example.com">
           </div>
         </div>
         <div class="ui-field">
@@ -132,22 +174,29 @@
           <div class="input-with-icon">
             <svg class="input-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
             <input id="password" name="password" type="password" autocomplete="current-password"
-                   minlength="6" required aria-describedby="password-hint">
+                   minlength="6" required aria-describedby="password-hint" placeholder="Enter your password">
             <!-- Shows the password as plain text, and back (app.js) -->
             <button type="button" id="password-toggle" class="password-toggle"
-                    aria-controls="password" aria-label="Show password">Show</button>
+                    aria-controls="password" aria-label="Show password">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/><path id="password-toggle-slash" d="m4 4 16 16" hidden/></svg>
+            </button>
           </div>
           <p id="password-hint" class="ui-hint">At least 6 characters.</p>
         </div>
         <div class="actions">
-          <!-- Create account first: people kept pressing Sign in to sign up -->
-          <button type="button" id="sign-up-btn" class="ui-button ui-button-secondary">Create account</button>
-          <button type="submit" id="sign-in-btn" class="ui-button ui-button-primary">Sign in</button>
+          <button type="submit" id="sign-in-btn" class="ui-button ui-button-primary auth-submit">
+            <span id="sign-in-label">Sign in</span>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+          </button>
         </div>
       </form>
       <!-- role="status" makes screen readers announce messages here -->
       <p id="auth-message" class="message" role="status" aria-live="polite"></p>
+      <!-- Switches the form between signing in and creating an account -->
+      <p class="auth-switch"><span id="auth-switch-text">New to Grommet?</span>
+        <button type="button" id="auth-switch-btn" class="ui-link-button">Create an account</button></p>
       <p class="auth-privacy ui-hint">Receipts you scan are read by Google's Gemini AI. <a href="privacy.html">How Grommet uses your information</a></p>
+      </div>
     </section>
 
     <!-- Home screen (after sign-in) -->
@@ -1243,7 +1292,7 @@
       <!-- Signed in only: opens the feedback pop-up -->
       <span class="footer-feedback" hidden>· <button type="button" id="feedback-footer-btn" class="footer-link-button">Send feedback</button></span>
       <!-- The app's version. Raise it with every update (see CLAUDE.md, "Versions"). -->
-      <span class="app-version">Version 0.18.0</span>
+      <span class="app-version">Version 0.19.0</span>
     </p>
   </footer>
 </body>

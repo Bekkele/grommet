@@ -2662,17 +2662,98 @@ body:has(#auth-screen:not([hidden])) .site-header {
   clip: rect(0 0 0 0);
 }
 
+/* Phones and tablets: the logo, then the form, in one column. */
 .auth-screen {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  max-width: 26rem;
+  max-width: 25rem;                /* Google's button can't be wider than 400px */
   margin: 0 auto;
   padding-top: 16px;
 }
 
-/* Tablet and desktop: the sign-in sits in the middle of the window,
-   with the footer at the bottom. */
+.auth-main {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.auth-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 28px;
+}
+
+.auth-logo {
+  border-radius: 11px;
+}
+
+.auth-brand .wordmark {
+  font-size: 32px;
+}
+
+/* The pitch, picture and list only show beside the form on wide screens */
+.auth-pitch,
+.auth-art,
+.auth-points {
+  display: none;
+}
+
+.auth-pill {
+  display: flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 8px;
+  margin: 0;
+  padding: 6px 12px;
+  border-radius: var(--radius-pill);
+  background: #E3EEFB;
+  color: #0B4A8F;                  /* about 7:1 on the tint */
+  font-size: var(--text-secondary);
+  font-weight: 700;
+}
+
+.auth-title,
+.auth-headline {
+  margin: 0;
+  font-family: Outfit, var(--font);
+  font-weight: 600;
+  letter-spacing: -0.035em;
+  line-height: 1.05;
+}
+
+.auth-title {
+  font-size: 40px;
+}
+
+.auth-lead {
+  margin: 0;
+  color: #55555C;                  /* about 6:1 on the blue tint */
+  font-size: 16px;
+  line-height: 1.6;
+}
+
+.auth-main .auth-lead {
+  margin-bottom: 8px;
+}
+
+/* The words stay centred; the arrow sits at the right edge */
+.auth-submit {
+  position: relative;
+}
+
+.auth-submit svg {
+  position: absolute;
+  right: 18px;
+}
+
+.auth-switch {
+  margin: 4px 0 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--color-border);
+  color: #55555C;
+  text-align: center;
+}
+
+/* Tablets: the form sits in the middle of the window */
 @media (min-width: 48rem) {
   body:has(#auth-screen:not([hidden])) {
     display: flex;
@@ -2690,7 +2771,6 @@ body:has(#auth-screen:not([hidden])) .site-header {
 
   body:has(#auth-screen:not([hidden])) .auth-screen {
     width: 100%;
-    padding-top: 0;
   }
 
   body:has(#auth-screen:not([hidden])) .site-footer {
@@ -2698,27 +2778,150 @@ body:has(#auth-screen:not([hidden])) .site-header {
   }
 }
 
-.auth-brand {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 16px;
+/* The picture's parts drift up and down, each at its own pace so they
+   never move in step. Not at all with "reduce motion". */
+@media (prefers-reduced-motion: no-preference) {
+  .art-float {
+    animation: art-float 6s ease-in-out infinite alternate;
+  }
+
+  .art-grommy { --drift: -9px; }
+  .art-receipt { --drift: 10px; animation-duration: 4.6s; }
+  .art-bell { --drift: -13px; animation-duration: 3.8s; }
+  .art-plus-a { --drift: 7px; animation-duration: 5.2s; }
+  .art-plus-b { --drift: -6px; animation-duration: 4.2s; }
+
+  .art-ring {
+    transform-box: fill-box;       /* turn around its own middle */
+    transform-origin: center;
+    animation: art-turn 90s linear infinite;
+  }
 }
 
-.auth-logo {
-  border-radius: 20px;
+@keyframes art-float {
+  from { transform: translateY(calc(var(--drift) * -0.5)); }
+  to { transform: translateY(var(--drift)); }
 }
 
-.auth-brand .wordmark {
-  font-size: 48px;
+@keyframes art-turn {
+  to { transform: rotate(360deg); }
 }
 
-.auth-title {
-  margin: 4px 0 8px;
-  font-size: var(--text-section-title);
-  font-weight: 400;
-  line-height: 1.15;
-  text-align: center;
+/* Desktops: a tinted panel on the left, the form on the right */
+@media (min-width: 60rem) {
+  body:has(#auth-screen:not([hidden])) main {
+    align-items: stretch;
+    max-width: none;
+    padding: 12px 12px 0;
+  }
+
+  body:has(#auth-screen:not([hidden])) .auth-screen {
+    display: grid;
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+    max-width: none;
+    padding-top: 0;
+  }
+
+  body:has(#auth-screen:not([hidden])) .site-footer {
+    max-width: none;
+    padding: 12px 28px;
+    border-top: none;
+  }
+
+  .auth-panel {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: clamp(16px, 3vh, 28px);
+    padding: clamp(24px, 5vh, 56px) clamp(28px, 4vw, 56px);
+    border-radius: 32px;
+    background: #E3EEFB;
+  }
+
+  .auth-brand {
+    margin-bottom: 0;
+  }
+
+  .auth-pitch {
+    display: block;
+  }
+
+  .auth-eyebrow {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0 0 14px;
+    color: #0B4A8F;
+    font-size: var(--text-secondary);
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+
+  .auth-eyebrow::before {
+    content: "";
+    width: 20px;
+    border-top: 1.5px solid currentColor;
+  }
+
+  .auth-headline {
+    font-size: clamp(44px, 4.8vw, 68px);
+  }
+
+  .auth-dot {
+    color: var(--color-accent);
+  }
+
+  .auth-pitch .auth-lead {
+    max-width: 24rem;
+    margin-top: 18px;
+  }
+
+  .auth-art {
+    display: block;
+    align-self: center;
+    width: 100%;
+    max-width: 480px;
+    max-height: 33vh;               /* smaller on short laptop screens */
+  }
+
+  .auth-points {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 20px;
+    margin: 0;
+    padding: 20px 0 0;
+    border-top: 1px solid #B3CBE9;
+    list-style: none;
+    color: #55555C;
+    font-weight: 600;
+  }
+
+  .auth-points li {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .auth-points svg {
+    color: var(--color-accent);
+  }
+
+  .auth-main {
+    align-self: center;
+    justify-self: center;
+    width: 100%;
+    max-width: 25rem;
+    padding: 12px 0;
+  }
+
+  .auth-privacy {
+    margin-top: 0;
+  }
+
+  .auth-title {
+    font-size: 48px;
+  }
 }
 
 /* ---------- Welcome / What's new pop-up ---------- */
@@ -2916,9 +3119,9 @@ body:has(#auth-screen:not([hidden])) .site-header {
   padding-left: 42px;
 }
 
-/* Show / Hide button inside the password box */
+/* The eye button (show or hide) inside the password box */
 .ui-page .input-with-icon #password {
-  padding-right: 72px;             /* room for the button */
+  padding-right: 52px;             /* room for the eye button */
 }
 
 .password-toggle {
@@ -2927,13 +3130,14 @@ body:has(#auth-screen:not([hidden])) .site-header {
   right: 4px;
   transform: translateY(-50%);
   min-width: var(--touch-target);
-  min-height: 36px;
-  padding: 0 12px;
+  min-height: 40px;
+  display: grid;
+  place-items: center;
+  padding: 0;
   border: 0;
   border-radius: var(--radius-tile);
   background: none;
-  color: var(--color-accent);
-  font: 700 15px var(--font);
+  color: var(--color-text-secondary);
   cursor: pointer;
 }
 
@@ -2961,6 +3165,8 @@ body:has(#auth-screen:not([hidden])) .site-header {
 .google-button-slot {
   display: flex;
   justify-content: center;
+  min-width: 0;
+  overflow-x: clip;                /* never wider than the form, even mid-resize */
   min-height: 44px;
 }
 
@@ -3347,8 +3553,8 @@ body:has(#auth-screen:not([hidden])) .site-header {
   box-shadow: inset 3px 0 0 var(--color-accent);   /* not colour alone */
 }
 
-/* ---------- Sign-in: buttons and "check your email" ---------- */
-/* Always stacked, Create account on top (also on desktop). */
+/* ---------- Sign-in: "check your email" ---------- */
+/* The one button fills the width, also on desktop. */
 .ui-page .auth-screen .actions {
   flex-direction: column;
 }

@@ -33,7 +33,7 @@ const authForm = document.getElementById("auth-form");
 const emailInput = document.getElementById("email");
 const passwordInput = document.getElementById("password");
 const signInBtn = document.getElementById("sign-in-btn");
-const signUpBtn = document.getElementById("sign-up-btn");
+const authSwitchBtn = document.getElementById("auth-switch-btn");
 const googleBtn = document.getElementById("google-btn");
 const signOutBtn = document.getElementById("sign-out-btn");
 const authMessage = document.getElementById("auth-message");
@@ -161,7 +161,9 @@ const passwordToggle = document.getElementById("password-toggle");
 
 function setPasswordVisible(isVisible) {
   passwordInput.type = isVisible ? "text" : "password";
-  passwordToggle.textContent = isVisible ? "Hide" : "Show";
+  // A line through the eye while the password is showing. (SVG parts have
+  // no .hidden property, so set the attribute.)
+  document.getElementById("password-toggle-slash").toggleAttribute("hidden", !isVisible);
   passwordToggle.setAttribute("aria-label", isVisible ? "Hide password" : "Show password");
 }
 
@@ -173,10 +175,35 @@ passwordToggle.addEventListener("click", () => {
 // Hide it again when the form is cleared, so it isn't left showing.
 authForm.addEventListener("reset", () => setPasswordVisible(false));
 
-// Disable both buttons while we wait for Supabase, so people can't double-click.
+// ---------- Sign in or create an account ----------
+// One form does both. "Create an account" changes its words and what the
+// main button does, so nobody signs in by mistake when they meant to sign up.
+let isSigningUp = false;
+
+function setAuthMode(signUp) {
+  isSigningUp = signUp;
+  document.getElementById("auth-heading").textContent = signUp ? "Create your account." : "Welcome back.";
+  document.getElementById("auth-intro").textContent = signUp
+    ? "Free to start. Track your car, home, pets and more, on your own or with your household."
+    : "Sign in to see what\u2019s due, what you\u2019ve spent and every receipt.";
+  document.getElementById("sign-in-label").textContent = signUp ? "Create account" : "Sign in";
+  document.getElementById("auth-switch-text").textContent = signUp ? "Already have an account?" : "New to Grommet?";
+  authSwitchBtn.textContent = signUp ? "Sign in" : "Create an account";
+  // Password managers offer a new password, or fill in the saved one.
+  passwordInput.autocomplete = signUp ? "new-password" : "current-password";
+  passwordInput.placeholder = signUp ? "Choose a password" : "Enter your password";
+}
+
+authSwitchBtn.addEventListener("click", () => {
+  setAuthMode(!isSigningUp);
+  showMessage("");
+  document.getElementById("auth-heading").focus(); // screen readers hear what changed
+});
+
+// Disable the buttons while we wait for Supabase, so people can't double-click.
 function setBusy(isBusy) {
   signInBtn.disabled = isBusy;
-  signUpBtn.disabled = isBusy;
+  authSwitchBtn.disabled = isBusy;
   googleBtn.disabled = isBusy;
 }
 
@@ -191,6 +218,7 @@ function showScreen(session) {
     const meta = session.user.user_metadata || {};
     currentFirstName = (meta.full_name || meta.name || "").trim().split(" ")[0];
     authScreen.hidden = true;
+    setAuthMode(false); // ready for the next sign-in
     homeScreen.hidden = false;
   } else {
     homeScreen.hidden = true;
@@ -219,11 +247,15 @@ function formIsValid() {
   return true;
 }
 
-// ---------- Sign in ----------
-authForm.addEventListener("submit", async (event) => {
+authForm.addEventListener("submit", (event) => {
   event.preventDefault(); // stop the page from reloading
   if (!formIsValid()) return;
+  if (isSigningUp) createAccount();
+  else signIn();
+});
 
+// ---------- Sign in ----------
+async function signIn() {
   setBusy(true);
   showMessage("Signing in…");
 
@@ -240,12 +272,10 @@ authForm.addEventListener("submit", async (event) => {
     showMessage("");
     authForm.reset();
   }
-});
+}
 
 // ---------- Create account ----------
-signUpBtn.addEventListener("click", async () => {
-  if (!formIsValid()) return;
-
+async function createAccount() {
   setBusy(true);
   showMessage("Creating your account…");
 
@@ -266,11 +296,12 @@ signUpBtn.addEventListener("click", async () => {
     // Supabase wants the person to confirm their email first.
     showCheckEmail();
     authForm.reset();
+    setAuthMode(false); // next step: sign in, once confirmed
   } else {
     showMessage("");
     authForm.reset();
   }
-});
+}
 
 // ---------- Sign in with Google ----------
 // Google's own button opens a Google pop-up on top of Grommet, so Google's
@@ -317,6 +348,20 @@ function drawGoogleButton() {
     width,
   });
 }
+
+// Turning a phone or resizing the window: draw it again at the new width,
+// once the size has settled.
+let googleRedrawTimer;
+let widthWhenDrawn = window.innerWidth;
+window.addEventListener("resize", () => {
+  clearTimeout(googleRedrawTimer);
+  googleRedrawTimer = setTimeout(() => {
+    // Phones also "resize" when the keyboard opens; only the width matters.
+    if (authScreen.hidden || window.innerWidth === widthWhenDrawn) return;
+    widthWhenDrawn = window.innerWidth;
+    drawGoogleButton();
+  }, 200);
+});
 
 async function signInWithGoogleToken(response) {
   setBusy(true);
