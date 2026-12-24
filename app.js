@@ -1643,6 +1643,7 @@ const TYPE_LABELS = {
   pet: "Pet",
   electronics: "Electronics",
   medical: "Health & medical",
+  business: "Small business",
 };
 
 // Formats numbers the Canadian way, e.g. 84,500
@@ -1684,7 +1685,7 @@ function makeMeta(text, className = "record-meta") {
 }
 
 // Things whose entries are "expenses" rather than maintenance "records".
-const EXPENSE_TYPES = ["hobby", "pet", "medical"];
+const EXPENSE_TYPES = ["hobby", "pet", "medical", "business"];
 
 function hasExpenses(asset) {
   return Boolean(asset) && EXPENSE_TYPES.includes(asset.type);
@@ -1701,9 +1702,9 @@ function isLiving(asset) {
   return Boolean(asset) && LIVING_TYPES.includes(asset.type);
 }
 
-// What the add/edit pop-up calls each category: "pet", "person", or "thing".
+// What the add/edit pop-up calls each category: "pet", "person", "business" or "thing".
 function categoryNoun(type) {
-  return type === "pet" ? "pet" : type === "medical" ? "person" : "thing";
+  return { pet: "pet", medical: "person", business: "business" }[type] || "thing";
 }
 
 // "Record" or "Expense", with a capital.
@@ -1736,7 +1737,18 @@ function assetDetails(asset) {
       asset.warranty_until && "Warranty until " + asset.warranty_until].filter(Boolean);
     return parts.length ? [parts.join(" · ")] : [];
   }
+  if (asset.type === "business") {
+    // e.g. "GST/HST 12345 6789 RT0001 · Year-end December"
+    const parts = [asset.gst_number && "GST/HST " + asset.gst_number,
+      asset.year_end_month && "Year-end " + monthName(asset.year_end_month)].filter(Boolean);
+    return parts.length ? [parts.join(" · ")] : [];
+  }
   return asset.notes ? [asset.notes] : [];
+}
+
+// 12 → "December"
+function monthName(month) {
+  return new Intl.DateTimeFormat("en-CA", { month: "long" }).format(new Date(2000, month - 1, 1));
 }
 
 // "Born 2021-04-02 (4 years old)", or "" with no birth date.
@@ -2423,7 +2435,7 @@ function recordSearchTexts(record) {
 // What a thing search looks in: its name and the details on its card.
 function assetSearchTexts(asset) {
   return [assetTitle(asset), TYPE_LABELS[asset.type], asset.type === "medical" ? "medical health" : null, asset.location, asset.brand, asset.model, asset.notes,
-    asset.species, asset.serial_number];
+    asset.species, asset.serial_number, asset.gst_number];
 }
 
 // Tell screen readers how many matched (the list itself changes silently).
@@ -2844,7 +2856,7 @@ function openAssetForm(asset = null) {
   // Fill in the saved values for this type's fields.
   if (asset) {
     const group = document.getElementById("fields-" + type);
-    for (const input of group.querySelectorAll("input, textarea")) {
+    for (const input of group.querySelectorAll("input, select, textarea")) {
       const value = asset[input.name];
       input.value = value === null ? "" : value;
     }
@@ -2959,7 +2971,7 @@ async function deleteAsset(asset) {
 
 // Every asset column the form can fill in.
 const ASSET_FIELDS = ["name", "make", "model", "year", "mileage_km", "location", "brand", "notes",
-  "species", "born_on", "serial_number", "warranty_until"];
+  "species", "born_on", "serial_number", "warranty_until", "gst_number", "year_end_month"];
 
 // Turn the form's values into a row for the database.
 // Empty boxes become null, number boxes become whole numbers.
@@ -2971,7 +2983,7 @@ function readAssetForm() {
   for (const [key, value] of new FormData(assetForm)) {
     const text = value.trim();
     if (text === "") row[key] = null;
-    else if (key === "year" || key === "mileage_km") row[key] = parseInt(text, 10);
+    else if (key === "year" || key === "mileage_km" || key === "year_end_month") row[key] = parseInt(text, 10);
     else row[key] = text;
   }
   return row;
@@ -3416,6 +3428,7 @@ function openRecordForm(asset, record = null) {
   document.getElementById("record-description").placeholder =
     asset.type === "pet" ? "e.g. Vet check-up"
       : asset.type === "medical" ? "e.g. New glasses"
+      : asset.type === "business" ? "e.g. Website hosting"
       : expense ? "e.g. New bike tires" : "e.g. Oil change";
 
   // Default to today, and don't allow dates in the future.
@@ -4342,6 +4355,13 @@ const TYPE_STICKERS = {
     '<rect x="11.5" y="5.5" width="9" height="5" rx="1.5" fill="none"/>' +
     '<rect x="4.5" y="9.5" width="23" height="17" rx="3" fill="#FFF1DC"/>' +
     '<path d="M14 13h4v3.5h3.5v4H18V24h-4v-3.5h-3.5v-4H14Z" fill="#E4574A" stroke-width="1.6"/>',
+  business:
+    // A shop with a striped awning
+    '<rect x="6.5" y="13" width="19" height="13.5" fill="#FFF1DC"/>' +
+    '<rect x="9.5" y="17.5" width="6" height="5" fill="#CFE8FF" stroke-width="1.6"/>' +
+    '<rect x="18.5" y="17.5" width="4.5" height="9" fill="#D99A2B" stroke-width="1.6"/>' +
+    '<path d="M7 5.5h18l3 6.5a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0Z" fill="#E4574A"/>' +
+    '<path d="M12 5.5 10 12a3 3 0 0 0 6 0V5.5ZM20 5.5 22 12a3 3 0 0 0 6 0l-3-6.5Z" fill="#FFF1DC"/>',
 };
 
 // A sticker picture (above) as an SVG. Every shape gets the dark outline
@@ -4508,6 +4528,33 @@ const SERVICE_STICKERS = {
     // A leaf
     '<path d="M6 26C6 13 13 6 27 5c0 14-7 21-21 21Z" fill="#34A06A"/>' +
     '<path d="M6 26 18 14" fill="none" stroke="#FFF1DC" stroke-width="2"/>',
+  // The next five are for small businesses (see BUSINESS_WORDS)
+  advertising:
+    // A megaphone
+    '<path d="M9.5 19.5 11.5 27h4l-1.8-7Z" fill="#D99A2B"/>' +
+    '<path d="M5 13h7l13-7v20l-13-7H5Z" fill="#FFF1DC"/>' +
+    '<path d="M5 13h7v6H5Z" fill="#E4574A"/>',
+  fees:
+    // A document with a seal
+    '<path d="M7 4.5h12l6 6v17H7Z" fill="#FFF1DC"/>' +
+    '<path d="M19 4.5v6h6" fill="#F4CF7A"/>' +
+    '<path d="M11 14h9M11 18h5" fill="none" stroke-width="1.8"/>' +
+    '<circle cx="20" cy="22" r="3" fill="#E4574A" stroke-width="1.8"/>',
+  software:
+    // A browser window
+    '<rect x="4.5" y="6.5" width="23" height="19" rx="2.5" fill="#CFE8FF"/>' +
+    '<path d="M4.5 12V9A2.5 2.5 0 0 1 7 6.5h18A2.5 2.5 0 0 1 27.5 9v3Z" fill="#E4574A"/>' +
+    '<path d="m13 16-3 3 3 3M19 16l3 3-3 3" fill="none"/>',
+  travel:
+    // A suitcase
+    '<path d="M12 10V6h8v4" fill="none"/>' +
+    '<rect x="4.5" y="10" width="23" height="16" rx="2.5" fill="#F4CF7A"/>' +
+    '<path d="M10.5 10v16M21.5 10v16" fill="none" stroke="#D99A2B"/>',
+  supplies:
+    // A pencil
+    '<path d="m6 26 2-7L21 6l5 5-13 13Z" fill="#F4CF7A"/>' +
+    '<path d="m6 26 2-7 5 5Z" fill="#FFF1DC"/>' +
+    '<path d="m18 9 3-3 5 5-3 3Z" fill="#E4574A"/>',
 };
 
 // Which words pick which sticker, tried in this order: the first match
@@ -4538,6 +4585,17 @@ const SERVICE_WORDS = [
   ["wrench", /\b(service|repair|maintenance|install|replace|fix|tune|spark plug|fluid|coolant|undercoat|tint|parts?\b)/],
 ];
 
+// Extra words for small businesses, tried before the ones above. They're
+// separate because the same word can mean something else on another thing
+// ("ink", "insurance", "parking"). First match wins here too.
+const BUSINESS_WORDS = [
+  ["advertising", /\b(advertis|ads?\b|marketing|promot|flyer|business cards?|signage|sponsor|branding)/],
+  ["fees", /\b(account(ant|ing)|bookkeep|legal|lawyer|notary|bank|licen[cs]e|permit|registration|insurance|tax\b|taxes\b|gst|hst|qst)/],
+  ["software", /\b(software|saas|apps?\b|subscription|adobe|figma|microsoft|google workspace|hosting|domain|website|cloud)/],
+  ["travel", /\b(travel|flights?\b|airfare|hotel|taxi|uber|parking|train\b|gas\b|fuel|meals?\b|lunch|dinner|restaurant)/],
+  ["supplies", /\b(office|stationery|paper|ink\b|toner|postage|stamps|shipping|courier|packaging|supplies)/],
+];
+
 // What each sticker's group is called on Insights' "By kind".
 // Records that match no words are "Other".
 const KIND_NAMES = {
@@ -4548,6 +4606,8 @@ const KIND_NAMES = {
   wash: "Washing and cleaning", purchase: "Purchases", subscription: "Subscriptions",
   inspection: "Inspections", plumbing: "Plumbing", heating: "Heating and cooling",
   electrical: "Electrical", garden: "Yard and garden", wrench: "Repairs and service",
+  advertising: "Advertising", fees: "Fees and insurance",
+  software: "Software and web", travel: "Travel and meals", supplies: "Supplies and shipping",
 };
 
 // Lower case, accents taken off ("Détail" → "detail").
@@ -4555,9 +4615,9 @@ function plainWords(text) {
   return (text || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 }
 
-function matchServiceWords(text) {
+function matchServiceWords(text, wordList) {
   const words = plainWords(text);
-  const found = SERVICE_WORDS.find(([, pattern]) => pattern.test(words));
+  const found = wordList.find(([, pattern]) => pattern.test(words));
   return found ? found[0] : null;
 }
 
@@ -4565,7 +4625,9 @@ function matchServiceWords(text) {
 // order"), its line items do. null: no match, so the thing's own picture.
 function serviceStickerFor(record) {
   const items = (record.record_line_items || []).map((item) => item.description).join(" · ");
-  return matchServiceWords(record.description) || matchServiceWords(items);
+  const asset = assetsById.get(record.asset_id);
+  const wordList = asset && asset.type === "business" ? [...BUSINESS_WORDS, ...SERVICE_WORDS] : SERVICE_WORDS;
+  return matchServiceWords(record.description, wordList) || matchServiceWords(items, wordList);
 }
 
 // The tile at the start of a record row.

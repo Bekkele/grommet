@@ -30,13 +30,13 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Grommet">
-  <link rel="stylesheet" href="styles.css?v=80">
+  <link rel="stylesheet" href="styles.css?v=81">
   <!-- Supabase library (loads window.supabase). "defer" runs scripts in order after the page loads. -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
   <!-- Google's own sign-in button (Google Identity Services) -->
   <script src="https://accounts.google.com/gsi/client" async></script>
   <script src="vehicle-models.js?v=1" defer></script>
-  <script src="app.js?v=85" defer></script>
+  <script src="app.js?v=86" defer></script>
 </head>
 <body class="ui-page">
   <a class="skip-link" href="#main">Skip to main content</a>
@@ -593,6 +593,7 @@
             <label class="radio"><input type="radio" name="type" value="pet"> A pet</label>
             <label class="radio"><input type="radio" name="type" value="medical"> A person's health &amp; medical (dental, shots, prescriptions)</label>
             <label class="radio"><input type="radio" name="type" value="hobby"> A hobby</label>
+            <label class="radio"><input type="radio" name="type" value="business"> A small business</label>
             <label class="radio"><input type="radio" name="type" value="other"> Something else</label>
           </fieldset>
 
@@ -672,6 +673,41 @@
             <div class="ui-field">
               <label for="hobby-notes">Notes <span class="optional">(optional)</span></label>
               <textarea id="hobby-notes" name="notes" rows="3"></textarea>
+            </div>
+          </fieldset>
+
+          <!-- Small business fields -->
+          <fieldset id="fields-business" class="type-fields" hidden disabled>
+            <legend class="visually-hidden">Business details</legend>
+            <div class="ui-field">
+              <label for="business-name">Business name</label>
+              <input id="business-name" name="name" type="text" required autocomplete="off" placeholder="e.g. Maple Street Studio">
+            </div>
+            <div class="ui-field">
+              <label for="business-gst">GST/HST number <span class="optional">(optional)</span></label>
+              <input id="business-gst" name="gst_number" type="text" maxlength="30" autocomplete="off" placeholder="e.g. 12345 6789 RT0001">
+            </div>
+            <div class="ui-field">
+              <label for="business-year-end">Fiscal year ends in <span class="optional">(optional)</span></label>
+              <select id="business-year-end" name="year_end_month">
+                <option value="">Choose a month</option>
+                <option value="1">January</option>
+                <option value="2">February</option>
+                <option value="3">March</option>
+                <option value="4">April</option>
+                <option value="5">May</option>
+                <option value="6">June</option>
+                <option value="7">July</option>
+                <option value="8">August</option>
+                <option value="9">September</option>
+                <option value="10">October</option>
+                <option value="11">November</option>
+                <option value="12">December</option>
+              </select>
+            </div>
+            <div class="ui-field">
+              <label for="business-notes">Notes <span class="optional">(optional)</span></label>
+              <textarea id="business-notes" name="notes" rows="3" placeholder="e.g. Accountant, bank, when GST is due"></textarea>
             </div>
           </fieldset>
 
@@ -1172,7 +1208,7 @@
       <!-- Signed in only: opens the feedback pop-up -->
       <span class="footer-feedback" hidden>· <button type="button" id="feedback-footer-btn" class="footer-link-button">Send feedback</button></span>
       <!-- The app's version. Raise it with every update (see CLAUDE.md, "Versions"). -->
-      <span class="app-version">Version 0.15.1</span>
+      <span class="app-version">Version 0.16.0</span>
     </p>
   </footer>
 </body>

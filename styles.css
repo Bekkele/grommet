@@ -960,6 +960,7 @@ body.exporting #sign-out-btn {
   --color-tile-teal: #2BA39B;         /* pets */
   --color-tile-indigo: #4F5BD5;       /* electronics */
   --color-tile-pink: #C2477A;         /* medical */
+  --color-tile-brown: #A0683A;        /* small businesses */
   --color-tile-slate: #4A5A6E;        /* records from a CARFAX report */
   --color-brand: #E4574A;             /* Grommy's tile */
 
@@ -1330,6 +1331,7 @@ textarea.ui-input {
 .ui-tile-pet { background: var(--color-tile-teal); }
 .ui-tile-electronics { background: var(--color-tile-indigo); }
 .ui-tile-medical { background: var(--color-tile-pink); }
+.ui-tile-business { background: var(--color-tile-brown); }
 .ui-tile-carfax { background: var(--color-tile-slate); }
 
 /* ---------- Status badges ---------- */
