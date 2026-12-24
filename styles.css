@@ -2679,7 +2679,13 @@ body:has(#auth-screen:not([hidden])) .site-header {
   display: flex;
   align-items: center;
   gap: 12px;
-  margin-bottom: 28px;
+}
+
+/* One line under the logo; wide screens show the full pitch instead */
+.auth-tagline {
+  margin: 10px 0 24px;
+  font-size: 17px;
+  font-weight: 600;
 }
 
 .auth-logo {
@@ -2838,8 +2844,8 @@ body:has(#auth-screen:not([hidden])) .site-header {
     background: #E3EEFB;
   }
 
-  .auth-brand {
-    margin-bottom: 0;
+  .auth-tagline {
+    display: none;
   }
 
   .auth-pitch {

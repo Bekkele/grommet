@@ -30,13 +30,13 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Grommet">
-  <link rel="stylesheet" href="styles.css?v=84">
+  <link rel="stylesheet" href="styles.css?v=85">
   <!-- Supabase library (loads window.supabase). "defer" runs scripts in order after the page loads. -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
   <!-- Google's own sign-in button (Google Identity Services) -->
   <script src="https://accounts.google.com/gsi/client" async></script>
   <script src="vehicle-models.js?v=1" defer></script>
-  <script src="app.js?v=89" defer></script>
+  <script src="app.js?v=90" defer></script>
 </head>
 <body class="ui-page">
   <a class="skip-link" href="#main">Skip to main content</a>
@@ -102,6 +102,8 @@
           <img class="auth-logo" src="grommy.svg" alt="" width="48" height="48">
           <span class="wordmark">gr<svg class="wordmark-o" viewBox="0 0 100 100" width="0.56em" height="0.56em" focusable="false"><circle cx="50" cy="50" r="45" fill="#D99A2B" stroke="#1B1B1F" stroke-width="9"/><circle cx="50" cy="50" r="26" fill="#F4CF7A" stroke="#1B1B1F" stroke-width="8"/><circle cx="52" cy="53" r="13" fill="#FFFFFF"/></svg>mmet</span>
         </div>
+        <!-- Phones and tablets: one line that says what Grommet is -->
+        <p class="auth-tagline">Everything you look after, sorted.</p>
         <div class="auth-pitch">
           <p class="auth-eyebrow">Car, home, pets and more</p>
           <p class="auth-headline">Everything you <br>look after, sorted<span class="auth-dot">.</span></p>
@@ -1292,7 +1294,7 @@
       <!-- Signed in only: opens the feedback pop-up -->
       <span class="footer-feedback" hidden>· <button type="button" id="feedback-footer-btn" class="footer-link-button">Send feedback</button></span>
       <!-- The app's version. Raise it with every update (see CLAUDE.md, "Versions"). -->
-      <span class="app-version">Version 0.19.0</span>
+      <span class="app-version">Version 0.19.1</span>
     </p>
   </footer>
 </body>

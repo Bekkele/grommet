@@ -200,6 +200,11 @@ authSwitchBtn.addEventListener("click", () => {
   document.getElementById("auth-heading").focus(); // screen readers hear what changed
 });
 
+// "Welcome back." only makes sense if someone has signed in on this device
+// before. New visitors start on "Create your account."
+// (Remembered in this browser only; no personal details are saved.)
+setAuthMode(localStorage.getItem("grommet-signed-in-before") !== "yes");
+
 // Disable the buttons while we wait for Supabase, so people can't double-click.
 function setBusy(isBusy) {
   signInBtn.disabled = isBusy;
@@ -219,6 +224,7 @@ function showScreen(session) {
     currentFirstName = (meta.full_name || meta.name || "").trim().split(" ")[0];
     authScreen.hidden = true;
     setAuthMode(false); // ready for the next sign-in
+    localStorage.setItem("grommet-signed-in-before", "yes");
     homeScreen.hidden = false;
   } else {
     homeScreen.hidden = true;
