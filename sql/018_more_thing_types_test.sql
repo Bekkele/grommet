@@ -88,10 +88,10 @@ exception when others then
 end $$;
 
 do $$ begin
-  insert into public.assets (type, name, born_on) values ('pet', 'Old cat', '1900-01-01');
-  insert into rls_test values (14, 'A birth date before 1950 is refused', 'blocked', 'allowed');
+  insert into public.assets (type, name, born_on) values ('pet', 'Old cat', '1899-12-31');
+  insert into rls_test values (14, 'A birth date before 1900 is refused', 'blocked', 'allowed');
 exception when others then
-  insert into rls_test values (14, 'A birth date before 1950 is refused', 'blocked', 'blocked');
+  insert into rls_test values (14, 'A birth date before 1900 is refused', 'blocked', 'blocked');
 end $$;
 
 -- ---------- B, another household ----------

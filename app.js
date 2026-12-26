@@ -10,8 +10,8 @@
 
 // ---------- Supabase connection ----------
 // Paste your values from Supabase: Project Settings → API.
-const SUPABASE_URL = "https://zwbnzadmjqpigpmuyxyk.supabase.co";
-const SUPABASE_ANON_KEY = "sb_publishable_W5KDLAAt0OSFb1avuxIx8g_sfnASLRG";
+const SUPABASE_URL = "https://zenbysgqefvgmrzfevpz.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_vV6sUt2emDSn44rYhC4h2A__84NAYGL";
 
 // Google Cloud → APIs & Services → Clients → "Grommet web" → Client ID.
 // Not a secret: it only names the app to Google (like the key above).
