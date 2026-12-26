@@ -36,7 +36,7 @@
   <!-- Google's own sign-in button (Google Identity Services) -->
   <script src="https://accounts.google.com/gsi/client" async></script>
   <script src="vehicle-models.js?v=1" defer></script>
-  <script src="app.js?v=96" defer></script>
+  <script src="app.js?v=97" defer></script>
 </head>
 <body class="ui-page">
   <a class="skip-link" href="#main">Skip to main content</a>
@@ -226,7 +226,7 @@
         </div>
 
         <!-- Install Grommet as an app. Only shown where the browser can install it
-             (Chrome, Edge) or on iPhone and iPad, until it's installed or "Not now". -->
+             (Chrome, Edge) or on phones and iPads, until it's installed or "Not now". -->
         <section id="install-card" class="ui-card install-card" aria-labelledby="install-heading" hidden>
           <img class="install-icon" src="images/apple-touch-icon.png" alt="" width="48" height="48">
           <div class="install-text">
@@ -1115,6 +1115,8 @@
       <!-- iPhone and iPad: Safari can't install from a button, so the steps -->
       <dialog id="install-dialog" aria-labelledby="install-dialog-heading">
         <h3 id="install-dialog-heading" tabindex="-1" autofocus>Add Grommet to your home screen</h3>
+        <!-- iPhone and iPad (app.js shows the right one) -->
+        <div id="install-help-ios">
         <ol class="install-steps">
           <li><span class="install-step-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3v12M8 7l4-4 4 4"/><path d="M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1"/></svg></span>
             <span>Tap the <strong>Share</strong> button in Safari&rsquo;s toolbar <span class="ui-secondary">(a square with an arrow)</span>.</span></li>
@@ -1124,6 +1126,19 @@
             <span>Tap <strong>Add</strong>. Grommet appears on your home screen.</span></li>
         </ol>
         <p class="ui-hint">Open Grommet from its new icon and sign in once more: the app keeps its own sign-in, separate from Safari.</p>
+        </div>
+        <!-- Android, when the browser has no install prompt of its own -->
+        <div id="install-help-android" hidden>
+        <ol class="install-steps">
+          <li><span class="install-step-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 5h.01M12 12h.01M12 19h.01" stroke-width="4"/></svg></span>
+            <span>Open your browser&rsquo;s <strong>menu</strong> <span class="ui-secondary">(three dots in Chrome, three lines in Samsung Internet)</span>.</span></li>
+          <li><span class="install-step-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M12 8v8M8 12h8"/></svg></span>
+            <span>Tap <strong>Install app</strong> or <strong>Add to Home screen</strong>.</span></li>
+          <li><span class="install-step-icon"><img src="grommy.svg" alt="" width="26" height="26"></span>
+            <span>Tap <strong>Install</strong> or <strong>Add</strong>. Grommet appears with your other apps.</span></li>
+        </ol>
+        <p class="ui-hint">Don&rsquo;t see either one? Open app.getgrommet.ca in Chrome and try again there.</p>
+        </div>
         <div class="actions">
           <button type="button" id="install-dialog-close" class="ui-button ui-button-primary">Got it</button>
         </div>
@@ -1305,7 +1320,7 @@
       <!-- True because the data is stored in Canada (Supabase ca-central-1). -->
       <span class="ui-tag ui-tag-canada"><svg viewBox="-2060 -2060 4120 4120" width="12" height="12" aria-hidden="true" focusable="false"><path fill="#D52B1E" d="m-90 2030 45-863a95 95 0 0 0-111-98l-859 151 116-320a65 65 0 0 0-20-73l-941-762 212-99a65 65 0 0 0 34-79l-186-572 542 115a65 65 0 0 0 73-38l105-247 423 454a65 65 0 0 0 111-57l-204-1052 327 189a65 65 0 0 0 91-27l332-652 332 652a65 65 0 0 0 91 27l327-189-204 1052a65 65 0 0 0 111 57l423-454 105 247a65 65 0 0 0 73 38l542-115-186 572a65 65 0 0 0 34 79l212 99-941 762a65 65 0 0 0-20 73l116 320-859-151a95 95 0 0 0-111 98l45 863z"/></svg> Proudly Canadian</span>
       <!-- The app's version. Raise it with every update (see CLAUDE.md, "Versions"). -->
-      <span class="app-version">Version 0.23.0</span>
+      <span class="app-version">Version 0.23.1</span>
     </p>
   </footer>
 </body>

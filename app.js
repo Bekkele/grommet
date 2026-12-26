@@ -6679,6 +6679,8 @@ function handleSignInChange(session) {
 // Chrome and Edge (Android, computers) offer their own install prompt: we
 // save it and show it when Install is pressed. Safari on iPhone and iPad has
 // no prompt, so Install shows the steps (Share → Add to Home Screen).
+// Android browsers can hold their prompt back, or not have one (Firefox), so
+// there Install shows steps too whenever there's no prompt to open.
 // The card hides once Grommet is opened as an app, or after "Not now"
 // (remembered on this device).
 const installCard = document.getElementById("install-card");
@@ -6686,15 +6688,23 @@ const installBtn = document.getElementById("install-btn");
 const installDialog = document.getElementById("install-dialog");
 let installPrompt = null; // the browser's saved install prompt, if it gave one
 
+const IS_ANDROID = /Android/.test(navigator.userAgent);
 const IS_IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
-  (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1); // iPads ask for the desktop site
+  (!IS_ANDROID && navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1); // iPads ask for the desktop site
+
+// Each kind of phone has its own steps in the pop-up.
+document.getElementById("install-help-ios").hidden = IS_ANDROID;
+document.getElementById("install-help-android").hidden = !IS_ANDROID;
 
 function isInstalledApp() {
   return window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
 }
 
 function updateInstallCard() {
-  const canInstall = installPrompt !== null || IS_IOS;
+  // Chrome's app and its tabs share this note, so the card stays away in both.
+  if (isInstalledApp()) localStorage.setItem("grommet-installed", "yes");
+  const alreadyInstalled = localStorage.getItem("grommet-installed") === "yes";
+  const canInstall = installPrompt !== null || IS_IOS || (IS_ANDROID && !alreadyInstalled);
   const saidNotNow = localStorage.getItem("grommet-install-later") === "yes";
   installCard.hidden = isInstalledApp() || !canInstall || saidNotNow;
 }
@@ -6702,11 +6712,13 @@ function updateInstallCard() {
 window.addEventListener("beforeinstallprompt", (event) => {
   event.preventDefault(); // keep the prompt for our own button
   installPrompt = event;
+  localStorage.removeItem("grommet-installed"); // the browser only offers this when it isn't installed
   updateInstallCard();
 });
 
 window.addEventListener("appinstalled", () => {
   installPrompt = null;
+  localStorage.setItem("grommet-installed", "yes");
   updateInstallCard();
   assetsStatus.classList.remove("error", "working");
   assetsStatus.textContent = "Grommet is installed. Open it from your home screen.";
