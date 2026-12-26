@@ -52,6 +52,7 @@ const joinForm = document.getElementById("join-form");
 const inviteCodeInput = document.getElementById("invite-code");
 const joinBtn = document.getElementById("join-btn");
 const joinResult = document.getElementById("join-result");
+const inviteRefused = document.getElementById("invite-refused");
 const addAssetBtn = document.getElementById("add-asset-btn");
 const assetsStatus = document.getElementById("assets-status");
 
@@ -921,6 +922,12 @@ async function getSignupsSeenAt() {
   return (data.user && data.user.user_metadata || {}).signups_seen_at || null;
 }
 
+// The day something happened, in this device's own time zone. The database
+// stores times in UTC, where an evening in Canada is already the next day.
+function localDay(timestamp) {
+  return toISODate(new Date(timestamp));
+}
+
 // Did this person sign up after "seen"? (Compared as dates: the database
 // and the browser write times in slightly different formats.)
 function signedUpAfter(signup, seen) {
@@ -972,7 +979,7 @@ async function loadSignups() {
     const who = document.createElement("strong");
     who.textContent = s.display_name || s.email;
     // e.g. "bee@example.com · 2026-12-18 · Hamilton household"
-    const details = [s.display_name ? s.email : null, s.signed_up_at.slice(0, 10), s.household_name || "No household yet"];
+    const details = [s.display_name ? s.email : null, localDay(s.signed_up_at), s.household_name || "No household yet"];
     text.append(who, makeMeta(details.filter(Boolean).join(" · "), "ui-secondary"));
     li.append(text);
     if (signedUpAfter(s, seen)) {
@@ -1122,7 +1129,7 @@ function buildFeedbackCard(f) {
   message.textContent = f.message;
 
   // e.g. "Bee · 2026-12-21 · Hamilton household"
-  const who = makeMeta([f.display_name || f.email || "A former member", f.created_at.slice(0, 10), f.household_name]
+  const who = makeMeta([f.display_name || f.email || "A former member", localDay(f.created_at), f.household_name]
     .filter(Boolean).join(" · "), "ui-secondary");
   // e.g. "Version 0.14.0 · #home · 375x812 · Installed app"
   const where = makeMeta(["Version " + (f.app_version || "?"), f.page, f.screen_size,
@@ -1191,7 +1198,7 @@ function buildAccuracyTable(m) {
   name.textContent = m.model;
   const cancelled = m.scans - m.saved;
   caption.append(name, makeMeta(plural(m.scans, "scan") + " · " + m.saved + " saved · " + cancelled + " cancelled · " +
-    m.first_at.slice(0, 10) + " to " + m.last_at.slice(0, 10), "ui-small"));
+    localDay(m.first_at) + " to " + localDay(m.last_at), "ui-small"));
   table.append(caption);
 
   const head = table.createTHead().insertRow();
@@ -1252,8 +1259,8 @@ function buildAdminCard(h) {
 
   const members = makeMeta((h.member_emails || "No members") + " · " + plural(h.member_count, "member"), "ui-secondary admin-card-emails");
   const usage = makeMeta(
-    "Since " + h.created_at.slice(0, 10) + " · " + plural(h.scans_this_month, "scan") + " this month" +
-      (h.last_scan_at ? " · last " + h.last_scan_at.slice(0, 10) : ""),
+    "Since " + localDay(h.created_at) + " · " + plural(h.scans_this_month, "scan") + " this month" +
+      (h.last_scan_at ? " · last " + localDay(h.last_scan_at) : ""),
     "ui-small");
   li.append(top, members, usage);
   if (h.plan_note) li.append(makeMeta("Note: " + h.plan_note, "ui-small"));
@@ -1781,24 +1788,39 @@ joinForm.addEventListener("submit", async (event) => {
   document.getElementById("household-heading").focus();
 });
 
-// Invite links look like …/grommet/#join/ABCD1234. The code is kept for a
-// moment (even through signing in), then filled in on the Household screen.
+// Invite links look like …/#join/ABCD1234. The code is kept in this browser
+// until it's filled in on the Household screen. It's in localStorage, not
+// sessionStorage, because confirming a new account's email opens a new tab,
+// and sessionStorage isn't shared between tabs. Codes expire after 7 days.
+const INVITE_DAYS = 7;
+
 function rememberInviteFromLink() {
   const match = location.hash.match(/^#join\/([A-Za-z0-9]{8})$/);
   if (!match) return false;
-  sessionStorage.setItem("grommet-invite", match[1].toUpperCase());
+  localStorage.setItem("grommet-invite", JSON.stringify({ code: match[1].toUpperCase(), savedAt: Date.now() }));
   history.replaceState(null, "", location.pathname + location.search + "#household");
   return true;
 }
 rememberInviteFromLink();
 
+// The saved code, or null if there isn't one or it's too old to work.
+// Reading it also forgets it, so it's only filled in once.
+function takeSavedInvite() {
+  const saved = localStorage.getItem("grommet-invite");
+  localStorage.removeItem("grommet-invite");
+  if (!saved) return null;
+  const { code, savedAt } = JSON.parse(saved);
+  return Date.now() - savedAt < INVITE_DAYS * 24 * 60 * 60 * 1000 ? code : null;
+}
+
 function fillPendingInvite() {
-  const code = sessionStorage.getItem("grommet-invite");
+  const code = takeSavedInvite();
   if (!code) return;
-  sessionStorage.removeItem("grommet-invite");
+  // After confirming an email you land on Home, so go to where the code is.
+  if (routeTab() !== "household" || routeAssetId() || routeExportId()) location.hash = "household";
+  // This message has its own spot: the join card is hidden for people who share.
   if (document.getElementById("join-card").hidden) {
-    joinResult.classList.add("error");
-    joinResult.textContent = "You already share a household, so you can't join another with that invite.";
+    inviteRefused.textContent = "You already share a household, so you can't join another with that invite.";
     return;
   }
   inviteCodeInput.value = code;
@@ -2802,6 +2824,9 @@ function renderView(moveFocus) {
 
 // Runs when the address changes: a link click or the Back button.
 window.addEventListener("hashchange", () => {
+  // An invite link opened while Grommet was already open in this tab.
+  if (rememberInviteFromLink() && currentHouseholdId) fillPendingInvite();
+  if (routeTab() !== "household") inviteRefused.textContent = "";
   // Old messages go, but a scan that's still running keeps its progress.
   if (!assetsStatus.classList.contains("working")) {
     assetsStatus.classList.remove("error");
@@ -3174,7 +3199,7 @@ async function deleteAsset(asset) {
 
   await loadAssets();
   assetsStatus.classList.remove("error", "working");
-  assetsStatus.textContent = name + " deleted.";
+  assetsStatus.textContent = name + (isLiving(asset) ? " removed." : " deleted.");
   // The card (and its button) is gone, so move focus somewhere sensible.
   document.getElementById("assets-heading").focus();
 }
@@ -3182,6 +3207,14 @@ async function deleteAsset(asset) {
 // Every asset column the form can fill in.
 const ASSET_FIELDS = ["name", "make", "model", "year", "mileage_km", "location", "brand", "notes",
   "species", "born_on", "serial_number", "warranty_until", "gst_number", "year_end_month"];
+
+// Take spaces off both ends of every text box. A box with only spaces becomes
+// empty, so the browser's "fill in this field" message catches it.
+function trimTextBoxes(form) {
+  for (const box of form.querySelectorAll('input[type="text"], textarea')) {
+    if (box.value !== box.value.trim()) box.value = box.value.trim();
+  }
+}
 
 // Turn the form's values into a row for the database.
 // Empty boxes become null, number boxes become whole numbers.
@@ -3204,6 +3237,7 @@ function readAssetForm() {
 // Save the new asset.
 assetForm.addEventListener("submit", async (event) => {
   event.preventDefault();
+  trimTextBoxes(assetForm);
   if (!assetForm.checkValidity()) {
     assetForm.reportValidity();
     return;
@@ -3819,7 +3853,7 @@ function receiptWarnings(r, items) {
   const dateInput = document.getElementById("record-date");
   const costInput = document.getElementById("record-cost");
 
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(r.date || "")) {
+  if (!isRealDate(r.date)) {
     warnings.push({ input: dateInput, label: "Date", text: "No date found, so it's set to today." });
   } else if (r.date > today) {
     warnings.push({ input: dateInput, label: "Date", text: "The receipt seemed to say " + r.date + ", which is in the future, so it's set to today." });
@@ -3960,7 +3994,7 @@ function openReceiptConfirm(path, receipt, problem = null, model = null) {
 
   // A date the date box can't show (not YYYY-MM-DD), or one in the future
   // (always a misread), falls back to today.
-  const dateIsUsable = /^\d{4}-\d{2}-\d{2}$/.test(r.date || "") && r.date <= todayISO();
+  const dateIsUsable = isRealDate(r.date) && r.date <= todayISO();
   dateInput.value = dateIsUsable ? r.date : todayISO();
 
   // "What was done": the AI's short title, e.g. "Oil change".
@@ -4016,9 +4050,6 @@ function receiptNotSaved() {
 async function removeUnsavedReceipt() {
   const path = confirmingReceiptPath;
   confirmingReceiptPath = null;
-  // Put focus back on the button that started it, once the form has closed.
-  setTimeout(focusScanButton);
-
   showReceiptStatus("Not saved. Removing the uploaded receipt…");
   const { data, error } = await db.storage.from("receipts").remove([path]);
 
@@ -4097,8 +4128,9 @@ async function deleteRecord(record) {
   assetsStatus.classList.remove("error", "working");
   assetsStatus.textContent = "Record deleted.";
 
-  // The record's buttons are gone, so move focus to its asset's "Add record" button.
-  focusInView(`[data-add-record-for="${record.asset_id}"]`);
+  // The record's buttons are gone, so move focus to its thing's ⋯ button.
+  // (Add manually is inside that menu, and a closed menu can't take focus.)
+  focusInView(`[data-menu-for="${record.asset_id}"]`);
 }
 
 cancelRecordBtn.addEventListener("click", () => {
@@ -4129,6 +4161,7 @@ function readRecordForm() {
 // Save the record (new or edited).
 recordForm.addEventListener("submit", async (event) => {
   event.preventDefault();
+  trimTextBoxes(recordForm);
   if (!recordForm.checkValidity()) {
     recordForm.reportValidity();
     return;
@@ -4164,6 +4197,9 @@ recordForm.addEventListener("submit", async (event) => {
   }
 
   confirmingReceiptPath = null; // saved, so closing isn't a "Not saved"
+  // One of several receipts: closing starts the next one, which shows its own
+  // progress, and finishScans sums up at the end. So no message for each.
+  const inBatch = fromReceipt && scanTotal > 1;
   if (scanFinal) {
     const hasVehicle = savedAssetIds.some((id) => assetsById.get(id)?.type === "vehicle");
     logScanCheck("saved", scanFinal, hasVehicle);
@@ -4171,23 +4207,21 @@ recordForm.addEventListener("submit", async (event) => {
   recordDialog.close();
   await loadAssets();
   const count = savedAssetIds.length;
-  assetsStatus.classList.remove("error", "working");
-  assetsStatus.textContent =
-    editedId ? "Changes saved."
-      : count > 1 ? count + " records added."
-      : RecordWord(assetsById.get(savedAssetIds[0])) + " added.";
-  if (fromReceipt) {
+  if (!fromReceipt) {
+    assetsStatus.classList.remove("error", "working");
+    assetsStatus.textContent = editedId ? "Changes saved." : RecordWord(assetsById.get(savedAssetIds[0])) + " added.";
+  } else if (!inBatch) {
     const names = savedAssetIds.map((id) => assetTitle(assetsById.get(id)));
     showReceiptStatus(count > 1
       ? count + " records added, each with the receipt attached: " + names.join(", ") + "."
       : "Record added to " + names[0] + ", with the receipt attached.");
   }
 
-  // The page was redrawn, so put focus back where the person was:
-  // the record's Edit button, or the (first) asset's "Add record" button.
-  focusInView(
-    editedId ? `[data-edit-record-id="${editedId}"]` : `[data-add-record-for="${savedAssetIds[0]}"]`
-  );
+  // The page was redrawn, so put focus back where the person was: the
+  // Scan button, the record's Edit button, or the thing's ⋯ button.
+  if (inBatch) return; // finishScans does it after the last receipt
+  if (fromReceipt) focusScanButton();
+  else focusInView(editedId ? `[data-edit-record-id="${editedId}"]` : `[data-menu-for="${savedAssetIds[0]}"]`);
 });
 
 // Every line item row, in order, as data for the database.
@@ -4361,7 +4395,7 @@ function renderExport(asset) {
     parts.push(plural(records.length, recordWord(asset)));
     if (records.length > 0) parts[0] += " from " + records.at(-1).done_on + " to " + records[0].done_on;
   }
-  const total = subtotal(records);
+  const total = subtotal(records.filter(countsInTotals)); // the same records the table adds up
   if (total !== null) parts.push(moneyFormat.format(total) + " in total");
   parts.push("Exported " + todayISO() + " from Grommet");
   summary.textContent = parts.join(" · ");
@@ -4550,6 +4584,11 @@ function toISODate(date) {
   const month = String(date.getMonth() + 1).padStart(2, "0");
   const day = String(date.getDate()).padStart(2, "0");
   return date.getFullYear() + "-" + month + "-" + day;
+}
+
+// True for a full date that exists: not "2024-05" or "2026-02-31".
+function isRealDate(text) {
+  return /^\d{4}-\d{2}-\d{2}$/.test(text || "") && toISODate(parseISODate(text)) === text;
 }
 
 // Add months to a date. Jan 31 + 1 month gives Feb 28 (or 29), not March 3.
@@ -4961,6 +5000,10 @@ const SERVICE_WORDS = [
   ["brakes", /\bbrake/],
   ["tires", /\b(tires?\b|tyres?\b|wheels?\b|alignment|rotat)/],
   ["battery", /\bbatter(y|ies)/],
+  // Cleaning part of the home counts as looking after it, not as a wash
+  ["heating", /^(?=.*\bclean).*\b(furnace|hvac|ducts?\b|boiler|chimney|air condition)/],
+  ["plumbing", /^(?=.*\bclean).*\b(drain|septic|water heater)/],
+  ["garden", /^(?=.*\bclean).*\b(gutter|eavestrough|yard)/],
   ["wash", /\b(wash|detail|clean)/],
   ["purchase", /\b(purchase|bought|finance|lease\b)/],
   ["subscription", /\b(subscription|renewal|membership|connected services)/],
@@ -5715,6 +5758,7 @@ function readReminderForm() {
 
 reminderForm.addEventListener("submit", async (event) => {
   event.preventDefault();
+  trimTextBoxes(reminderForm);
   if (!reminderForm.checkValidity()) {
     reminderForm.reportValidity();
     return;
@@ -6122,6 +6166,10 @@ function finishScans() {
   scanTotal = 0;
   scanNumber = 0;
   scanFinished = false;
+  // Back to the button that started it, unless the person has moved on.
+  // (offsetParent is null when focus is on nothing, or on something hidden,
+  // like a button in the pop-up that just closed.)
+  if (document.activeElement.offsetParent === null) focusScanButton();
 }
 
 // Shrink, upload and read one file, then open its confirm screen.
@@ -6292,8 +6340,10 @@ carfaxInput.addEventListener("change", async () => {
   // Only entries with a date can be saved. Reports list each visit in
   // more than one section; keep one per date and shop, with the most details.
   const byVisit = new Map();
+  let withoutDate = 0;
   for (const record of (data.carfax && data.carfax.records) || []) {
-    if (!record.date || !record.title) continue;
+    if (!record.title) continue;
+    if (!isRealDate(record.date) || record.date > todayISO()) { withoutDate++; continue; }
     const key = record.date + "|" + simplify(record.shop || "");
     const kept = byVisit.get(key);
     const score = (r) => (r.details || "").length + (r.mileage_km !== null ? 1 : 0);
@@ -6308,12 +6358,12 @@ carfaxInput.addEventListener("change", async () => {
   }
 
   showReceiptStatus("Report read. Check the records and tap Add.");
-  openCarfaxChecklist(path, found);
+  openCarfaxChecklist(path, found, withoutDate);
 });
 
 // The checklist: newest first, each ticked unless you already have a
 // record on that date.
-function openCarfaxChecklist(path, records) {
+function openCarfaxChecklist(path, records, withoutDate = 0) {
   carfaxPath = path;
   carfaxRecords = [...records].sort((a, b) => b.date.localeCompare(a.date));
   const asset = assetsById.get(carfaxAssetId);
@@ -6345,7 +6395,9 @@ function openCarfaxChecklist(path, records) {
     "Found " + plural(carfaxRecords.length, "service record") + " for " + assetTitle(asset) + ". " +
     "Untick any you don't want." +
     (alreadyHave === 1 ? " 1 is on a date you already have a record for, so it starts unticked." : "") +
-    (alreadyHave > 1 ? " " + alreadyHave + " are on dates you already have records for, so they start unticked." : "");
+    (alreadyHave > 1 ? " " + alreadyHave + " are on dates you already have records for, so they start unticked." : "") +
+    (withoutDate === 1 ? " 1 more had no usable date, so it's left out." : "") +
+    (withoutDate > 1 ? " " + withoutDate + " more had no usable date, so they're left out." : "");
   carfaxFormError.textContent = "";
   updateCarfaxButton();
   carfaxDialog.showModal();
@@ -6422,6 +6474,9 @@ function resetHouseholdUI() {
   proCheckedThisVisit = false; // check again for whoever signs in next
   joinResult.textContent = "";
   joinForm.reset();
+  inviteRefused.textContent = "";
+  historySearch.value = ""; // so the next person doesn't see what was typed
+  thingsSearch.value = "";
   currentHouseholdId = null;
   showReceiptStatus("");
   assetsStatus.textContent = "";

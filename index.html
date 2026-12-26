@@ -30,13 +30,13 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Grommet">
-  <link rel="stylesheet" href="styles.css?v=87">
+  <link rel="stylesheet" href="styles.css?v=88">
   <!-- Supabase library (loads window.supabase). "defer" runs scripts in order after the page loads. -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
   <!-- Google's own sign-in button (Google Identity Services) -->
   <script src="https://accounts.google.com/gsi/client" async></script>
   <script src="vehicle-models.js?v=1" defer></script>
-  <script src="app.js?v=92" defer></script>
+  <script src="app.js?v=93" defer></script>
 </head>
 <body class="ui-page">
   <a class="skip-link" href="#main">Skip to main content</a>
@@ -463,6 +463,9 @@
           <!-- app.js changes this once a household is set up -->
           <p id="household-description" class="page-description">Your name, your plan, and sharing Grommet with the people you live with.</p>
         </div>
+
+        <!-- Opened an invite link while already sharing a household (app.js: fillPendingInvite) -->
+        <p id="invite-refused" class="message error" role="status"></p>
 
         <!-- Just you: your name and plan. Set up: the household's name, who's in it and the plan. -->
         <div class="ui-card profile-card">
@@ -1295,7 +1298,7 @@
       <!-- Signed in only: opens the feedback pop-up -->
       <span class="footer-feedback" hidden>· <button type="button" id="feedback-footer-btn" class="footer-link-button">Send feedback</button></span>
       <!-- The app's version. Raise it with every update (see CLAUDE.md, "Versions"). -->
-      <span class="app-version">Version 0.20.0</span>
+      <span class="app-version">Version 0.20.1</span>
     </p>
   </footer>
 </body>
