@@ -956,6 +956,15 @@ async function checkNewSignups() {
   signupNotice.hidden = count === 0;
 }
 
+// "Last seen 2026-12-24 · Last sign-in 2026-12-19" (sql/032). People stay
+// signed in, so the two can be days apart. Last seen is approximate.
+function lastSeenText(s) {
+  if (s.last_seen_at === undefined) return ""; // sql/032 hasn't been run yet
+  if (!s.last_seen_at) return "Never signed in";
+  return "Last seen " + localDay(s.last_seen_at) +
+    (s.last_sign_in_at ? " · Last sign-in " + localDay(s.last_sign_in_at) : "");
+}
+
 // Admin: the 50 newest accounts, with "New" on ones since your last visit.
 async function loadSignups() {
   const status = document.getElementById("signups-status");
@@ -978,9 +987,10 @@ async function loadSignups() {
     const text = document.createElement("div");
     const who = document.createElement("strong");
     who.textContent = s.display_name || s.email;
-    // e.g. "bee@example.com · 2026-12-18 · Hamilton household"
-    const details = [s.display_name ? s.email : null, localDay(s.signed_up_at), s.household_name || "No household yet"];
+    // e.g. "bee@example.com · Joined 2026-12-18 · Hamilton household"
+    const details = [s.display_name ? s.email : null, "Joined " + localDay(s.signed_up_at), s.household_name || "No household yet"];
     text.append(who, makeMeta(details.filter(Boolean).join(" · "), "ui-secondary"));
+    if (lastSeenText(s)) text.append(makeMeta(lastSeenText(s), "ui-secondary"));
     li.append(text);
     if (signedUpAfter(s, seen)) {
       const badge = document.createElement("span");
