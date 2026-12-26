@@ -30,7 +30,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Grommet">
-  <link rel="stylesheet" href="styles.css?v=88">
+  <link rel="stylesheet" href="styles.css?v=89">
   <!-- Supabase library (loads window.supabase). "defer" runs scripts in order after the page loads. -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
   <!-- Google's own sign-in button (Google Identity Services) -->
@@ -1297,8 +1297,10 @@
     <p>Grommet · <span id="year"></span> · <a href="privacy.html">Privacy</a>
       <!-- Signed in only: opens the feedback pop-up -->
       <span class="footer-feedback" hidden>· <button type="button" id="feedback-footer-btn" class="footer-link-button">Send feedback</button></span>
+      <!-- True because the data is stored in Canada (Supabase ca-central-1). -->
+      <span class="ui-tag ui-tag-canada"><svg viewBox="-2060 -2060 4120 4120" width="12" height="12" aria-hidden="true" focusable="false"><path fill="#D52B1E" d="m-90 2030 45-863a95 95 0 0 0-111-98l-859 151 116-320a65 65 0 0 0-20-73l-941-762 212-99a65 65 0 0 0 34-79l-186-572 542 115a65 65 0 0 0 73-38l105-247 423 454a65 65 0 0 0 111-57l-204-1052 327 189a65 65 0 0 0 91-27l332-652 332 652a65 65 0 0 0 91 27l327-189-204 1052a65 65 0 0 0 111 57l423-454 105 247a65 65 0 0 0 73 38l542-115-186 572a65 65 0 0 0 34 79l212 99-941 762a65 65 0 0 0-20 73l116 320-859-151a95 95 0 0 0-111 98l45 863z"/></svg> Proudly Canadian</span>
       <!-- The app's version. Raise it with every update (see CLAUDE.md, "Versions"). -->
-      <span class="app-version">Version 0.21.1</span>
+      <span class="app-version">Version 0.22.0</span>
     </p>
   </footer>
 </body>
