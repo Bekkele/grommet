@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300" width="960" height="600" role="img" aria-label="Grommy the snail between a receipt and a reminder bell">
+  <!-- The app's sign-in picture (index.html: auth-art) as one file, for getgrommet.ca.
+       A picture file can't load other files, so Grommy and the motion are inside it. -->
+  <style>
+    @media (prefers-reduced-motion: no-preference) {
+      .art-float { animation: art-float 6s ease-in-out infinite alternate; }
+      .art-grommy { --drift: -9px; }
+      .art-receipt { --drift: 10px; animation-duration: 4.6s; }
+      .art-bell { --drift: -13px; animation-duration: 3.8s; }
+      .art-plus-a { --drift: 7px; animation-duration: 5.2s; }
+      .art-plus-b { --drift: -6px; animation-duration: 4.2s; }
+      .art-ring { transform-box: fill-box; transform-origin: center; animation: art-turn 90s linear infinite; }
+    }
+    @keyframes art-float {
+      from { transform: translateY(calc(var(--drift) * -0.5)); }
+      to { transform: translateY(var(--drift)); }
+    }
+    @keyframes art-turn { to { transform: rotate(360deg); } }
+  </style>
+  <defs>
+    <pattern id="auth-dots" width="17" height="17" patternUnits="userSpaceOnUse"><circle cx="3" cy="3" r="1.2" fill="#B3CBE9"/></pattern>
+  </defs>
+  <rect width="480" height="300" fill="url(#auth-dots)"/>
+  <circle cx="240" cy="150" r="138" fill="#CFE1F8" stroke="#A9C8EF"/>
+  <circle class="art-ring" cx="240" cy="150" r="118" fill="none" stroke="#7FAEE6" stroke-dasharray="5 6"/>
+  <g class="art-float art-receipt"><g transform="rotate(-15 110 160)">
+    <rect x="68" y="104" width="100" height="112" rx="12" fill="#FFFFFF" stroke="#D5E3F5"/>
+    <g transform="translate(98 122) scale(1.15)" fill="none" stroke="#0A66D6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3v18l2.3-1.5L9.7 21l2.3-1.5 2.3 1.5 2.4-1.5L19 21V3l-2.3 1.5L14.3 3 12 4.5 9.7 3 7.3 4.5 5 3Z"/><path d="M9 9h6M9 13h6"/></g>
+    <path d="M92 166h40M98 178h28" stroke="#A9C8EF" stroke-width="3" stroke-linecap="round"/>
+  </g></g>
+  <g class="art-float art-grommy"><g transform="rotate(-7 240 150)"><svg x="132" y="42" width="216" height="216" viewBox="0 0 200 200">
+<rect x="0" y="0" width="200" height="200" rx="46" fill="#E4574A"/>
+<path d="M 138 16 L 184 24 L 174 90 L 128 82 Z" fill="#FFFFFF" stroke="#1B1B1F" stroke-width="6" stroke-linejoin="round"/>
+<path d="M 146 32 L 172 37 M 144 44 L 164 48 M 142 56 L 168 61" fill="none" stroke="#6E675F" stroke-width="4" stroke-linecap="round"/>
+<rect x="22" y="134" width="164" height="36" rx="18" fill="#FFF1DC" stroke="#1B1B1F" stroke-width="6"/>
+<circle cx="124" cy="94" r="60" fill="#D99A2B" stroke="#1B1B1F" stroke-width="6"/>
+<circle cx="124" cy="94" r="47" fill="none" stroke="#B87A1E" stroke-width="3"/>
+<path d="M 177 106 A 54 54 0 0 1 134 147" fill="none" stroke="#B87A1E" stroke-width="7" stroke-linecap="round"/>
+<path d="M 76 74 A 52 52 0 0 1 104 45" fill="none" stroke="#FFF6E6" stroke-width="7" stroke-linecap="round" opacity="0.85"/>
+<circle cx="126" cy="93" r="36" fill="#F4CF7A" stroke="#1B1B1F" stroke-width="6"/>
+<circle cx="126" cy="93" r="22" fill="#9C6417" stroke="#1B1B1F" stroke-width="5"/>
+<circle cx="129" cy="97" r="16" fill="#E4574A"/>
+<path d="M 100 84 A 28 28 0 0 1 114 68" fill="none" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round" opacity="0.9"/>
+<path d="M 50 78 L 42 52" fill="none" stroke="#1B1B1F" stroke-width="6" stroke-linecap="round"/>
+<path d="M 70 78 L 78 52" fill="none" stroke="#1B1B1F" stroke-width="6" stroke-linecap="round"/>
+<circle cx="41" cy="48" r="7" fill="#1B1B1F"/><circle cx="79" cy="48" r="7" fill="#1B1B1F"/>
+<circle cx="60" cy="112" r="36" fill="#FFF1DC" stroke="#1B1B1F" stroke-width="6"/>
+<circle cx="47" cy="106" r="10" fill="#1B1B1F"/><circle cx="73" cy="106" r="10" fill="#1B1B1F"/><circle cx="50.5" cy="102" r="3.6" fill="#FFFFFF"/><circle cx="76.5" cy="102" r="3.6" fill="#FFFFFF"/>
+<ellipse cx="36" cy="124" rx="7" ry="4" fill="#F2A39B"/><ellipse cx="84" cy="124" rx="7" ry="4" fill="#F2A39B"/>
+<path d="M 54 125 Q 60 131 66 125" fill="none" stroke="#1B1B1F" stroke-width="4.5" stroke-linecap="round"/>
+</svg></g></g>
+  <g class="art-float art-bell"><g transform="rotate(12 384 168)">
+    <rect x="340" y="124" width="86" height="86" rx="18" fill="#FBE6B5" stroke="#F0D48C"/>
+    <g transform="translate(364 148) scale(1.6)" fill="none" stroke="#5E3B00" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 1 1 12 0v5l2 2H4l2-2Z"/><path d="M10 21h4"/></g>
+  </g>
+  <circle cx="429" cy="136" r="13" fill="#0A66D6"/>
+  <path d="m423 136 4 4 8-8" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></g>
+  <g stroke="#0A66D6" stroke-width="2" stroke-linecap="round"><path class="art-float art-plus-a" d="M36 62h28M50 48v28M400 252h32M416 236v32"/><path class="art-float art-plus-b" d="M420 50h24M432 38v24M76 262h22M87 251v22"/></g>
+  <circle class="art-float art-plus-b" cx="42" cy="206" r="3.5" fill="#0A66D6"/>
+</svg>
