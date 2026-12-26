@@ -30,13 +30,13 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Grommet">
-  <link rel="stylesheet" href="styles.css?v=89">
+  <link rel="stylesheet" href="styles.css?v=90">
   <!-- Supabase library (loads window.supabase). "defer" runs scripts in order after the page loads. -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
   <!-- Google's own sign-in button (Google Identity Services) -->
   <script src="https://accounts.google.com/gsi/client" async></script>
   <script src="vehicle-models.js?v=1" defer></script>
-  <script src="app.js?v=95" defer></script>
+  <script src="app.js?v=96" defer></script>
 </head>
 <body class="ui-page">
   <a class="skip-link" href="#main">Skip to main content</a>
@@ -143,7 +143,8 @@
 
       <div class="auth-main">
       <p class="auth-pill"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Private to your household</p>
-      <!-- The words here change between signing in and creating an account (app.js: setAuthMode) -->
+      <!-- The words here change between signing in, creating an account and
+           resetting a password (app.js: AUTH_MODES) -->
       <h2 id="auth-heading" class="auth-title" tabindex="-1">Welcome back.</h2>
       <p id="auth-intro" class="auth-lead">Sign in to see what&rsquo;s due, what you&rsquo;ve spent and every receipt.</p>
 
@@ -164,14 +165,14 @@
       </button>
       <p class="auth-or" aria-hidden="true">or use your email</p>
       <form id="auth-form" novalidate>
-        <div class="ui-field">
+        <div class="ui-field auth-email-field">
           <label for="email">Email address</label>
           <div class="input-with-icon">
             <svg class="input-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>
             <input id="email" name="email" type="email" autocomplete="email" required placeholder="you@example.com">
           </div>
         </div>
-        <div class="ui-field">
+        <div class="ui-field auth-password-field">
           <label for="password">Password</label>
           <div class="input-with-icon">
             <svg class="input-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
@@ -183,7 +184,11 @@
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/><path id="password-toggle-slash" d="m4 4 16 16" hidden/></svg>
             </button>
           </div>
-          <p id="password-hint" class="ui-hint">At least 6 characters.</p>
+          <div class="password-help">
+            <p id="password-hint" class="ui-hint">At least 6 characters.</p>
+            <!-- Only shown when signing in (styles.css) -->
+            <button type="button" id="forgot-btn" class="ui-link-button">Forgot password?</button>
+          </div>
         </div>
         <div class="actions">
           <button type="submit" id="sign-in-btn" class="ui-button ui-button-primary auth-submit">
@@ -1300,7 +1305,7 @@
       <!-- True because the data is stored in Canada (Supabase ca-central-1). -->
       <span class="ui-tag ui-tag-canada"><svg viewBox="-2060 -2060 4120 4120" width="12" height="12" aria-hidden="true" focusable="false"><path fill="#D52B1E" d="m-90 2030 45-863a95 95 0 0 0-111-98l-859 151 116-320a65 65 0 0 0-20-73l-941-762 212-99a65 65 0 0 0 34-79l-186-572 542 115a65 65 0 0 0 73-38l105-247 423 454a65 65 0 0 0 111-57l-204-1052 327 189a65 65 0 0 0 91-27l332-652 332 652a65 65 0 0 0 91 27l327-189-204 1052a65 65 0 0 0 111 57l423-454 105 247a65 65 0 0 0 73 38l542-115-186 572a65 65 0 0 0 34 79l212 99-941 762a65 65 0 0 0-20 73l116 320-859-151a95 95 0 0 0-111 98l45 863z"/></svg> Proudly Canadian</span>
       <!-- The app's version. Raise it with every update (see CLAUDE.md, "Versions"). -->
-      <span class="app-version">Version 0.22.0</span>
+      <span class="app-version">Version 0.23.0</span>
     </p>
   </footer>
 </body>

@@ -23,6 +23,10 @@ if (SUPABASE_URL.startsWith("PASTE")) {
   throw new Error("Supabase URL and anon key are missing in app.js");
 }
 
+// The address the page opened with. Links in our emails add details to it,
+// and Supabase tidies them away, so keep a copy first.
+const PAGE_OPENED_WITH = window.location.hash;
+
 const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
 // ---------- Page elements ----------
@@ -35,6 +39,7 @@ const passwordInput = document.getElementById("password");
 const signInBtn = document.getElementById("sign-in-btn");
 const authSwitchBtn = document.getElementById("auth-switch-btn");
 const googleBtn = document.getElementById("google-btn");
+const forgotBtn = document.getElementById("forgot-btn");
 const signOutBtn = document.getElementById("sign-out-btn");
 const authMessage = document.getElementById("auth-message");
 const userEmail = document.getElementById("user-email");
@@ -141,16 +146,16 @@ function showMessage(text, isError = false) {
   authMessage.classList.remove("check-email");
 }
 
-// After Create account: a red notice with Grommy that rattles, so people
-// notice they have to confirm their email before they can sign in.
-function showCheckEmail() {
+// After Create account or Email me a link: a red notice with Grommy that
+// rattles, so people notice the next step is in their email.
+function showCheckEmail(message) {
   const grommy = document.createElement("img");
   grommy.src = "grommy.svg";
   grommy.alt = "";
   grommy.width = 48;
   grommy.height = 48;
   const text = document.createElement("span");
-  text.textContent = "Check your email for a link to confirm your account, then sign in here.";
+  text.textContent = message;
   authMessage.replaceChildren(grommy, text);
   authMessage.classList.remove("error", "check-email");
   void authMessage.offsetWidth; // restarts the rattle if it's shown again
@@ -176,40 +181,87 @@ passwordToggle.addEventListener("click", () => {
 // Hide it again when the form is cleared, so it isn't left showing.
 authForm.addEventListener("reset", () => setPasswordVisible(false));
 
-// ---------- Sign in or create an account ----------
-// One form does both. "Create an account" changes its words and what the
-// main button does, so nobody signs in by mistake when they meant to sign up.
-let isSigningUp = false;
+// ---------- Sign in, create an account or reset a password ----------
+// One form does all four jobs. Each "mode" below changes its words and what
+// the main button does, so the button always does what it says.
+const AUTH_MODES = {
+  "sign-in": {
+    heading: "Welcome back.",
+    intro: "Sign in to see what\u2019s due, what you\u2019ve spent and every receipt.",
+    button: "Sign in",
+    switchText: "New to Grommet?",
+    switchButton: "Create an account",
+    placeholder: "Enter your password",
+  },
+  "sign-up": {
+    heading: "Create your account.",
+    intro: "Free to start. Track your car, home, pets and more, on your own or with your household.",
+    button: "Create account",
+    switchText: "Already have an account?",
+    switchButton: "Sign in",
+    placeholder: "Choose a password",
+  },
+  // Asks for a reset link by email
+  "forgot": {
+    heading: "Reset your password.",
+    intro: "Enter your email address and we\u2019ll send you a link to choose a new password.",
+    button: "Email me a link",
+    switchText: "Remembered it?",
+    switchButton: "Sign in",
+    placeholder: "",
+  },
+  // After opening the link in that email
+  "new-password": {
+    heading: "Choose a new password.",
+    intro: "You\u2019ll use it the next time you sign in.",
+    button: "Save password",
+    switchText: "Changed your mind?",
+    switchButton: "Keep my old password",
+    placeholder: "Choose a password",
+  },
+};
+let authMode = "sign-in";
 
-function setAuthMode(signUp) {
-  isSigningUp = signUp;
-  document.getElementById("auth-heading").textContent = signUp ? "Create your account." : "Welcome back.";
-  document.getElementById("auth-intro").textContent = signUp
-    ? "Free to start. Track your car, home, pets and more, on your own or with your household."
-    : "Sign in to see what\u2019s due, what you\u2019ve spent and every receipt.";
-  document.getElementById("sign-in-label").textContent = signUp ? "Create account" : "Sign in";
-  document.getElementById("auth-switch-text").textContent = signUp ? "Already have an account?" : "New to Grommet?";
-  authSwitchBtn.textContent = signUp ? "Sign in" : "Create an account";
+function setAuthMode(mode) {
+  authMode = mode;
+  const words = AUTH_MODES[mode];
+  authScreen.dataset.mode = mode; // styles.css hides the parts a mode doesn't need
+  document.getElementById("auth-heading").textContent = words.heading;
+  document.getElementById("auth-intro").textContent = words.intro;
+  document.getElementById("sign-in-label").textContent = words.button;
+  document.getElementById("auth-switch-text").textContent = words.switchText;
+  authSwitchBtn.textContent = words.switchButton;
+  passwordInput.placeholder = words.placeholder;
   // Password managers offer a new password, or fill in the saved one.
-  passwordInput.autocomplete = signUp ? "new-password" : "current-password";
-  passwordInput.placeholder = signUp ? "Choose a password" : "Enter your password";
+  passwordInput.autocomplete = mode === "sign-in" ? "current-password" : "new-password";
+  // A switched-off box isn't checked, so "forgot" only needs the email.
+  passwordInput.disabled = mode === "forgot";
+}
+
+// Change mode because someone pressed a link on the form.
+function switchAuthMode(mode) {
+  setAuthMode(mode);
+  showMessage("");
+  document.getElementById("auth-heading").focus(); // screen readers hear what changed
 }
 
 authSwitchBtn.addEventListener("click", () => {
-  setAuthMode(!isSigningUp);
-  showMessage("");
-  document.getElementById("auth-heading").focus(); // screen readers hear what changed
+  if (authMode === "new-password") finishNewPassword();
+  else switchAuthMode(authMode === "sign-in" ? "sign-up" : "sign-in");
 });
+
+forgotBtn.addEventListener("click", () => switchAuthMode("forgot"));
 
 // "Welcome back." only makes sense if someone has signed in on this device
 // before. New visitors start on "Create your account."
 // (Remembered in this browser only; no personal details are saved.)
-setAuthMode(localStorage.getItem("grommet-signed-in-before") !== "yes");
+setAuthMode(localStorage.getItem("grommet-signed-in-before") === "yes" ? "sign-in" : "sign-up");
 
 // Disable the buttons while we wait for Supabase, so people can't double-click.
 function setBusy(isBusy) {
   signInBtn.disabled = isBusy;
   authSwitchBtn.disabled = isBusy;
+  forgotBtn.disabled = isBusy;
   googleBtn.disabled = isBusy;
 }
 
@@ -224,12 +276,13 @@ function showScreen(session) {
     const meta = session.user.user_metadata || {};
     currentFirstName = (meta.full_name || meta.name || "").trim().split(" ")[0];
     authScreen.hidden = true;
-    setAuthMode(false); // ready for the next sign-in
+    setAuthMode("sign-in"); // ready for the next sign-in
     localStorage.setItem("grommet-signed-in-before", "yes");
     homeScreen.hidden = false;
   } else {
     homeScreen.hidden = true;
     authScreen.hidden = false;
+    if (authMode === "new-password") setAuthMode("sign-in"); // signed out before saving it
     drawGoogleButton(); // now that the screen shows, fit the button to it
   }
   // The tabs and household name only make sense once signed in.
@@ -257,7 +310,9 @@ function formIsValid() {
 authForm.addEventListener("submit", (event) => {
   event.preventDefault(); // stop the page from reloading
   if (!formIsValid()) return;
-  if (isSigningUp) createAccount();
+  if (authMode === "sign-up") createAccount();
+  else if (authMode === "forgot") sendResetLink();
+  else if (authMode === "new-password") saveNewPassword();
   else signIn();
 });
 
@@ -301,13 +356,77 @@ async function createAccount() {
     showMessage(error.message, true);
   } else if (!data.session) {
     // Supabase wants the person to confirm their email first.
-    showCheckEmail();
+    showCheckEmail("Check your email for a link to confirm your account, then sign in here.");
     authForm.reset();
-    setAuthMode(false); // next step: sign in, once confirmed
+    setAuthMode("sign-in"); // next step: sign in, once confirmed
   } else {
     showMessage("");
     authForm.reset();
   }
+}
+
+// ---------- Forgot password ----------
+// 1. Supabase emails a link (design/emails/reset-password.html).
+async function sendResetLink() {
+  setBusy(true);
+  showMessage("Sending the link\u2026");
+  const email = emailInput.value.trim();
+  const { error } = await db.auth.resetPasswordForEmail(email, {
+    redirectTo: window.location.origin + window.location.pathname,
+  });
+  setBusy(false);
+
+  if (error) {
+    showMessage(error.message, true);
+    return;
+  }
+  setAuthMode("sign-in");
+  // Says "if" on purpose, so nobody can use this to find out who has an account.
+  showCheckEmail("If " + email + " has a Grommet account, we\u2019ve sent it a link to choose a new password.");
+}
+
+// 2. The link opens Grommet already signed in, with "type=recovery" in the
+// address. Until they've chosen a password, we show the form instead of Home.
+let isChoosingPassword = /[#&]type=recovery(&|$)/.test(PAGE_OPENED_WITH);
+
+function showNewPasswordForm(session) {
+  loading.hidden = true;
+  homeScreen.hidden = true;
+  authScreen.hidden = false;
+  if (authMode === "new-password") return; // already showing
+  setAuthMode("new-password");
+  emailInput.value = session.user.email; // hidden, but tells password managers whose it is
+  document.getElementById("auth-heading").focus();
+}
+
+async function saveNewPassword() {
+  setBusy(true);
+  showMessage("Saving your password\u2026");
+  const { error } = await db.auth.updateUser({ password: passwordInput.value });
+  setBusy(false);
+
+  if (error) {
+    showMessage(error.message, true);
+    return;
+  }
+  await finishNewPassword();
+  assetsStatus.classList.remove("error", "working");
+  assetsStatus.textContent = "Password changed.";
+}
+
+// 3. Carry on to Home, with the new password or the old one.
+async function finishNewPassword() {
+  isChoosingPassword = false;
+  showMessage("");
+  authForm.reset();
+  const { data } = await db.auth.getSession();
+  handleSignInChange(data.session);
+}
+
+// A link that's too old, or was already used, comes back with an error.
+if (/[#&]error_code=/.test(PAGE_OPENED_WITH)) {
+  showMessage("That link has expired or was already used. If you still need one, choose \u201cForgot password?\u201d or create your account again.", true);
+  setAuthMode("sign-in");
 }
 
 // ---------- Sign in with Google ----------
@@ -6522,6 +6641,12 @@ let currentUserId = undefined;
 
 // Runs once on page load, and again whenever the sign-in state changes.
 db.auth.onAuthStateChange((event, session) => {
+  if (!session) isChoosingPassword = false; // the reset link didn't work
+  if (isChoosingPassword) showNewPasswordForm(session);
+  else handleSignInChange(session);
+});
+
+function handleSignInChange(session) {
   const newUserId = session ? session.user.id : null;
   const userChanged = newUserId !== currentUserId;
   const isFirstLoad = currentUserId === undefined;
@@ -6548,7 +6673,7 @@ db.auth.onAuthStateChange((event, session) => {
       showWelcomeIfNew(session.user);
     }, 0);
   }
-});
+}
 
 // ---------- Install Grommet as an app ----------
 // Chrome and Edge (Android, computers) offer their own install prompt: we

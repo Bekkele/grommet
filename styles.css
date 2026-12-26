@@ -2862,6 +2862,27 @@ body:has(#auth-screen:not([hidden])) .site-header {
   text-align: center;
 }
 
+/* The hint on the left, "Forgot password?" on the right */
+.password-help {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 12px;
+}
+
+.password-help .ui-link-button {
+  margin-left: auto;
+}
+
+/* Each job the form does hides what it doesn't need (app.js: AUTH_MODES) */
+.auth-screen:not([data-mode="sign-in"]) #forgot-btn,
+.auth-screen[data-mode="forgot"] .auth-password-field,
+.auth-screen[data-mode="new-password"] .auth-email-field,
+.auth-screen:is([data-mode="forgot"], [data-mode="new-password"]) :is(.google-button-slot, #google-btn, .auth-or) {
+  display: none;
+}
+
 /* Tablets: the form sits in the middle of the window */
 @media (min-width: 48rem) {
   body:has(#auth-screen:not([hidden])) {
