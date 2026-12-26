@@ -30,13 +30,13 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Grommet">
-  <link rel="stylesheet" href="styles.css?v=86">
+  <link rel="stylesheet" href="styles.css?v=87">
   <!-- Supabase library (loads window.supabase). "defer" runs scripts in order after the page loads. -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
   <!-- Google's own sign-in button (Google Identity Services) -->
   <script src="https://accounts.google.com/gsi/client" async></script>
   <script src="vehicle-models.js?v=1" defer></script>
-  <script src="app.js?v=91" defer></script>
+  <script src="app.js?v=92" defer></script>
 </head>
 <body class="ui-page">
   <a class="skip-link" href="#main">Skip to main content</a>
@@ -1060,10 +1060,11 @@
               </div>
             </li>
             <li class="carousel-slide tint-green" data-version="1" aria-roledescription="slide">
-              <div class="carousel-art"><img src="images/onboarding-things.svg?v=2" alt="" width="200" height="200"></div>
+              <!-- The categories, side by side. Filled by app.js -->
+              <div class="carousel-art"><ul id="welcome-categories" class="category-list"></ul></div>
               <div class="carousel-text">
                 <h3>Every thing in one place</h3>
-                <p>Your car, furnace and appliances each keep their own history, receipts included.</p>
+                <p>Your car, home, pets, health and small business each keep their own history, receipts included.</p>
               </div>
             </li>
             <li class="carousel-slide tint-blue" data-version="1" aria-roledescription="slide">
@@ -1294,7 +1295,7 @@
       <!-- Signed in only: opens the feedback pop-up -->
       <span class="footer-feedback" hidden>· <button type="button" id="feedback-footer-btn" class="footer-link-button">Send feedback</button></span>
       <!-- The app's version. Raise it with every update (see CLAUDE.md, "Versions"). -->
-      <span class="app-version">Version 0.19.2</span>
+      <span class="app-version">Version 0.20.0</span>
     </p>
   </footer>
 </body>

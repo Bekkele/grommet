@@ -428,7 +428,23 @@ googleBtn.addEventListener("click", async () => {
 // Supabase account (user_metadata), so it follows them to every device.
 // A slide with data-feature is skipped for returning people who have
 // already opened that feature (see markFeatureUsed).
-const WELCOME_VERSION = 2;
+//
+// To announce a new category: add it to NEW_CATEGORIES with the next version
+// number and raise WELCOME_VERSION. Its slide is made for you.
+const WELCOME_VERSION = 3;
+
+// Categories added since the first welcome. Only returning people see these
+// (to someone new, every category is new). Up to 3 get a slide each; more
+// than 3 share one slide. tint is a pale version of the category's colour.
+const NEW_CATEGORIES = [
+  {
+    type: "business",
+    version: 3,
+    tint: "#F1E6DC",
+    text: "Keep your business's expenses and receipts together, with the sales tax you paid. Add it from Things.",
+  },
+];
+const MOST_CATEGORY_SLIDES = 3;
 
 // Features this person has opened, e.g. "insights". Saved in their
 // account as used_insights: true, and read again at each sign-in.
@@ -507,6 +523,73 @@ async function saveWelcomeSeen() {
   if (error) console.error("Couldn't save that the welcome was seen:", error.message);
 }
 
+// Makes the slides for categories this person hasn't been told about.
+function addCategorySlides(seen) {
+  // Clear any left from an earlier sign-in on this page.
+  carouselTrack.querySelectorAll(".category-slide").forEach((slide) => slide.remove());
+  if (seen === 0) return;
+
+  const unseen = NEW_CATEGORIES.filter((category) => category.version > seen);
+  if (unseen.length > MOST_CATEGORY_SLIDES) {
+    carouselTrack.append(makeCategorySlide(
+      unseen,
+      unseen.length + " new categories",
+      "Grommet can look after more of your life. Add any of these from Things.",
+      "#DDE9FA"
+    ));
+    return;
+  }
+  for (const category of unseen) {
+    carouselTrack.append(makeCategorySlide(
+      [category], "New: " + TYPE_LABELS[category.type], category.text, category.tint
+    ));
+  }
+}
+
+// Fills a list with categories: each one's picture with its name under it.
+function fillCategoryList(list, types) {
+  list.replaceChildren(...types.map((type) => {
+    const item = document.createElement("li");
+    const name = document.createElement("span");
+    name.textContent = TYPE_LABELS[type];
+    item.append(makeTile({ type }), name);
+    return item;
+  }));
+}
+
+// One slide: the categories' pictures on their own colours, then the words.
+// With several, each picture has its name under it.
+function makeCategorySlide(categories, title, text, tint) {
+  const slide = document.createElement("li");
+  slide.className = "carousel-slide category-slide";
+  slide.setAttribute("aria-roledescription", "slide");
+  slide.style.setProperty("--tint", tint);
+
+  const art = document.createElement("div");
+  art.className = "carousel-art";
+  if (categories.length === 1) {
+    const tile = makeTile(categories[0]);
+    tile.classList.add("category-tile-big");
+    art.append(tile);
+  } else {
+    const list = document.createElement("ul");
+    list.className = "category-list";
+    fillCategoryList(list, categories.map((category) => category.type));
+    art.append(list);
+  }
+
+  const words = document.createElement("div");
+  words.className = "carousel-text";
+  const heading = document.createElement("h3");
+  heading.textContent = title;
+  const paragraph = document.createElement("p");
+  paragraph.textContent = text;
+  words.append(heading, paragraph);
+
+  slide.append(art, words);
+  return slide;
+}
+
 // Called after sign-in. Opens the dialog if there's anything new to show.
 function showWelcomeIfNew(user) {
   const seen = (user.user_metadata || {}).welcome_seen || 0;
@@ -514,6 +597,14 @@ function showWelcomeIfNew(user) {
 
   // Opening the app straight on Insights counts as having found it.
   if (routeTab() === "insights") markFeatureUsed("insights");
+
+  // "Every thing in one place" shows every category except Other, so a new
+  // category appears there by itself.
+  fillCategoryList(
+    document.getElementById("welcome-categories"),
+    Object.keys(TYPE_LABELS).filter((type) => type !== "other")
+  );
+  addCategorySlides(seen);
 
   // First time: every slide. Later: only slides newer than what this person
   // has seen, minus features they've already opened.

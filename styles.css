@@ -3110,6 +3110,77 @@ body:has(#auth-screen:not([hidden])) .site-header {
   box-shadow: 0 18px 40px rgba(27, 27, 31, 0.15);
 }
 
+/* A new category: its sticker on its own colour, as big as the other pictures */
+.category-tile-big {
+  width: min(60vw, 220px);
+  height: auto;
+  aspect-ratio: 1;
+  border-radius: 48px;
+  box-shadow: 0 18px 40px rgba(27, 27, 31, 0.15);
+}
+
+.category-tile-big svg {
+  width: 68%;
+  height: auto;
+}
+
+/* Several categories side by side on one slide. Four to a row, except
+   five or six, which go three to a row. */
+.category-list {
+  --per-row: 4;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 20px 12px;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.category-list:has(> :nth-child(5)):not(:has(> :nth-child(7))) {
+  --per-row: 3;
+}
+
+.category-list li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: calc((100% - 12px * (var(--per-row) - 1)) / var(--per-row));
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.category-list .ui-tile {
+  width: min(100%, 72px);
+  height: auto;
+  aspect-ratio: 1;
+  border-radius: 18px;
+}
+
+.category-list .ui-tile svg {
+  width: 72%;
+  height: auto;
+}
+
+/* The category pictures float gently, each starting at a different moment so
+   they don't move as one block. The names stay still, so they're easy to
+   read. Reuses art-float from the sign-in picture. */
+@media (prefers-reduced-motion: no-preference) {
+  .category-list .ui-tile,
+  .category-tile-big {
+    --drift: -6px;
+    animation: art-float 2.4s ease-in-out infinite alternate;
+  }
+
+  .category-tile-big { --drift: -12px; }
+
+  .category-list li:nth-child(3n + 2) .ui-tile { animation-delay: -0.9s; }
+  .category-list li:nth-child(3n) .ui-tile { animation-delay: -1.7s; }
+}
+
 /* The white sheet with the words, overlapping the picture's bottom edge */
 .carousel-text {
   display: flex;
