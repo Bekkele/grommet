@@ -1592,6 +1592,13 @@ body.signed-in .tagline {
   min-width: 0;
 }
 
+/* A long name or email ends in "…" */
+#household-pill-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* Who's signed in: only shown in the sidebar (tablet and desktop) */
 .household-pill-user {
   display: none;
@@ -1603,6 +1610,7 @@ body.signed-in .tagline {
 }
 
 .household-pill-initial {
+  flex-shrink: 0;                  /* stays round */
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1629,6 +1637,28 @@ body.exporting .ui-tabbar {
 
   body.signed-in.exporting {
     padding-bottom: 0;
+  }
+
+  /* The household button stops before the logo; long names end in "…".
+     202px = the logo (158px), the page's edges (16px each) and a 12px gap. */
+  .household-pill {
+    max-width: calc(100% - 202px);
+  }
+}
+
+/* The smallest phones: just the round initial. The name is hidden from
+   view only, so screen readers still read it. */
+@media (max-width: 349px) {
+  .household-pill {
+    padding: 0 6px;
+  }
+
+  .household-pill-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
 }
 
