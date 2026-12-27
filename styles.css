@@ -3877,6 +3877,75 @@ body.scrolled .screen-header {
   }
 }
 
+/* ---------- Guided tour ----------
+   The dialog covers the whole screen and is see-through. The spotlight's
+   huge shadow darkens everything except the button it sits on. app.js
+   (placeTour) sets where the spotlight and the card go. */
+.ui-page .tour-dialog {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  overflow: hidden;
+}
+
+.tour-dialog::backdrop {
+  background: none;
+}
+
+.tour-spotlight {
+  position: fixed;
+  border: 3px solid #FFFFFF;
+  border-radius: 16px;
+  box-shadow: 0 0 0 200vmax rgba(0, 0, 0, 0.6);
+}
+
+.tour-card {
+  position: fixed;
+  width: min(100% - 24px, 21rem);
+  padding: 8px 16px 16px;
+  border-radius: 16px;
+  background: var(--color-surface);
+}
+
+.tour-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.tour-top p,
+.tour-card h2 {
+  margin: 0;
+}
+
+.tour-text {
+  margin: 6px 0 16px;
+  font-size: 15px;
+}
+
+.tour-actions {
+  display: flex;
+  gap: 12px;
+}
+
+.tour-actions .ui-button {
+  flex: 1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .tour-spotlight,
+  .tour-card {
+    transition: left 0.25s ease, top 0.25s ease, width 0.25s ease, height 0.25s ease;
+  }
+}
+
 /* ---------- New sign-ups (Grommet admins only) ---------- */
 /* Home: words on the left, "See who joined" button on the right */
 .signup-notice {

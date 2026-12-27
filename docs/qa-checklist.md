@@ -16,6 +16,7 @@ Mark ✅ pass, ❌ fail (write what happened in Results), or – (not run).
 - [ ] Sign in with email and a wrong password → clear error, nothing else happens.
 - [ ] Continue with Google → Google's account picker shows, then you land on Home.
 - [ ] New account → welcome slides show once (Skip and Next work, dots move); refresh → they don't show again.
+- [ ] Last welcome slide → Take a tour lights up each real button in turn (Back, Next, Skip tour and Escape work) and ends where it started; Not now skips it. Take the tour in the account ⋯ menu opens it again.
 - [ ] Sign out → back to the sign-in screen.
 
 ## 2. Things

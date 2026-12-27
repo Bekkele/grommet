@@ -606,7 +606,7 @@ function goToSlide(index) {
 }
 
 // Light up the dot for the slide in view, and set the buttons:
-// "Continue" on the first slide, "Get started" (or "Done") on the last.
+// "Continue" on the first slide, "Take a tour" (or "Done") on the last.
 function updateCarousel() {
   const index = currentSlideIndex();
   const dots = carouselDotsBox.children;
@@ -619,9 +619,12 @@ function updateCarousel() {
   const isLast = index >= count - 1;
   welcomeNextBtn.textContent = isLast ? welcomeDialog.dataset.doneLabel : isFirst ? "Continue" : "Next";
   // Skip only on the middle slides: the first slide is short, and on
-  // the last one "Get started" does the same thing.
+  // the last one "Done" does the same thing.
   const skipBtn = document.getElementById("welcome-skip-btn");
-  const hideSkip = isFirst || isLast;
+  // New people get a choice there instead: "Not now" or "Take a tour".
+  const offersTour = isLast && welcomeDialog.dataset.offersTour === "yes";
+  skipBtn.textContent = offersTour ? "Not now" : "Skip";
+  const hideSkip = isFirst || (isLast && !offersTour);
   if (hideSkip && document.activeElement === skipBtn) welcomeNextBtn.focus();
   skipBtn.hidden = hideSkip;
 }
@@ -630,12 +633,16 @@ carouselTrack.addEventListener("scroll", updateCarousel);
 
 welcomeNextBtn.addEventListener("click", () => {
   const index = currentSlideIndex();
-  if (index >= visibleSlides().length - 1) welcomeDialog.close();
-  else goToSlide(index + 1);
+  if (index < visibleSlides().length - 1) {
+    goToSlide(index + 1);
+    return;
+  }
+  welcomeDialog.close();
+  if (welcomeDialog.dataset.offersTour === "yes") startTour();
 });
 document.getElementById("welcome-skip-btn").addEventListener("click", () => welcomeDialog.close());
 
-// However it closes (Get started, Skip or Esc), remember it was seen.
+// However it closes (Take a tour, Not now, Done, Skip or Esc), remember it was seen.
 welcomeDialog.addEventListener("close", saveWelcomeSeen);
 
 async function saveWelcomeSeen() {
@@ -741,7 +748,8 @@ function showWelcomeIfNew(user) {
 
   // First time: a welcome. Later: what's new.
   document.getElementById("welcome-heading").textContent = seen === 0 ? "Welcome to Grommet" : "What's new";
-  welcomeDialog.dataset.doneLabel = seen === 0 ? "Get started" : "Done";
+  welcomeDialog.dataset.doneLabel = seen === 0 ? "Take a tour" : "Done";
+  welcomeDialog.dataset.offersTour = seen === 0 ? "yes" : "no";
 
   // Number the slides ("1 of 3") and make one dot button for each.
   const dots = shown.map((slide, i) => {
@@ -761,6 +769,150 @@ function showWelcomeIfNew(user) {
   carouselTrack.scrollLeft = 0;
   updateCarousel();
 }
+
+// ---------- Guided tour ----------
+// Points at the app's real buttons, one at a time. New people are offered it
+// on the last welcome slide; anyone can open it from the account ⋯ menu.
+// It only looks around: nothing is added, changed or saved.
+//
+// Each step: the tab to show, the id of the button or tab to light up, and
+// the words. To change the tour, edit this list; the count updates itself.
+const TOUR_STEPS = [
+  {
+    tab: "home", target: "home-add-thing-btn", title: "Start with a thing",
+    text: "A thing is anything you look after: a car, your home, a pet or a person. Add one here.",
+  },
+  {
+    tab: "home", target: "upload-receipt-btn", title: "Then scan a receipt",
+    text: "Take a photo or pick a PDF. Grommet fills in the details, and nothing is saved until you've checked them.",
+  },
+  {
+    tab: "things", target: "tab-things", title: "Open a thing",
+    text: "Everything you add is in Things. Open one to see its records, add a reminder or export its history.",
+  },
+  {
+    tab: "history", target: "tab-history", title: "Look back",
+    text: "History has every repair, service and expense, newest first. Search it by shop, part number or what was done.",
+  },
+  {
+    tab: "reminders", target: "tab-reminders", title: "See what's due",
+    text: "Reminders shows upkeep that's coming up or overdue. You can also add seasonal starter tasks here.",
+  },
+  {
+    tab: "insights", target: "tab-insights", title: "See where the money goes",
+    text: "Insights adds up your spending by month, by thing and by kind. It's part of Grommet Pro.",
+  },
+  {
+    tab: "household", target: "household-pill", title: "Share with your household",
+    text: "Invite the people you live with from here. To take this tour again, open the ⋯ menu beside Your account.",
+  },
+];
+
+const tourDialog = document.getElementById("tour-dialog");
+const tourCard = document.getElementById("tour-card");
+const tourSpotlight = document.getElementById("tour-spotlight");
+const tourHeading = document.getElementById("tour-heading");
+const tourBackBtn = document.getElementById("tour-back-btn");
+const tourNextBtn = document.getElementById("tour-next-btn");
+let tourStep = 0;
+let tourStartedAt = "#home"; // the page to go back to afterwards
+
+function startTour() {
+  tourStartedAt = location.hash || "#home";
+  tourDialog.showModal();
+  showTourStep(0);
+}
+
+function showTourStep(index) {
+  tourStep = index;
+  const step = TOUR_STEPS[index];
+  document.getElementById("tour-count").textContent = index + 1 + " of " + TOUR_STEPS.length;
+  tourHeading.textContent = step.title;
+  document.getElementById("tour-text").textContent = step.text;
+  tourBackBtn.hidden = index === 0;
+  const isLast = index === TOUR_STEPS.length - 1;
+  tourNextBtn.textContent = isLast ? "Done" : "Next";
+  // "Done" does the same thing. Hidden but keeps its space, so nothing jumps.
+  document.getElementById("tour-skip-btn").style.visibility = isLast ? "hidden" : "";
+
+  // Show the step's screen. "replace" keeps the tour out of the Back button's
+  // history. The hashchange listener below then moves the card.
+  if (routeTab() !== step.tab || routeAssetId() || routeExportId()) location.replace("#" + step.tab);
+  else bringTourTargetIntoView();
+  tourHeading.focus({ preventScroll: true }); // so screen readers read the new step
+}
+
+function tourTarget() {
+  return document.getElementById(TOUR_STEPS[tourStep].target);
+}
+
+function bringTourTargetIntoView() {
+  // The tabs and household button never scroll away; buttons on a page can.
+  const target = tourTarget();
+  if (document.getElementById("main").contains(target)) target.scrollIntoView({ block: "center" });
+  placeTour();
+}
+
+// Put the light around the button, and the card beside it: to the right if
+// there's room (the sidebar), otherwise below, otherwise above.
+function placeTour() {
+  if (!tourDialog.open) return;
+  const gap = 14;  // between the button and the card
+  const edge = 12; // between the card and the edge of the screen
+  const ring = 6;  // how far the light reaches past the button
+  const box = tourTarget().getBoundingClientRect();
+  const width = tourCard.offsetWidth;
+  const height = tourCard.offsetHeight;
+
+  tourSpotlight.style.left = box.left - ring + "px";
+  tourSpotlight.style.top = box.top - ring + "px";
+  tourSpotlight.style.width = box.width + ring * 2 + "px";
+  tourSpotlight.style.height = box.height + ring * 2 + "px";
+
+  let left = box.left + box.width / 2 - width / 2;
+  let top = box.bottom + gap;
+  if (box.right + gap + width + edge <= window.innerWidth) {
+    left = box.right + gap;
+    top = box.top;
+  } else if (top + height + edge > window.innerHeight) {
+    top = box.top - gap - height;
+  }
+  // Never let the card leave the screen.
+  left = Math.max(edge, Math.min(left, window.innerWidth - width - edge));
+  top = Math.max(edge, Math.min(top, window.innerHeight - height - edge));
+  tourCard.style.left = left + "px";
+  tourCard.style.top = top + "px";
+}
+
+tourNextBtn.addEventListener("click", () => {
+  if (tourStep === TOUR_STEPS.length - 1) tourDialog.close();
+  else showTourStep(tourStep + 1);
+});
+tourBackBtn.addEventListener("click", () => showTourStep(tourStep - 1));
+document.getElementById("tour-skip-btn").addEventListener("click", () => tourDialog.close());
+document.getElementById("tour-menu-btn").addEventListener("click", startTour);
+
+// However it ends (Done, Skip tour or Esc): back to the page it started from.
+tourDialog.addEventListener("close", () => {
+  if (!currentUserId) return; // signed out meanwhile
+  // Started from the ⋯ menu: keyboard users land back on its button.
+  const startedOnHousehold = tourStartedAt === "#household";
+  if (location.hash !== tourStartedAt) {
+    if (startedOnHousehold) focusAfterRoute = "account-menu-btn";
+    location.replace(tourStartedAt);
+  } else {
+    document.getElementById(startedOnHousehold ? "account-menu-btn" : TABS[routeTab()].heading).focus();
+  }
+});
+
+// Keep the light on the button when the screen changes underneath.
+// (setTimeout: let the app draw the new screen first.)
+window.addEventListener("hashchange", () => setTimeout(() => {
+  if (tourDialog.open) bringTourTargetIntoView();
+}));
+window.addEventListener("scroll", placeTour, { passive: true });
+window.addEventListener("resize", placeTour);
+new ResizeObserver(placeTour).observe(document.getElementById("main")); // e.g. things finish loading
 
 // ---------- Sign out ----------
 signOutBtn.addEventListener("click", async () => {
@@ -6679,6 +6831,7 @@ document.getElementById("carfax-form").addEventListener("submit", async (event) 
 
 // Clear old household messages, e.g. after signing out.
 function resetHouseholdUI() {
+  if (tourDialog.open) tourDialog.close();
   inviteResult.textContent = "";
   memberResult.textContent = "";
   memberList.replaceChildren();

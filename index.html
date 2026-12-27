@@ -30,13 +30,13 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Grommet">
-  <link rel="stylesheet" href="styles.css?v=92">
+  <link rel="stylesheet" href="styles.css?v=93">
   <!-- Supabase library (loads window.supabase). "defer" runs scripts in order after the page loads. -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
   <!-- Google's own sign-in button (Google Identity Services) -->
   <script src="https://accounts.google.com/gsi/client" async></script>
   <script src="vehicle-models.js?v=1" defer></script>
-  <script src="app.js?v=99" defer></script>
+  <script src="app.js?v=100" defer></script>
 </head>
 <body class="ui-page">
   <a class="skip-link" href="#main">Skip to main content</a>
@@ -59,19 +59,19 @@
       <span class="ui-tab-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="tab-fill" d="M3 11 12 4l9 7v9h-6v-6H9v6H3v-9Z"/></svg></span>
       Home
     </a>
-    <a class="ui-tab" href="#things" data-tab="things">
+    <a id="tab-things" class="ui-tab" href="#things" data-tab="things">
       <span class="ui-tab-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><g class="tab-fill"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></g></svg></span>
       Things
     </a>
-    <a class="ui-tab" href="#history" data-tab="history">
+    <a id="tab-history" class="ui-tab" href="#history" data-tab="history">
       <span class="ui-tab-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle class="tab-fill" cx="12" cy="12" r="8" stroke="none"/><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v4h4"/><path d="M12 8v4l3 2"/></svg></span>
       History
     </a>
-    <a class="ui-tab" href="#reminders" data-tab="reminders">
+    <a id="tab-reminders" class="ui-tab" href="#reminders" data-tab="reminders">
       <span class="ui-tab-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="tab-fill" d="M6 16V11a6 6 0 1 1 12 0v5l2 2H4l2-2Z"/><path d="M10 21h4"/></svg></span>
       Reminders
     </a>
-    <a class="ui-tab" href="#insights" data-tab="insights">
+    <a id="tab-insights" class="ui-tab" href="#insights" data-tab="insights">
       <span class="ui-tab-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><g class="tab-fill"><rect x="4" y="12" width="4" height="8" rx="1"/><rect x="10" y="5" width="4" height="15" rx="1"/><rect x="16" y="9" width="4" height="11" rx="1"/></g></svg></span>
       Insights
     </a>
@@ -534,7 +534,7 @@
         </section>
 
         <section class="ui-card settings-card" aria-labelledby="account-heading">
-          <!-- Heading with a ⋯ menu: Edit name, Send feedback, Sign out, Delete account
+          <!-- Heading with a ⋯ menu: Edit name, Send feedback, Take the tour, Sign out, Delete account
                (opened and moved through like a thing's ⋯ menu, in app.js) -->
           <div class="ui-section-header account-header">
             <h3 id="account-heading" class="ui-section-title">Your account</h3>
@@ -544,6 +544,7 @@
                 <!-- Edit name shows only once the household is set up (before that, it's on the top card) -->
                 <button type="button" id="edit-my-name-btn" class="menu-item" role="menuitem" tabindex="-1" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 20h4L19 9l-4-4L4 16Z"/><path d="m13.5 6.5 4 4"/></svg><span>Edit name</span></button>
                 <button type="button" id="feedback-menu-btn" class="menu-item" role="menuitem" tabindex="-1"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 5h16v11H9l-5 4Z"/><path d="M8 9h8M8 12h5"/></svg><span>Send feedback</span></button>
+                <button type="button" id="tour-menu-btn" class="menu-item" role="menuitem" tabindex="-1"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5 5-2Z"/></svg>Take the tour</button>
                 <button type="button" id="sign-out-btn" class="menu-item" role="menuitem" tabindex="-1"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/><path d="M10 16l-4-4 4-4"/><path d="M6 12h10"/></svg><span>Sign out</span></button>
                 <!-- A gap and a line, so Delete account isn't tapped by mistake instead of Sign out -->
                 <div class="menu-separator" role="separator"></div>
@@ -1099,7 +1100,7 @@
             </li>
           </ul>
           <!-- First slide: Continue only. Then Skip and Next side by side.
-               Last slide: Get started only (Skip would do the same). -->
+               Last slide: Not now and Take a tour (new people), or just Done. -->
           <div class="welcome-footer">
             <div class="welcome-actions">
               <button type="button" id="welcome-skip-btn" class="ui-button ui-button-secondary">Skip</button>
@@ -1109,6 +1110,25 @@
             <div id="carousel-dots" class="carousel-dots"></div>
           </div>
         </section>
+      </dialog>
+
+      <!-- Guided tour: lights up one real button at a time, with a card beside
+           it. The steps are TOUR_STEPS in app.js. The dialog covers the whole
+           screen, so nothing behind it can be pressed by mistake. -->
+      <dialog id="tour-dialog" class="tour-dialog" aria-labelledby="tour-heading">
+        <div id="tour-spotlight" class="tour-spotlight"></div>
+        <div id="tour-card" class="tour-card">
+          <div class="tour-top">
+            <p id="tour-count" class="ui-secondary"></p>
+            <button type="button" id="tour-skip-btn" class="ui-link-button">Skip tour</button>
+          </div>
+          <h2 id="tour-heading" class="ui-section-title" tabindex="-1" autofocus aria-describedby="tour-text tour-count"></h2>
+          <p id="tour-text" class="tour-text"></p>
+          <div class="tour-actions">
+            <button type="button" id="tour-back-btn" class="ui-button ui-button-secondary">Back</button>
+            <button type="button" id="tour-next-btn" class="ui-button ui-button-primary">Next</button>
+          </div>
+        </div>
       </dialog>
 
       <!-- Rename household (a pop-up dialog, admins only) -->
@@ -1334,7 +1354,7 @@
       <!-- True because the data is stored in Canada (Supabase ca-central-1). -->
       <span class="ui-tag ui-tag-canada"><svg viewBox="-2060 -2060 4120 4120" width="12" height="12" aria-hidden="true" focusable="false"><path fill="#D52B1E" d="m-90 2030 45-863a95 95 0 0 0-111-98l-859 151 116-320a65 65 0 0 0-20-73l-941-762 212-99a65 65 0 0 0 34-79l-186-572 542 115a65 65 0 0 0 73-38l105-247 423 454a65 65 0 0 0 111-57l-204-1052 327 189a65 65 0 0 0 91-27l332-652 332 652a65 65 0 0 0 91 27l327-189-204 1052a65 65 0 0 0 111 57l423-454 105 247a65 65 0 0 0 73 38l542-115-186 572a65 65 0 0 0 34 79l212 99-941 762a65 65 0 0 0-20 73l116 320-859-151a95 95 0 0 0-111 98l45 863z"/></svg> Proudly Canadian</span>
       <!-- The app's version. Raise it with every update (see CLAUDE.md, "Versions"). -->
-      <span class="app-version">Version 0.24.1</span>
+      <span class="app-version">Version 0.25.0</span>
     </p>
   </footer>
 </body>
