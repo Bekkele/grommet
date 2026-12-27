@@ -6232,6 +6232,13 @@ receiptInput.addEventListener("change", () => {
     return;
   }
 
+  // Several files: ask if they're pages of one receipt. One file: just scan it.
+  if (files.length > 1) askAboutPages(files);
+  else startQueue(files);
+});
+
+// Scan these files one after another, each as its own receipt.
+function startQueue(files) {
   scanQueue = files;
   scanTotal = files.length;
   scanNumber = 0;
@@ -6241,7 +6248,84 @@ receiptInput.addEventListener("change", () => {
   scanFinished = false;
   setScanBusy(true);
   scanNext();
+}
+
+// ---------- One receipt with several pages ----------
+// The pages are joined into one PDF here in the browser. After that it's
+// a normal receipt: one file, one scan, one record.
+const pagesDialog = document.getElementById("pages-dialog");
+let pickedFiles = []; // the files the pop-up is asking about
+
+function askAboutPages(files) {
+  pickedFiles = files;
+  document.getElementById("pages-count").textContent = files.length;
+  pagesDialog.showModal();
+}
+
+document.getElementById("cancel-pages-btn").addEventListener("click", () => pagesDialog.close());
+
+document.getElementById("many-receipts-btn").addEventListener("click", () => {
+  pagesDialog.close();
+  startQueue(pickedFiles);
 });
+
+document.getElementById("one-receipt-btn").addEventListener("click", async () => {
+  pagesDialog.close();
+  setScanBusy(true);
+  showReceiptStatus("Putting " + pickedFiles.length + " pages together…");
+  try {
+    startQueue([await joinPages(pickedFiles)]);
+  } catch (error) {
+    showReceiptStatus(error.message, true);
+    setScanBusy(false);
+    focusScanButton();
+  }
+});
+
+// Joins photos and PDFs into one PDF file, in the order they were picked.
+async function joinPages(files) {
+  await loadPdfLibrary();
+  const joined = await PDFLib.PDFDocument.create();
+
+  for (const file of files) {
+    try {
+      if (file.type === "application/pdf") {
+        // A PDF: copy all its pages
+        const pdf = await PDFLib.PDFDocument.load(await file.arrayBuffer());
+        const pages = await joined.copyPages(pdf, pdf.getPageIndices());
+        for (const page of pages) joined.addPage(page);
+      } else {
+        // A photo: shrink it like any receipt photo, then give it its own page
+        const { blob, width, height } = await resizeImage(file);
+        const photo = await joined.embedJpg(await blob.arrayBuffer());
+        joined.addPage([width, height]).drawImage(photo, { x: 0, y: 0, width, height });
+      }
+    } catch {
+      throw new Error(file.name + " couldn't be read, so nothing was scanned. Try a JPG, PNG or PDF.");
+    }
+  }
+
+  const bytes = await joined.save();
+  if (bytes.length > MAX_RECEIPT_BYTES) {
+    throw new Error("Together these pages are over 10 MB. Try photos instead of PDFs, or fewer pages.");
+  }
+  return new File([bytes], "receipt.pdf", { type: "application/pdf" });
+}
+
+// Loads pdf-lib, the library that writes PDFs, the first time it's needed.
+// "integrity" makes the browser refuse the file if it was ever changed.
+function loadPdfLibrary() {
+  if (window.PDFLib) return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = "https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js";
+    script.integrity = "sha384-weMABwrltA6jWR8DDe9Jp5blk+tZQh7ugpCsF3JwSA53WZM9/14PjS5LAJNHNjAI";
+    script.crossOrigin = "anonymous";
+    script.onload = resolve;
+    script.onerror = () => reject(new Error("Couldn't put the pages together. Check your connection and try again."));
+    document.head.append(script);
+  });
+}
 
 // Scan the next file in the queue, or finish if there are none left.
 async function scanNext() {

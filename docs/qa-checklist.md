@@ -44,6 +44,7 @@ Mark ✅ pass, ❌ fail (write what happened in Results), or – (not run).
 
 - [ ] Scan a clear receipt (photo) → "Reading it…", then the confirm screen with fields filled and no warning box.
 - [ ] Scan a PDF receipt → same.
+- [ ] Pick two or more photos → "Is this all one receipt?". Yes → one confirm screen with the items from every page, and View receipt shows all pages. No → one confirm screen each. Cancel → nothing is uploaded.
 - [ ] Scan from a thing's page → that thing is preselected; from Home or Things → "Choose one".
 - [ ] Scan something that isn't a receipt → "Nothing found on this receipt".
 - [ ] A receipt with a missing date or a wrong total → note under Date or Cost, top box names them; editing the field clears its note.

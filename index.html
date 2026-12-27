@@ -30,13 +30,13 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Grommet">
-  <link rel="stylesheet" href="styles.css?v=91">
+  <link rel="stylesheet" href="styles.css?v=92">
   <!-- Supabase library (loads window.supabase). "defer" runs scripts in order after the page loads. -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
   <!-- Google's own sign-in button (Google Identity Services) -->
   <script src="https://accounts.google.com/gsi/client" async></script>
   <script src="vehicle-models.js?v=1" defer></script>
-  <script src="app.js?v=97" defer></script>
+  <script src="app.js?v=98" defer></script>
 </head>
 <body class="ui-page">
   <a class="skip-link" href="#main">Skip to main content</a>
@@ -259,7 +259,7 @@
         <!-- Scan a receipt. The real file picker is hidden; this button opens it.
              Phones: under the title. Tablet and desktop: top right, above the title. -->
         <div class="home-scan">
-          <!-- "multiple": several receipts can be picked at once; they're read one after another -->
+          <!-- "multiple": pick several receipts, or several pages of one (#pages-dialog asks which) -->
           <input type="file" id="receipt-input" accept="image/*,application/pdf" multiple hidden>
           <!-- CARFAX reports: PDF only, opened from a vehicle's ⋯ menu -->
           <input type="file" id="carfax-input" accept="application/pdf" hidden>
@@ -1144,6 +1144,20 @@
         </div>
       </dialog>
 
+      <!-- Picked several files: one receipt in several pages, or several receipts? -->
+      <dialog id="pages-dialog" aria-labelledby="pages-dialog-heading" aria-describedby="pages-dialog-text">
+        <h3 id="pages-dialog-heading" tabindex="-1" autofocus>Is this all one receipt?</h3>
+        <p id="pages-dialog-text">You picked <span id="pages-count"></span> files.</p>
+        <div class="pages-choices">
+          <button type="button" id="one-receipt-btn" class="ui-button ui-button-secondary">Yes, one receipt with several pages</button>
+          <button type="button" id="many-receipts-btn" class="ui-button ui-button-secondary">No, each one is its own receipt</button>
+        </div>
+        <p class="ui-hint">Pages stay in the order you picked them, and count as one scan.</p>
+        <div class="actions">
+          <button type="button" id="cancel-pages-btn" class="ui-button ui-button-secondary">Cancel</button>
+        </div>
+      </dialog>
+
       <dialog id="rename-dialog" aria-labelledby="rename-dialog-heading">
         <form id="rename-form" novalidate>
           <h3 id="rename-dialog-heading">Rename household</h3>
@@ -1320,7 +1334,7 @@
       <!-- True because the data is stored in Canada (Supabase ca-central-1). -->
       <span class="ui-tag ui-tag-canada"><svg viewBox="-2060 -2060 4120 4120" width="12" height="12" aria-hidden="true" focusable="false"><path fill="#D52B1E" d="m-90 2030 45-863a95 95 0 0 0-111-98l-859 151 116-320a65 65 0 0 0-20-73l-941-762 212-99a65 65 0 0 0 34-79l-186-572 542 115a65 65 0 0 0 73-38l105-247 423 454a65 65 0 0 0 111-57l-204-1052 327 189a65 65 0 0 0 91-27l332-652 332 652a65 65 0 0 0 91 27l327-189-204 1052a65 65 0 0 0 111 57l423-454 105 247a65 65 0 0 0 73 38l542-115-186 572a65 65 0 0 0 34 79l212 99-941 762a65 65 0 0 0-20 73l116 320-859-151a95 95 0 0 0-111 98l45 863z"/></svg> Proudly Canadian</span>
       <!-- The app's version. Raise it with every update (see CLAUDE.md, "Versions"). -->
-      <span class="app-version">Version 0.23.2</span>
+      <span class="app-version">Version 0.24.0</span>
     </p>
   </footer>
 </body>

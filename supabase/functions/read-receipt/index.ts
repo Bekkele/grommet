@@ -58,13 +58,17 @@ function reply(body: unknown, status = 200): Response {
 // What we ask Gemini to read from the receipt.
 const PROMPT = `You are reading a receipt for a Canadian household's maintenance log.
 Return only what is printed on the receipt. If something isn't shown, use null.
+The file may have several pages. They are all one receipt: list each item once,
+even if it shows on two photos, and take the total from the final amount paid.
 - title: a short name for what was done, in plain words a homeowner would use,
   at most 40 characters, in sentence case. No part numbers, codes or fees.
   Examples: "Oil change", "Full service, brakes and battery", "Furnace filter".
 - vendor: the business name.
 - location: the business's city and province or state, written like
   "Boisbriand, QC" (two-letter province or state code). null if not shown.
-- date: the purchase or service date as YYYY-MM-DD.
+- date: the purchase or service date as YYYY-MM-DD. On an invoice, use the
+  invoice date. It may be printed like "07MAR24" (day, month, year: 2024-03-07).
+  Look on every page before using null.
 - total: the final amount paid in dollars, including tax, as a number (e.g. 89.99).
 - gst_hst: the GST or HST charged, in dollars, from its own printed line
   (also printed as TPS or TVH). null if no such line is printed.
@@ -74,10 +78,16 @@ Return only what is printed on the receipt. If something isn't shown, use null.
   or percentages as amounts. If a tax is printed on several lines, add them up.
 - mileage_km: the vehicle odometer reading if shown, as a whole number of kilometres.
   If it is shown in miles, convert to kilometres. Otherwise null.
-- line_items: each item or service bought.
+- line_items: each item or service bought, and each extra fee charged:
+  eco or environmental handling fees (EHF), shop supplies, shipping, disposal.
+  Include a fee even when it's printed beside the taxes or totals, but only once.
   Don't include subtotal, tax, discount, total or payment lines.
   - description: the product or service name only, as printed, without any
-    part number, SKU, UPC, barcode or other code.
+    part number, SKU, UPC, barcode or other code. For labour, name the job that
+    was done, not the problem, cause or customer's complaint printed near it.
+    On repair invoices the job is often a heading above the labour line.
+    Example: heading "H BRAKE SERVICE", then "99 WORN PADS", then labour
+    120.00 → description "BRAKE SERVICE", item_code null.
   - item_code: the part number, SKU, UPC or barcode printed with that item,
     exactly as printed. null if there isn't one.
   - quantity: how many were bought, as a number (can be a decimal, e.g. 4.5 litres).

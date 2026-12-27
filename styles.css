@@ -4456,3 +4456,10 @@ body.scrolled .screen-header {
 .feedback-card.is-done .feedback-message {
   color: var(--color-text-secondary);
 }
+
+/* ---------- "Is this all one receipt?" pop-up ---------- */
+.pages-choices {
+  display: grid;
+  gap: var(--space-2);
+  margin: var(--space-3) 0;
+}
