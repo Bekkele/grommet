@@ -195,7 +195,7 @@ const AUTH_MODES = {
   },
   "sign-up": {
     heading: "Create your account.",
-    intro: "Free to start. Track your car, home, pets and more, on your own or with your household.",
+    intro: "Free to start. Use it on your own or with your household.",
     button: "Create account",
     switchText: "Already have an account?",
     switchButton: "Sign in",
