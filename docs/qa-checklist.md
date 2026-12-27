@@ -22,7 +22,7 @@ Mark ✅ pass, ❌ fail (write what happened in Results), or – (not run).
 ## 2. Things
 
 - [ ] Add a thing: "What are you adding?" offers vehicle, pet, person, something else; heading and Save button follow the choice.
-- [ ] Each category saves with its own fields: vehicle (make/model suggestions, year, mileage), home, electronics (serial, warranty), pet (species, born), hobby, person (born), other.
+- [ ] Each category saves with its own fields: vehicle (make/model suggestions, year, mileage), home (serial, warranty), electronics (serial, warranty), pet (species, born), hobby, person (born), other.
 - [ ] Vehicle make "subaru" → tidied to "Subaru" on leaving the box; model suggestions follow the make.
 - [ ] Things list shows each tile with its sticker and colour; search filters as you type (accents ignored).
 - [ ] Open a thing → its page (`#asset/<id>`); Back, refresh and a bookmark all return to it.

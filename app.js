@@ -2195,7 +2195,9 @@ function assetDetails(asset) {
     return asset.mileage_km !== null ? [numberFormat.format(asset.mileage_km) + " km"] : [];
   }
   if (asset.type === "home") {
-    const parts = [asset.location, asset.brand, asset.model].filter(Boolean);
+    // e.g. "Basement · Lennox · EL296V · Warranty until 2030-06-30"
+    const parts = [asset.location, asset.brand, asset.model,
+      asset.warranty_until && "Warranty until " + asset.warranty_until].filter(Boolean);
     return parts.length ? [parts.join(" · ")] : [];
   }
   if (asset.type === "pet") {
