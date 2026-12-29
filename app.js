@@ -4393,8 +4393,12 @@ async function removeUnusedReceipts(paths) {
 // Delete a record after asking first.
 async function deleteRecord(record) {
   const label = '"' + record.description + '" on ' + record.done_on;
-  const what = record.receipt_path ? "the record " + label + " and its receipt" : "the record " + label;
-  if (!confirm("Delete " + what + "? This can't be undone.")) return;
+  // A split receipt's file stays while another record still uses it.
+  const isShared = Boolean(record.receipt_path) &&
+    allRecords.some((other) => other.id !== record.id && other.receipt_path === record.receipt_path);
+  const what = "the record " + label + (record.receipt_path && !isShared ? " and its receipt" : "");
+  const receiptStays = isShared ? " The receipt stays, because another record uses it." : "";
+  if (!confirm("Delete " + what + "? This can't be undone." + receiptStays)) return;
 
   const { error } = await db.from("maintenance_records").delete().eq("id", record.id);
 
