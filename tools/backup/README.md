@@ -63,7 +63,8 @@ function, whose code is in this repo.
 
 ## Good to know
 
-- Delete backups you no longer need. They still hold the data of anyone who has
-  since deleted their account.
+- Delete each backup within 90 days, including copies on an external drive. The
+  privacy page promises this, because backups still hold data people have deleted.
+- Only copy backups to an encrypted drive.
 - When a new `sql/` file adds a table, add it to `TABLES` in `shared.mjs`. The
   backup stops and tells you if you forget.
