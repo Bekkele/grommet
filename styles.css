@@ -2874,6 +2874,15 @@ body:has(#auth-screen:not([hidden])) .site-header {
   margin-bottom: 8px;
 }
 
+/* The bot check takes up no room until there's a box to tick */
+#bot-check:empty {
+  display: none;
+}
+
+#bot-check.showing {
+  margin-bottom: 12px;
+}
+
 /* The words stay centred; the arrow sits at the right edge */
 .auth-submit {
   position: relative;

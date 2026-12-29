@@ -17,6 +17,12 @@ const SUPABASE_ANON_KEY = "sb_publishable_vV6sUt2emDSn44rYhC4h2A__84NAYGL";
 // Not a secret: it only names the app to Google (like the key above).
 const GOOGLE_CLIENT_ID = "211142063612-dei8f8h67to95ki9qi1skl4jd77679md.apps.googleusercontent.com";
 
+// Cloudflare → Turnstile → "Grommet" → Site key. Checks that people using
+// the email form aren't bots. Not a secret: it's made to be public. Its
+// partner, the secret key, belongs only in Supabase, never here.
+// While this is empty, the check is off.
+const TURNSTILE_SITE_KEY = "0x4AAAAAAHG_ohQM-t78PMrM";
+
 if (SUPABASE_URL.startsWith("PASTE")) {
   document.getElementById("loading").textContent =
     "Setup needed: add your Supabase URL and anon key at the top of app.js.";
@@ -265,6 +271,84 @@ function setBusy(isBusy) {
   googleBtn.disabled = isBusy;
 }
 
+// ---------- Bot check (Cloudflare Turnstile) ----------
+// Before each email sign-in, sign-up or reset link, Cloudflare decides if
+// this looks like a person. Most people see nothing; a few must tick a box.
+// Google sign-in doesn't need it: Supabase leaves that to Google.
+const BOT_CHECK_FAILED =
+  "We couldn\u2019t check that you\u2019re not a bot. Please try again. " +
+  "If it keeps happening, refresh the page, or turn off your ad blocker for Grommet.";
+const BOT_CHECK_SECONDS = 30; // give up after this, so the form never stays stuck
+const botCheckBox = document.getElementById("bot-check");
+let botCheckScript = null;
+
+// Fetch Cloudflare's script, once. It must come straight from Cloudflare.
+// Only the sign-in screen needs it, so it isn't in index.html.
+function loadBotCheck() {
+  if (!botCheckScript) {
+    botCheckScript = new Promise((resolve, reject) => {
+      const script = document.createElement("script");
+      script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+      script.onload = resolve;
+      script.onerror = () => {
+        script.remove();
+        botCheckScript = null; // so the next try fetches it again
+        reject(new Error("Cloudflare's script didn't load"));
+      };
+      document.head.append(script);
+    });
+  }
+  return botCheckScript;
+}
+
+// Gives back a one-time code ("token") for Supabase to check with Cloudflare.
+// Each works once, for 5 minutes, so ask for a new one on every try.
+// Gives back undefined while the check is off, or null if it failed.
+async function checkForBots() {
+  if (!TURNSTILE_SITE_KEY) return undefined;
+
+  const waitingMessage = authMessage.textContent; // e.g. "Signing in…"
+  let widget;
+  let timer;
+  try {
+    const token = await new Promise((resolve, reject) => {
+      timer = setTimeout(() => reject(new Error("took too long")), BOT_CHECK_SECONDS * 1000);
+      loadBotCheck().then(() => {
+        widget = turnstile.render(botCheckBox, {
+          sitekey: TURNSTILE_SITE_KEY,
+          appearance: "interaction-only", // hidden unless there's a box to tick
+          size: "flexible",
+          theme: "light",
+          callback: resolve,
+          "error-callback": reject,
+          "timeout-callback": () => reject(new Error("the box wasn't ticked")),
+          "unsupported-callback": () => reject(new Error("browser not supported")),
+          "before-interactive-callback": () => {
+            clearTimeout(timer); // no rush once the person has something to do
+            botCheckBox.classList.add("showing");
+            showMessage("One quick check: tick the box above the button to show you\u2019re human.");
+          },
+        });
+      }).catch(reject);
+    });
+    showMessage(waitingMessage);
+    return token;
+  } catch (error) {
+    console.error("Bot check failed:", error);
+    showMessage(BOT_CHECK_FAILED, true);
+    return null;
+  } finally {
+    clearTimeout(timer);
+    if (widget) turnstile.remove(widget);
+    botCheckBox.classList.remove("showing");
+  }
+}
+
+// Supabase's own words, except when it turned down the bot check.
+function authErrorText(error) {
+  return error.code === "captcha_failed" ? BOT_CHECK_FAILED : error.message;
+}
+
 // Switch between the sign-in screen and the home screen.
 // "session" is Supabase's record of who is signed in (or null).
 function showScreen(session) {
@@ -284,6 +368,8 @@ function showScreen(session) {
     authScreen.hidden = false;
     if (authMode === "new-password") setAuthMode("sign-in"); // signed out before saving it
     drawGoogleButton(); // now that the screen shows, fit the button to it
+    // Get the bot check ready. If it can't load, checkForBots says so.
+    if (TURNSTILE_SITE_KEY) loadBotCheck().catch(() => {});
   }
   // The tabs and household name only make sense once signed in.
   tabbar.hidden = !session;
@@ -320,16 +406,19 @@ authForm.addEventListener("submit", (event) => {
 async function signIn() {
   setBusy(true);
   showMessage("Signing in…");
+  const captchaToken = await checkForBots();
+  if (captchaToken === null) return setBusy(false);
 
   const { error } = await db.auth.signInWithPassword({
     email: emailInput.value.trim(),
     password: passwordInput.value,
+    options: { captchaToken },
   });
 
   setBusy(false);
 
   if (error) {
-    showMessage(error.message, true);
+    showMessage(authErrorText(error), true);
   } else {
     showMessage("");
     authForm.reset();
@@ -340,6 +429,8 @@ async function signIn() {
 async function createAccount() {
   setBusy(true);
   showMessage("Creating your account…");
+  const captchaToken = await checkForBots();
+  if (captchaToken === null) return setBusy(false);
 
   const { data, error } = await db.auth.signUp({
     email: emailInput.value.trim(),
@@ -347,13 +438,14 @@ async function createAccount() {
     options: {
       // Where the confirmation email link sends people back to.
       emailRedirectTo: window.location.origin + window.location.pathname,
+      captchaToken,
     },
   });
 
   setBusy(false);
 
   if (error) {
-    showMessage(error.message, true);
+    showMessage(authErrorText(error), true);
   } else if (!data.session) {
     // Supabase wants the person to confirm their email first.
     showCheckEmail("Check your email for a link to confirm your account, then sign in here.");
@@ -370,14 +462,18 @@ async function createAccount() {
 async function sendResetLink() {
   setBusy(true);
   showMessage("Sending the link\u2026");
+  const captchaToken = await checkForBots();
+  if (captchaToken === null) return setBusy(false);
+
   const email = emailInput.value.trim();
   const { error } = await db.auth.resetPasswordForEmail(email, {
     redirectTo: window.location.origin + window.location.pathname,
+    captchaToken,
   });
   setBusy(false);
 
   if (error) {
-    showMessage(error.message, true);
+    showMessage(authErrorText(error), true);
     return;
   }
   setAuthMode("sign-in");
